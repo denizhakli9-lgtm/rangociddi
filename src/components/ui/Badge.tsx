@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
-import type { AppointmentStatus, BusinessStatus, PaymentStatus, PayoutAccountStatus } from '@/lib/types';
+import { HelpCircle, Store } from 'lucide-react';
+import type { AppointmentSource, AppointmentStatus, BusinessStatus, CollectionStatus, PaymentStatus, PayoutAccountStatus } from '@/lib/types';
+import { COLLECTION_LABEL, SOURCE_LABEL } from '@/lib/ledgerLabels';
 import { dict, tx } from '@/i18n/locale';
 
 type Tone = 'gold' | 'success' | 'warning' | 'error' | 'info' | 'neutral';
@@ -32,8 +34,48 @@ const apptTone: Record<AppointmentStatus, Tone> = {
   no_show: 'error',
 };
 
-export function AppointmentStatusBadge({ status }: { status: AppointmentStatus }) {
-  return <Badge tone={apptTone[status]}>{dict().appointmentStatus[status]}</Badge>;
+/**
+ * `owner`: wording for the business panel. There "Ödeme bekliyor" is reserved for money the customer
+ * still owes the salon, so an unpaid online deposit hold reads "Kapora bekleniyor".
+ */
+export function AppointmentStatusBadge({ status, owner = false }: { status: AppointmentStatus; owner?: boolean }) {
+  const label = owner && status === 'pending_payment' ? 'Kapora bekleniyor' : dict().appointmentStatus[status];
+  return <Badge tone={apptTone[status]}>{label}</Badge>;
+}
+
+/**
+ * Where an appointment came from, always as text (colour alone is not enough). Rango: gold with the
+ * brand initial; İşletme: neutral with a shop icon; old rows of unknown origin: neutral with a question mark.
+ */
+export function SourceBadge({ source }: { source: AppointmentSource | null | undefined }) {
+  const s: AppointmentSource = source ?? 'rango';
+  if (s === 'rango') {
+    return (
+      <Badge tone="gold" icon={<span aria-hidden className="font-display text-[11px] font-semibold leading-none">R</span>}>
+        {SOURCE_LABEL.rango}
+      </Badge>
+    );
+  }
+  if (s === 'business') return <Badge tone="neutral" icon={<Store className="h-3 w-3" aria-hidden />}>{SOURCE_LABEL.business}</Badge>;
+  return <Badge tone="neutral" icon={<HelpCircle className="h-3 w-3" aria-hidden />}>{SOURCE_LABEL.unknown}</Badge>;
+}
+
+const collectionTone: Record<CollectionStatus, Tone> = {
+  paid: 'success',
+  partly_paid: 'warning',
+  awaiting: 'warning',
+  covered_online: 'success',
+  refund_open: 'error',
+  refunded: 'neutral',
+  partly_refunded: 'neutral',
+  not_tracked: 'neutral',
+  not_due: 'neutral',
+};
+
+/** Salon collection state of an appointment. Renders nothing for 'not_due'. */
+export function CollectionBadge({ status }: { status: CollectionStatus | null | undefined }) {
+  if (!status || status === 'not_due') return null;
+  return <Badge tone={collectionTone[status]}>{COLLECTION_LABEL[status]}</Badge>;
 }
 
 const payTone: Record<PaymentStatus, Tone> = {

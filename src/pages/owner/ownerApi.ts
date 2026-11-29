@@ -1,18 +1,15 @@
 import { supabase } from '@/lib/supabase';
-import type { Appointment } from '@/lib/types';
+import type { ApptExtra, Appointment } from '@/lib/types';
+import { fetchAppointmentExtras } from './ledgerApi';
 
 // Card details are not selected: no owner screen shows them (KVKK data minimisation).
 const OWNER_APPT_COLUMNS = '*, payments(id, status, amount, provider_payment_id, payment_type)';
 
-type CustomerContact = {
-  customer_id: string;
-  full_name: string | null;
-  phone: string | null;
-  email: string | null;
-};
-
 /**
- * Loads the business's appointments with the customer contact the business is allowed to see.
+ * Loads the business's appointments with the customer the business is allowed to see and the money
+ * state of each row (salon collections, online deposit, Rango transfer). Both come from the server
+ * (business_appointment_extras), which applies the same visibility rule as before: a Rango customer's
+ * name and phone only for real bookings at this business in the last 24 months.
  * With `includeAllPending`, pending_approval requests are always included, whatever their date,
  * so the owner can never miss a request that falls outside the date range.
  */
@@ -29,31 +26,57 @@ export async function fetchOwnerAppointments(
     opts?.includeAllPending && bounded
       ? supabase.from('appointments').select(OWNER_APPT_COLUMNS).eq('business_id', businessId).eq('status', 'pending_approval').order('starts_at', { ascending: true })
       : null;
-  const [{ data, error }, { data: contacts, error: contactError }, pending] = await Promise.all([
+  const [{ data, error }, pending] = await Promise.all([
     q.order('starts_at', { ascending: true }),
-    supabase.rpc('business_customer_contacts', { p_business: businessId }),
     pendingQ ?? Promise.resolve({ data: [] as unknown[], error: null }),
   ]);
   if (error) throw error;
-  if (contactError) throw contactError;
   if (pending.error) throw pending.error;
-
-  const byId = new Map<string, CustomerContact>();
-  for (const c of (contacts ?? []) as CustomerContact[]) byId.set(c.customer_id, c);
 
   let rows = (data ?? []) as Appointment[];
   const seen = new Set(rows.map((r) => r.id));
-  const extra = ((pending.data ?? []) as Appointment[]).filter((p) => !seen.has(p.id));
-  if (extra.length) rows = [...rows, ...extra].sort((a, b) => (a.starts_at < b.starts_at ? -1 : a.starts_at > b.starts_at ? 1 : 0));
+  const extraRows = ((pending.data ?? []) as Appointment[]).filter((p) => !seen.has(p.id));
+  if (extraRows.length) rows = [...rows, ...extraRows].sort((a, b) => (a.starts_at < b.starts_at ? -1 : a.starts_at > b.starts_at ? 1 : 0));
+
+  const extras = await fetchExtrasInChunks(businessId, rows.map((r) => r.id));
 
   // Only name, phone and e-mail are kept: owners have no use for other profile fields (KVKK data minimisation).
   return rows.map((a) => {
-    const c = a.customer_id ? byId.get(a.customer_id) : undefined;
+    const x = extras[a.id];
     return {
       ...a,
-      profiles: c ? { full_name: c.full_name, phone: c.phone, email: c.email } : null,
+      source: a.source ?? 'rango',
+      extra: x,
+      profiles: x && (x.customer_name || x.customer_phone) ? { full_name: x.customer_name, phone: x.customer_phone, email: x.customer_email } : null,
     } as Appointment;
   });
+}
+
+/** One appointment of the business, loaded like fetchOwnerAppointments (null when it is not this business's). */
+export async function fetchOwnerAppointment(businessId: string, appointmentId: string): Promise<Appointment | null> {
+  const { data, error } = await supabase.from('appointments').select(OWNER_APPT_COLUMNS).eq('business_id', businessId).eq('id', appointmentId).maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const a = data as Appointment;
+  const x = (await fetchAppointmentExtras(businessId, [a.id]))[a.id];
+  return {
+    ...a,
+    source: a.source ?? 'rango',
+    extra: x,
+    profiles: x ? { full_name: x.customer_name, phone: x.customer_phone, email: x.customer_email } : null,
+  } as Appointment;
+}
+
+/** The extras RPC accepts at most 2000 ids per call. */
+async function fetchExtrasInChunks(businessId: string, ids: string[]): Promise<Record<string, ApptExtra>> {
+  const out: Record<string, ApptExtra> = {};
+  for (let i = 0; i < ids.length; i += 2000) Object.assign(out, await fetchAppointmentExtras(businessId, ids.slice(i, i + 2000)));
+  return out;
+}
+
+/** Name to show for an appointment in the owner panel. */
+export function customerName(a: Appointment): string {
+  return a.extra?.customer_name || a.profiles?.full_name || 'Müşteri';
 }
 
 export function istanbulDayStart(key: string): string {

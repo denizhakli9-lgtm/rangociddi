@@ -123,10 +123,24 @@ export interface BlockedSlot {
   reason: string;
 }
 
+/**
+ * Where an appointment came from. Set by the server: 'rango' for the Rango booking flow, 'business' for
+ * appointments the business entered itself (phone, WhatsApp, walk-in). 'unknown' marks old rows whose
+ * origin could not be proven when the field was introduced ("Kaynak belirtilmemiş").
+ */
+export type AppointmentSource = 'rango' | 'business' | 'unknown';
+
 export interface Appointment {
   id: string;
   booking_code: string;
-  customer_id: string;
+  /** Null only for business-entered appointments (source 'business'): those customers have no Rango account link. */
+  customer_id: string | null;
+  /** Undefined only before the business-panel migration runs (treated as 'rango'). */
+  source?: AppointmentSource;
+  /** The business's customer card this appointment belongs to (owner panel only). */
+  business_customer_id?: string | null;
+  /** Owner panel only: customer display data and money state from business_appointment_extras. */
+  extra?: ApptExtra;
   business_id: string;
   service_id: string | null;
   employee_id: string;
@@ -295,4 +309,226 @@ export interface ContentReport {
   resolved_by: string | null;
   resolved_at: string | null;
   created_at: string;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Business panel: customer cards, salon collections, expenses and Rango transfers.
+// Shapes mirror the jsonb returned by the business_* RPCs (supabase/migrations/20261129120*.sql).
+// Money values arrive as JSON numbers; dates as 'YYYY-MM-DD' (Istanbul calendar), instants as ISO strings.
+
+export type PaymentMethod = 'cash' | 'card' | 'bank_transfer' | 'other';
+export type ExpenseCategory = 'rent' | 'salary' | 'supplies' | 'other';
+
+/** State of the online deposit (kapora) of a Rango booking, from the business's point of view. */
+export type DepositState =
+  | 'none'
+  | 'test'
+  | 'pending'
+  | 'refund_pending'
+  | 'refunded'
+  | 'transferred'
+  | 'eligible'
+  | 'after_appointment'
+  | 'needs_review';
+
+/** Whether the business has collected the amount due at the salon. Derived on the server. */
+export type CollectionStatus =
+  | 'paid'
+  | 'partly_paid'
+  | 'awaiting'
+  | 'covered_online'
+  | 'refund_open'
+  | 'refunded'
+  | 'partly_refunded'
+  | 'not_tracked'
+  | 'not_due';
+
+export interface CollectionEntry {
+  id: string;
+  amount: number;
+  method: PaymentMethod;
+  entry_date: string;
+  /** Σ active refunds recorded against this collection. */
+  refunded: number;
+  voidable: boolean;
+}
+
+export interface ApptExtra {
+  customer_name: string;
+  customer_phone: string | null;
+  customer_email: string | null;
+  is_rango_customer: boolean;
+  business_customer_id: string | null;
+  source: AppointmentSource;
+  /** Σ real (PayTR) deposit paid online and still held or transferred. */
+  deposit_amount_real: number;
+  deposit_state: DepositState;
+  deposit_transferred_on: string | null;
+  collected_gross: number;
+  refunded: number;
+  collected_net: number;
+  /** total_price minus the real online deposit. */
+  price_due: number;
+  /** What is still to be collected at the salon (0 for cancelled/rejected/pending rows). */
+  due_at_business: number;
+  collection_status: CollectionStatus;
+  last_collection_method: PaymentMethod | null;
+  last_collected_on: string | null;
+  collections: CollectionEntry[];
+}
+
+export interface CustomerCard {
+  id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  /** Normalised digits (see phoneKey in src/pages/owner/ledgerApi.ts); null when there is no usable phone. */
+  phone_key: string | null;
+  is_rango: boolean;
+  profile_visible: boolean;
+  note: string;
+  visits: number;
+  rango_visits: number;
+  business_visits: number;
+  no_shows: number;
+  last_visit: string | null;
+  next_visit: string | null;
+  collected: number;
+  created_at: string;
+  erased: boolean;
+}
+
+export interface CustomerMatch {
+  id: string;
+  name: string;
+  phone: string | null;
+  is_rango: boolean;
+}
+
+/** One appointment in a customer card's history: core fields plus its money state. */
+export type CustomerHistoryItem = Pick<
+  Appointment,
+  'id' | 'booking_code' | 'starts_at' | 'ends_at' | 'status' | 'service_name' | 'employee_name' | 'total_price' | 'duration_minutes'
+> & { source: AppointmentSource } & ApptExtra;
+
+export interface CustomerDetail {
+  customer: CustomerCard;
+  matches: CustomerMatch[];
+  appointments: CustomerHistoryItem[];
+}
+
+export type LedgerCashKind = 'collection' | 'refund' | 'expense' | 'transfer' | 'deduction';
+export type LedgerPendingKind = 'awaiting' | 'refund_open' | 'pending_transfer' | 'after_appointment' | 'deposit_refund_pending';
+export type LedgerStatus =
+  | 'collected'
+  | 'refunded'
+  | 'paid_expense'
+  | 'transferred'
+  | 'deducted'
+  | 'voided'
+  | 'awaiting_payment'
+  | 'refund_open'
+  | 'pending_transfer'
+  | 'after_appointment'
+  | 'refund_pending';
+
+export interface LedgerCashRow {
+  id: string;
+  kind: LedgerCashKind;
+  date: string;
+  description: string;
+  /** null for expenses (general costs are never assigned to a channel). */
+  source: AppointmentSource | null;
+  /** Signed: income positive, refunds/expenses/deductions negative. */
+  amount: number;
+  status: LedgerStatus;
+  appointment_id: string | null;
+  method: PaymentMethod | null;
+  category: ExpenseCategory | null;
+  voidable: boolean;
+  voided: boolean;
+  voided_at: string | null;
+}
+
+export interface LedgerPendingRow {
+  id: string;
+  kind: LedgerPendingKind;
+  date: string;
+  description: string;
+  source: AppointmentSource | null;
+  amount: number;
+  status: LedgerStatus;
+  appointment_id: string | null;
+}
+
+export interface LedgerSummary {
+  business_collected: number;
+  rango_in_salon: number;
+  rango_transfers_gross: number;
+  rango_deductions: number;
+  rango_collected: number;
+  unknown_collected: number;
+  expenses: number;
+  net: number;
+  awaiting_count: number;
+  awaiting_amount: number;
+  awaiting_older_count: number;
+  awaiting_older_amount: number;
+  refund_open_count: number;
+  refund_open_amount: number;
+  pending_transfer_count: number;
+  pending_transfer_amount: number;
+  after_appointment_count: number;
+  after_appointment_amount: number;
+  test_deposits_ignored: number;
+}
+
+export interface LedgerData {
+  from: string;
+  to: string;
+  tracking_since: string;
+  summary: LedgerSummary;
+  cash: LedgerCashRow[];
+  pending: LedgerPendingRow[];
+}
+
+/** Admin transfer screen: one business with deposits Rango can transfer. */
+export interface PayoutCandidateItem {
+  payment_id: string;
+  appointment_id: string;
+  booking_code: string;
+  service_name: string;
+  starts_at: string;
+  appointment_status: AppointmentStatus;
+  amount: number;
+  paid_at: string | null;
+}
+
+export interface PayoutCandidate {
+  business_id: string;
+  business_name: string;
+  iban_status: PayoutAccountStatus | null;
+  iban_masked: string | null;
+  holder: string | null;
+  items: PayoutCandidateItem[];
+  needs_review: PayoutCandidateItem[];
+  commissions: { id: string; appointment_id: string; commission_amount: number; status: CommissionStatus; created_at: string }[];
+  total_eligible: number;
+}
+
+export interface BusinessPayout {
+  id: string;
+  business_id: string;
+  business_name: string;
+  gross_amount: number;
+  deduction_amount: number;
+  amount: number;
+  transferred_on: string;
+  reference: string;
+  note: string;
+  item_count: number;
+  deduction_count: number;
+  created_at: string;
+  voided_at: string | null;
+  void_reason: string | null;
 }

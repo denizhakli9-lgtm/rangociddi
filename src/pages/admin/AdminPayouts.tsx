@@ -197,9 +197,10 @@ function CandidateCard({ c, defaultOpen, onReload }: { c: PayoutCandidate; defau
   // Booking codes for the commission rows (a commission belongs to an appointment whose deposit may be listed here).
   const codeByAppointment = useMemo(() => {
     const m = new Map<string, string>();
+    for (const x of c.commissions) if (x.booking_code) m.set(x.appointment_id, x.booking_code);
     for (const i of [...c.items, ...c.needs_review]) m.set(i.appointment_id, i.booking_code);
     return m;
-  }, [c.items, c.needs_review]);
+  }, [c.items, c.needs_review, c.commissions]);
 
   const chosen = c.items.filter((i) => selected.has(i.payment_id));
   const grossK = chosen.reduce((t, i) => t + toKurus(i.amount), 0);

@@ -515,7 +515,7 @@ export interface PayoutCandidate {
   holder: string | null;
   items: PayoutCandidateItem[];
   needs_review: PayoutCandidateItem[];
-  commissions: { id: string; appointment_id: string; commission_amount: number; status: CommissionStatus; created_at: string }[];
+  commissions: { id: string; appointment_id: string; commission_amount: number; status: CommissionStatus; created_at: string; booking_code?: string; service_name?: string }[];
   total_eligible: number;
 }
 

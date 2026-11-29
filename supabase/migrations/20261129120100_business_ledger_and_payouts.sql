@@ -973,8 +973,10 @@ BEGIN
       WHERE p.payment_type = 'deposit' AND p.amount > 0 AND p.status = 'paid' AND p.provider_payment_id LIKE 'PAYTR-%'
         AND NOT EXISTS (SELECT 1 FROM business_payout_items i WHERE i.payment_id = p.id AND NOT i.voided)
     ), com AS (
-      SELECT c.id, c.business_id, c.appointment_id, c.commission_amount, c.status, c.created_at
+      SELECT c.id, c.business_id, c.appointment_id, c.commission_amount, c.status, c.created_at,
+             a.booking_code, a.service_name
       FROM commission_records c
+      JOIN appointments a ON a.id = c.appointment_id
       WHERE c.status IN ('pending', 'invoiced') AND c.commission_amount > 0
         AND NOT EXISTS (SELECT 1 FROM business_payout_deductions d WHERE d.commission_record_id = c.id AND NOT d.voided)
     ), biz AS (
@@ -997,7 +999,8 @@ BEGIN
                     'appointment_status', d.appointment_status, 'amount', d.amount, 'paid_at', d.paid_at) ORDER BY d.starts_at)
                   FROM dep d WHERE d.business_id = b.id AND d.state = 'needs_review'), '[]'::jsonb),
         'commissions', coalesce((SELECT jsonb_agg(jsonb_build_object('id', c.id, 'appointment_id', c.appointment_id,
-                    'commission_amount', c.commission_amount, 'status', c.status, 'created_at', c.created_at) ORDER BY c.created_at)
+                    'commission_amount', c.commission_amount, 'status', c.status, 'created_at', c.created_at,
+                    'booking_code', c.booking_code, 'service_name', c.service_name) ORDER BY c.created_at)
                   FROM com c WHERE c.business_id = b.id), '[]'::jsonb),
         'total_eligible', coalesce((SELECT sum(d.amount) FROM dep d WHERE d.business_id = b.id AND d.state = 'eligible'), 0))
       ORDER BY b.name, b.id)

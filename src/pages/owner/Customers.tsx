@@ -237,11 +237,15 @@ function CustomerRow({ c, onOpen }: { c: CustomerCard; onOpen: () => void }) {
         <p className="truncate font-medium text-white">{c.name}</p>
         <div className="mt-1 flex min-w-0 items-center gap-2">
           <CustomerTag isRango={c.is_rango} />
-          <span className="min-w-0 truncate text-xs tabular-nums text-mist-2">{c.phone ? displayPhone(c.phone) : 'Telefon yok'}</span>
+          <span className="min-w-0 truncate whitespace-nowrap text-xs tabular-nums text-mist-2">{c.phone ? displayPhone(c.phone) : 'Telefon yok'}</span>
         </div>
+        {/* Phones: visits and date on their own line, so the phone number is never cut off. */}
+        <p className="mt-1 text-[11px] tabular-nums text-mist-2 sm:hidden">
+          {c.visits} ziyaret · {when ? `${c.last_visit ? 'Son' : 'Randevu'} ${formatDate(when, { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Henüz ziyaret yok'}
+        </p>
         {c.note.trim() && <p className="mt-1 truncate text-xs text-mist">{c.note}</p>}
       </div>
-      <div className="shrink-0 text-right">
+      <div className="hidden shrink-0 text-right sm:block">
         <p className="text-sm tabular-nums text-white">{c.visits} ziyaret</p>
         <p className="mt-0.5 text-[11px] text-mist-2">
           {when ? (

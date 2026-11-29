@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { Briefcase, CalendarRange, CreditCard, Flag, Megaphone, LayoutDashboard, MessageSquareWarning, Percent, Settings, Shapes, Store, Undo2, UserX, Users } from 'lucide-react';
+import { Briefcase, CalendarRange, CreditCard, Flag, Landmark, Megaphone, LayoutDashboard, MessageSquareWarning, Percent, Settings, Shapes, Store, Undo2, UserX, Users } from 'lucide-react';
 import { DashboardLayout, type DashNavItem } from '@/components/layout/DashboardLayout';
 import Notifications from '@/pages/Notifications';
 import AdminOverview from './AdminOverview';
@@ -7,6 +7,7 @@ import AdminBusinesses from './AdminBusinesses';
 import AdminUsers from './AdminUsers';
 import AdminAppointments from './AdminAppointments';
 import AdminPayments from './AdminPayments';
+import AdminPayouts from './AdminPayouts';
 import AdminRefunds from './AdminRefunds';
 import AdminReviews from './AdminReviews';
 import AdminReports from './AdminReports';
@@ -26,6 +27,7 @@ const ITEMS: DashNavItem[] = [
   { to: '/yonetim/saha-ekibi', label: 'Saha ekibi', icon: Briefcase },
   { to: '/yonetim/randevular', label: 'Randevular', icon: CalendarRange, primary: true },
   { to: '/yonetim/odemeler', label: 'Ödemeler', icon: CreditCard },
+  { to: '/yonetim/aktarimlar', label: 'İşletmeye aktarımlar', icon: Landmark },
   { to: '/yonetim/iadeler', label: 'İadeler', icon: Undo2, primary: true },
   { to: '/yonetim/yorumlar', label: 'Yorum moderasyonu', icon: MessageSquareWarning },
   { to: '/yonetim/sikayetler', label: 'Şikâyetler', icon: Flag },
@@ -47,6 +49,7 @@ export default function AdminArea() {
         <Route path="saha-ekibi" element={<AdminFieldAgents />} />
         <Route path="randevular" element={<AdminAppointments />} />
         <Route path="odemeler" element={<AdminPayments />} />
+        <Route path="aktarimlar" element={<AdminPayouts />} />
         <Route path="iadeler" element={<AdminRefunds />} />
         <Route path="yorumlar" element={<AdminReviews />} />
         <Route path="sikayetler" element={<AdminReports />} />

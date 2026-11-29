@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { CalendarDays, Clock, LayoutDashboard, ListChecks, MessageSquare, Scissors, Store, UserCog, Users, UserSquare2, Wallet } from 'lucide-react';
+import { CalendarCheck, CalendarDays, Clock, LifeBuoy, ListChecks, MessageSquare, Percent, Scissors, Store, UserCog, Users, UserSquare2, Wallet } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAsync } from '@/lib/useAsync';
 import { BUSINESS_LIST_COLUMNS } from '@/lib/api';
@@ -12,7 +12,7 @@ import type { Business } from '@/lib/types';
 import { businessSupportMessage } from '@/lib/whatsapp';
 import { OwnerContext } from './OwnerContext';
 import CreateBusiness from './CreateBusiness';
-import Overview from './Overview';
+import Today from './Today';
 import OwnerAppointments from './OwnerAppointments';
 import OwnerCalendar from './OwnerCalendar';
 import Services from './Services';
@@ -22,18 +22,21 @@ import BusinessProfile from './BusinessProfile';
 import Customers from './Customers';
 import OwnerReviews from './OwnerReviews';
 import Earnings from './Earnings';
+import Ledger from './Ledger';
 
+// The first four are the phone tab bar (DashboardLayout shows at most four primary items).
 const ITEMS: DashNavItem[] = [
-  { to: '/isletme', label: 'Panel', icon: LayoutDashboard, end: true, primary: true },
-  { to: '/isletme/randevular', label: 'Randevular', icon: ListChecks, primary: true },
+  { to: '/isletme', label: 'Bugün', icon: CalendarCheck, end: true, primary: true },
   { to: '/isletme/takvim', label: 'Takvim', icon: CalendarDays, primary: true },
+  { to: '/isletme/musteriler', label: 'Müşteriler', icon: UserSquare2, primary: true },
+  { to: '/isletme/gelir-gider', label: 'Gelir & Gider', icon: Wallet, primary: true },
+  { to: '/isletme/randevular', label: 'Randevular', icon: ListChecks },
   { to: '/isletme/hizmetler', label: 'Hizmetler', icon: Scissors },
   { to: '/isletme/calisanlar', label: 'Çalışanlar', icon: Users },
   { to: '/isletme/saatler', label: 'Çalışma saatleri', icon: Clock },
-  { to: '/isletme/musteriler', label: 'Müşteriler', icon: UserSquare2 },
   { to: '/isletme/yorumlar', label: 'Yorumlar', icon: MessageSquare },
-  { to: '/isletme/kazanc', label: 'Kazanç & Komisyon', icon: Wallet, primary: true },
-  { to: '/destek', label: 'Yardım ve destek', icon: MessageSquare },
+  { to: '/isletme/kazanc', label: 'Komisyon & kapora', icon: Percent },
+  { to: '/destek', label: 'Yardım ve destek', icon: LifeBuoy },
   { to: '/isletme/profil', label: 'İşletme profili', icon: Store },
   { to: '/profil', label: 'Hesap ayarları', icon: UserCog },
 ];
@@ -70,7 +73,7 @@ export default function OwnerArea() {
     <OwnerContext.Provider value={{ business: data, reload: refresh }}>
       <Routes>
         <Route element={<DashboardLayout title={data.name} items={ITEMS} notificationsPath="/isletme/bildirimler" whatsAppMessage={businessSupportMessage(data.name)} />}>
-          <Route index element={<Overview />} />
+          <Route index element={<Today />} />
           <Route path="randevular" element={<OwnerAppointments />} />
           <Route path="takvim" element={<OwnerCalendar />} />
           <Route path="hizmetler" element={<Services />} />
@@ -78,6 +81,7 @@ export default function OwnerArea() {
           <Route path="saatler" element={<Hours />} />
           <Route path="musteriler" element={<Customers />} />
           <Route path="yorumlar" element={<OwnerReviews />} />
+          <Route path="gelir-gider" element={<Ledger />} />
           <Route path="kazanc" element={<Earnings />} />
           <Route path="profil" element={<BusinessProfile />} />
           <Route path="bildirimler" element={<Notifications />} />

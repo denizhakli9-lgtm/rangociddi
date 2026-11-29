@@ -9,7 +9,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { Button } from '@/components/ui/Button';
 import { Input, Select, Textarea } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
-import { AppointmentStatusBadge, PaymentStatusBadge, TestBadge } from '@/components/ui/Badge';
+import { AppointmentStatusBadge, PaymentStatusBadge, SourceBadge, TestBadge } from '@/components/ui/Badge';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ui/Feedback';
 import { PageHeader } from '@/components/layout/PageHeader';
 import type { Appointment, AppointmentStatus } from '@/lib/types';
@@ -61,7 +61,7 @@ export default function AdminAppointments() {
     const { error: err } = await supabase.rpc('cancel_appointment', { p_appointment: cancelling.id, p_reason: reason.trim() });
     setBusy(false);
     if (err) return toast(friendlyError(err), 'error');
-    toast('Randevu iptal edildi, varsa kapora iadesi başlatıldı.', 'success');
+    toast(cancelling.source === 'business' ? 'Randevu iptal edildi. İşletmeye bildirildi.' : 'Randevu iptal edildi, varsa kapora iadesi başlatıldı.', 'success');
     setCancelling(null);
     setReason('');
     reload();
@@ -112,13 +112,18 @@ export default function AdminAppointments() {
                       {a.service_name} · {a.employee_name}
                     </p>
                   </td>
-                  <td className="px-4 py-3 text-mist">{a.profiles?.full_name ?? '—'}</td>
+                  <td className="px-4 py-3 text-mist">
+                    {a.source === 'business' ? <span className="text-mist-2">İşletme kaydı</span> : (a.profiles?.full_name ?? '—')}
+                  </td>
                   <td className="px-4 py-3">
                     <p className="text-white">{formatTRY(a.total_price)}</p>
-                    <p className="text-xs text-mist-2">Kapora {formatTRY(a.deposit_amount)}</p>
+                    {a.source !== 'business' && <p className="text-xs text-mist-2">Kapora {formatTRY(a.deposit_amount)}</p>}
                   </td>
                   <td className="space-y-1 px-4 py-3">
-                    <AppointmentStatusBadge status={a.status} />
+                    <div className="flex flex-wrap gap-1">
+                      <AppointmentStatusBadge status={a.status} />
+                      <SourceBadge source={a.source} />
+                    </div>
                     {depositPayment(a.payments) && (
                       <div className="flex flex-wrap gap-1">
                         <PaymentStatusBadge status={depositPayment(a.payments)!.status} />
@@ -164,7 +169,7 @@ export default function AdminAppointments() {
           </>
         }
       >
-        <Textarea label="İptal nedeni" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} hint="Müşteriye bildirilir." />
+        <Textarea label="İptal nedeni" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} hint={cancelling?.source === 'business' ? 'İşletmeye bildirilir. Bu randevu işletme tarafından eklendi; müşterinin Rango hesabı yok.' : 'Müşteriye bildirilir.'} />
       </Modal>
     </div>
   );

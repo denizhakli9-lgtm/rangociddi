@@ -44,13 +44,15 @@ const AUDIENCE_LABEL: Record<Audience, string> = { all: 'Tüm işletmeler', appr
 
 // Where the notification takes the owner when they tap it. Must match the server-side check.
 const LINKS = [
-  { value: '/isletme', label: 'Panel (ana sayfa)' },
+  { value: '/isletme', label: 'Bugün (ana sayfa)' },
   { value: '/isletme/randevular', label: 'Randevular' },
   { value: '/isletme/takvim', label: 'Takvim' },
+  { value: '/isletme/musteriler', label: 'Müşteriler' },
+  { value: '/isletme/gelir-gider', label: 'Gelir & Gider' },
   { value: '/isletme/hizmetler', label: 'Hizmetler' },
   { value: '/isletme/calisanlar', label: 'Çalışanlar' },
   { value: '/isletme/saatler', label: 'Çalışma saatleri' },
-  { value: '/isletme/kazanc', label: 'Kazanç & Komisyon' },
+  { value: '/isletme/kazanc', label: 'Komisyon & kapora' },
   { value: '/isletme/profil', label: 'İşletme profili' },
   { value: '/destek', label: 'Yardım ve Destek' },
 ];

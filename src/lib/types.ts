@@ -396,6 +396,9 @@ export interface CustomerCard {
   collected: number;
   created_at: string;
   erased: boolean;
+  /** Name/phone the business itself entered (for a Rango card: shown only while the profile is hidden). */
+  own_name: string | null;
+  own_phone: string | null;
 }
 
 export interface CustomerMatch {

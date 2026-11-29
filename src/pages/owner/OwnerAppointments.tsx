@@ -8,13 +8,25 @@ import { EmptyState, ErrorState, SkeletonList } from '@/components/ui/Feedback';
 import { PageHeader } from '@/components/layout/PageHeader';
 import type { Appointment } from '@/lib/types';
 import { useOwnerBusiness } from './OwnerContext';
-import { awaitsOwnerDecision, fetchOwnerAppointments, istanbulDayStart } from './ownerApi';
+import { awaitsOwnerDecision, customerName, fetchOwnerAppointments, istanbulDayStart } from './ownerApi';
+import { phoneKey } from './ledgerApi';
 import { fetchUnreadMessageCounts } from '@/lib/appointmentMessages';
 import { OwnerApptRow } from './OwnerApptRow';
 import { AppointmentDetailModal } from './AppointmentDetailModal';
 
 type Tab = 'pending' | 'upcoming' | 'past' | 'cancelled';
 const CLOSED = ['cancelled', 'rejected', 'no_show'];
+
+/**
+ * Phone search: "0532 111", "+90 532 111 22 33" and "5321112233" all find 0532 111 22 33. The query's
+ * digits are compared with the normalised phone (see phoneKey), also without a leading 0 or 90.
+ */
+function phoneMatches(phone: string | null | undefined, qDigits: string): boolean {
+  if (!phone || qDigits.length < 3) return false;
+  const target = phoneKey(phone) ?? phone.replace(/\D/g, '');
+  const candidates = [qDigits, qDigits.replace(/^0+/, ''), qDigits.startsWith('90') ? qDigits.slice(2) : qDigits];
+  return candidates.some((c) => c.length >= 3 && target.includes(c));
+}
 
 export default function OwnerAppointments() {
   const { business } = useOwnerBusiness();
@@ -50,10 +62,15 @@ export default function OwnerAppointments() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLocaleLowerCase('tr-TR');
+    const qDigits = q.replace(/\D/g, '');
     return groups[tab].filter(
       (a) =>
         (!employee || a.employee_name === employee) &&
-        (!q || (a.profiles?.full_name ?? '').toLocaleLowerCase('tr-TR').includes(q) || a.booking_code.toLowerCase().includes(q) || a.service_name.toLocaleLowerCase('tr-TR').includes(q)),
+        (!q ||
+          customerName(a).toLocaleLowerCase('tr-TR').includes(q) ||
+          a.booking_code.toLowerCase().includes(q) ||
+          a.service_name.toLocaleLowerCase('tr-TR').includes(q) ||
+          phoneMatches(a.extra?.customer_phone ?? a.profiles?.phone, qDigits)),
     );
   }, [groups, tab, query, employee]);
 
@@ -86,7 +103,7 @@ export default function OwnerAppointments() {
       <div className="mb-6 grid gap-3 sm:grid-cols-[1fr_220px]">
         <Input
           aria-label="Randevu ara"
-          placeholder="Müşteri, hizmet veya rezervasyon kodu"
+          placeholder="Müşteri, telefon, hizmet veya kod"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           icon={<Search className="h-4 w-4" />}
@@ -128,6 +145,7 @@ export default function OwnerAppointments() {
         appt={open}
         onClose={() => setOpen(null)}
         onMessagesRead={unread.reload}
+        onChanged={reload}
         onDone={() => {
           setOpen(null);
           reload();

@@ -122,7 +122,7 @@ export async function fetchFreeSlots(
   serviceId: string,
   employeeId: string | null,
   date: string,
-  opts?: { step?: number; includePast?: boolean },
+  opts?: { step?: number; includePast?: boolean; exclude?: string | null },
 ): Promise<FreeSlot[]> {
   const rows = await call<FreeSlot[] | null>('business_free_slots', {
     p_business: businessId,
@@ -131,6 +131,7 @@ export async function fetchFreeSlots(
     p_date: date,
     p_step: opts?.step ?? 15,
     p_include_past: !!opts?.includePast,
+    p_exclude: opts?.exclude ?? null,
   });
   return rows ?? [];
 }

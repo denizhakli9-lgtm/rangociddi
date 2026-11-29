@@ -63,7 +63,7 @@ export async function fetchOwnerAppointment(businessId: string, appointmentId: s
     ...a,
     source: a.source ?? 'rango',
     extra: x,
-    profiles: x ? { full_name: x.customer_name, phone: x.customer_phone, email: x.customer_email } : null,
+    profiles: x && (x.customer_name || x.customer_phone) ? { full_name: x.customer_name, phone: x.customer_phone, email: x.customer_email } : null,
   } as Appointment;
 }
 

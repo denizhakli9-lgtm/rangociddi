@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Banknote, ChevronRight, FlaskConical, Landmark, Percent, Receipt, Undo2, Wallet } from 'lucide-react';
+import { ArrowRight, Banknote, ChevronRight, FlaskConical, Landmark, Percent, Receipt, Undo2, Wallet } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useAsync } from '@/lib/useAsync';
@@ -72,7 +72,23 @@ export default function Earnings() {
 
   return (
     <div>
-      <PageHeader eyebrow="Kazanç & Komisyon" title="Finansal özet" text="Komisyon, tamamlanan randevuların toplam hizmet bedeli üzerinden hesaplanır. Kalan tutarlar işletmede tahsil edilir." />
+      <PageHeader
+        eyebrow="Komisyon & kapora"
+        title="Komisyon & kapora"
+        text="Rango üzerinden gelen randevuların komisyonu ve online kaporaları. Komisyon, tamamlanan Rango randevularının hizmet bedeli üzerinden hesaplanır; işletmenin kendi girdiği randevulardan komisyon alınmaz."
+      />
+
+      <Link
+        to="/isletme/gelir-gider"
+        className="group mb-6 flex items-center gap-3 rounded-2xl border border-info-500/30 bg-info-500/10 p-4 text-sm text-info-300 transition hover:border-info-500/60"
+      >
+        <Wallet className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium">Nakit özeti için Gelir &amp; Gider</span>
+          <span className="block text-xs text-info-300/90">Salonda tahsil edilenler, Rango aktarımları ve giderler orada. Bu sayfadaki tutarlar nakit hareketi değildir.</span>
+        </span>
+        <ArrowRight className="h-4 w-4 shrink-0 transition group-hover:translate-x-0.5" aria-hidden />
+      </Link>
 
       {loading && !data ? (
         <SkeletonList count={3} className="h-28" />
@@ -81,8 +97,13 @@ export default function Earnings() {
       ) : (
         <div className="space-y-8">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard label="Brüt ciro" value={formatTRY(summary.gross)} sub={`${data?.records.length ?? 0} tamamlanan randevu`} icon={<Wallet className="h-4 w-4" />} />
-            <StatCard label="Net kazanç" value={formatTRY(summary.net)} sub="Komisyon sonrası" icon={<Banknote className="h-4 w-4" />} />
+            <StatCard
+              label="Rango randevuları hizmet bedeli"
+              value={formatTRY(summary.gross)}
+              sub={`${data?.records.length ?? 0} tamamlanan Rango randevusu`}
+              icon={<Receipt className="h-4 w-4" />}
+            />
+            <StatCard label="Komisyon sonrası (Rango)" value={formatTRY(summary.net)} sub="Hizmet bedeli − komisyon" icon={<Banknote className="h-4 w-4" />} />
             <StatCard label="Platform komisyonu" value={formatTRY(summary.commission)} sub={`Ödenmemiş ${formatTRY(summary.owed)}`} icon={<Percent className="h-4 w-4" />} />
             <StatCard
               label="Online kapora"
@@ -107,18 +128,18 @@ export default function Earnings() {
             </div>
           )}
 
-          <Link to="/isletme/profil" className="card group flex items-center gap-4 p-5 transition hover:border-gold/40">
+          <Link to="/isletme/profil" className="card group flex items-center gap-4 p-5 transition hover:border-gold-500/40">
             <Landmark className="h-5 w-5 shrink-0 text-mist-3" strokeWidth={1.75} />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-white">Ödeme hesabı</p>
               <p className={`truncate text-xs text-mist-2 ${data?.payout ? 'font-mono' : ''}`}>{data?.payout ? maskIban(data.payout.iban) : 'Kazancınızı alabilmek için IBAN ekleyin'}</p>
             </div>
             <PayoutStatusBadge status={data?.payout?.status ?? null} />
-            <ChevronRight className="h-4 w-4 text-mist-3 transition group-hover:translate-x-0.5 group-hover:text-gold" />
+            <ChevronRight className="h-4 w-4 text-mist-3 transition group-hover:translate-x-0.5 group-hover:text-gold-400" />
           </Link>
 
           <section className="card p-6">
-            <h2 className="mb-6 text-base font-semibold text-white">Son 6 ay</h2>
+            <h2 className="mb-6 text-base font-semibold text-white">Son 6 ay · Rango randevuları hizmet bedeli</h2>
             <div className="flex h-48 items-end gap-3 sm:gap-6">
               {summary.months.map((m) => (
                 <div key={m.key} className="group flex flex-1 flex-col items-center gap-2">
@@ -135,7 +156,7 @@ export default function Earnings() {
           <section>
             <h2 className="mb-3 text-base font-semibold text-white">Komisyon kayıtları</h2>
             {!data?.records.length ? (
-              <EmptyState icon={<Receipt className="h-6 w-6" />} title="Henüz kayıt yok" text="Randevuları tamamlandı olarak işaretlediğinizde komisyon kayıtları burada oluşur." />
+              <EmptyState icon={<Receipt className="h-6 w-6" />} title="Henüz kayıt yok" text="Rango üzerinden gelen randevuları tamamlandı olarak işaretlediğinizde komisyon kayıtları burada oluşur." />
             ) : (
               <div className="card overflow-x-auto">
                 <table className="w-full min-w-[560px] text-sm">

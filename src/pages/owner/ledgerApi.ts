@@ -185,6 +185,8 @@ export function recordCollection(i: {
   requestKey: string;
   date?: string;
   allowOver?: boolean;
+  /** This payment settles the bill: the rest is waived (discount), nothing stays "Ödeme bekliyor". */
+  closesDue?: boolean;
 }): Promise<string> {
   return call<string>('business_record_collection', {
     p_appointment: i.appointmentId,
@@ -193,7 +195,21 @@ export function recordCollection(i: {
     p_request_key: i.requestKey,
     p_date: i.date ?? null,
     p_allow_over: !!i.allowOver,
+    p_closes_due: !!i.closesDue,
   });
+}
+
+/** After a cancellation: the business keeps this payment (not owed back), so no refund is expected. */
+export function retainCollection(collectionId: string, note = ''): Promise<void> {
+  return call<void>('business_retain_collection', { p_collection: collectionId, p_note: note });
+}
+
+/**
+ * Moves the appointments of a card the business entered itself onto another card of the same person
+ * (e.g. their Rango card), after the owner confirmed it. The emptied card is closed. Never automatic.
+ */
+export function moveCustomerAppointments(fromId: string, toId: string, requestKey: string): Promise<void> {
+  return call<void>('business_move_customer_appointments', { p_from: fromId, p_to: toId, p_request_key: requestKey });
 }
 
 export function recordRefund(i: {

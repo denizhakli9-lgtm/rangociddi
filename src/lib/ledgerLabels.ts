@@ -34,6 +34,7 @@ export const COLLECTION_LABEL: Record<CollectionStatus, string> = {
   awaiting: 'Ödeme bekliyor',
   covered_online: 'Kapora online ödendi',
   refund_open: 'İptal · iade kaydedilmedi',
+  retained: 'İptal · ücret işletmede',
   refunded: 'İade edildi',
   partly_refunded: 'Kısmi iade',
   not_tracked: 'Kayıt yok',
@@ -50,6 +51,7 @@ export const DEPOSIT_LABEL: Record<DepositState, string> = {
   eligible: "Rango'dan aktarım bekleniyor",
   after_appointment: 'Randevu sonrası aktarılacak',
   needs_review: 'Rango inceliyor',
+  legacy: 'Rango ile mutabakat bekleniyor',
 };
 
 export const TXN_STATUS_LABEL: Record<LedgerStatus, string> = {
@@ -64,6 +66,9 @@ export const TXN_STATUS_LABEL: Record<LedgerStatus, string> = {
   pending_transfer: "Rango'dan aktarım bekleniyor",
   after_appointment: 'Randevu sonrası aktarılacak',
   refund_pending: 'Kapora iadesi sürüyor',
+  partly_paid: 'Kısmen ödendi · kalan bekleniyor',
+  needs_review: 'Rango inceliyor',
+  legacy_deposit: 'Rango ile mutabakat bekleniyor',
 };
 
 /** Hint shown under every free-text note field (KVKK: no special-category data such as health details). */

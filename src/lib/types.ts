@@ -329,7 +329,9 @@ export type DepositState =
   | 'transferred'
   | 'eligible'
   | 'after_appointment'
-  | 'needs_review';
+  | 'needs_review'
+  /** Paid before collection tracking started: Rango reconciles it with the business first (never auto "pending"). */
+  | 'legacy';
 
 /** Whether the business has collected the amount due at the salon. Derived on the server. */
 export type CollectionStatus =
@@ -338,6 +340,8 @@ export type CollectionStatus =
   | 'awaiting'
   | 'covered_online'
   | 'refund_open'
+  /** Cancelled, but the business kept what was paid (owner marked it as retained). */
+  | 'retained'
   | 'refunded'
   | 'partly_refunded'
   | 'not_tracked'
@@ -351,6 +355,10 @@ export interface CollectionEntry {
   /** Σ active refunds recorded against this collection. */
   refunded: number;
   voidable: boolean;
+  /** The payment closed the bill: the rest was waived (discount). */
+  closes_due: boolean;
+  /** Kept by the business after a cancellation (not owed back). */
+  retained: boolean;
 }
 
 export interface ApptExtra {
@@ -421,7 +429,7 @@ export interface CustomerDetail {
 }
 
 export type LedgerCashKind = 'collection' | 'refund' | 'expense' | 'transfer' | 'deduction';
-export type LedgerPendingKind = 'awaiting' | 'refund_open' | 'pending_transfer' | 'after_appointment' | 'deposit_refund_pending';
+export type LedgerPendingKind = 'awaiting' | 'refund_open' | 'pending_transfer' | 'after_appointment' | 'deposit_refund_pending' | 'needs_review' | 'legacy_deposit';
 export type LedgerStatus =
   | 'collected'
   | 'refunded'
@@ -433,7 +441,10 @@ export type LedgerStatus =
   | 'refund_open'
   | 'pending_transfer'
   | 'after_appointment'
-  | 'refund_pending';
+  | 'refund_pending'
+  | 'partly_paid'
+  | 'needs_review'
+  | 'legacy_deposit';
 
 export interface LedgerCashRow {
   id: string;
@@ -484,6 +495,12 @@ export interface LedgerSummary {
   after_appointment_count: number;
   after_appointment_amount: number;
   test_deposits_ignored: number;
+  /** Real deposits paid before tracking started: Rango reconciles them; not in pending_transfer. */
+  legacy_deposit_count: number;
+  legacy_deposit_amount: number;
+  /** Deposits kept on a rejected / business- or system-cancelled booking: Rango reviews them. */
+  needs_review_count: number;
+  needs_review_amount: number;
 }
 
 export interface LedgerData {
@@ -514,7 +531,10 @@ export interface PayoutCandidate {
   iban_masked: string | null;
   holder: string | null;
   items: PayoutCandidateItem[];
+  /** Kept on a rejected / business- or system-cancelled booking: transferable only when ticked explicitly. */
   needs_review: PayoutCandidateItem[];
+  /** Paid before tracking started: may already have been settled outside Rango; tick only after reconciling. */
+  legacy: PayoutCandidateItem[];
   commissions: { id: string; appointment_id: string; commission_amount: number; status: CommissionStatus; created_at: string; booking_code?: string; service_name?: string }[];
   total_eligible: number;
 }

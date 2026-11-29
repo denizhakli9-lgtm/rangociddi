@@ -66,6 +66,7 @@ const collectionTone: Record<CollectionStatus, Tone> = {
   awaiting: 'warning',
   covered_online: 'success',
   refund_open: 'error',
+  retained: 'neutral',
   refunded: 'neutral',
   partly_refunded: 'neutral',
   not_tracked: 'neutral',

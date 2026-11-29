@@ -33,7 +33,7 @@ Apple incelemesi genelde 1–2 gün.
 2. iPhone'a App Store'dan **Apple Developer** uygulamasını kur → **Account → Enroll Now**.
 3. Kimlik doğrulaması (TC kimlik kartı olmazsa pasaport), açık adres, ödeme.
 4. 24 saatte "Welcome" e-postası gelmezse: https://developer.apple.com/contact/ (Enrollment ID ile).
-5. Onay gelince https://developer.apple.com/account adresinden **Team ID**'ni not et (10 karakter). Bu gizli bir bilgi değil. Rango'nunki `VYVFYV3996`; projeye işlendi.
+5. Onay gelince https://developer.apple.com/account adresinden **Team ID**'ni not et (10 karakter). Bu gizli bir bilgi değil. Rango'nunki `RB4H4UYU2R`; projeye işlendi.
 
 ---
 
@@ -114,7 +114,7 @@ npm ci
 npm run ios
 ```
 Bu komut siteyi derler; `ios/` projesini hazırlar (simge, açılış ekranı, izin metinleri, gizlilik bildirimi, sürüm) ve Xcode'u açar.
-Rango'nun Team ID'si (`VYVFYV3996`) projeye işlendi; ayrıca yazman gerekmez. Xcode'da **App** projesi → **App** hedefi →
+Rango'nun Team ID'si (`RB4H4UYU2R`) projeye işlendi; ayrıca yazman gerekmez. Xcode'da **App** projesi → **App** hedefi →
 **Signing & Capabilities** altında "Automatically manage signing" işaretli ve **Team** Apple hesabın olmalı; Xcode bir kez
 Apple hesabınla giriş yapmanı isteyebilir (Xcode → Settings → Accounts). Bundle Identifier `tr.com.rango.app` olmalı, **değiştirme**.
 

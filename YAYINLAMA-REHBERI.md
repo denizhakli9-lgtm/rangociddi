@@ -5,7 +5,7 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 ---
 
-## Saha ekibi işletme bilgilerini girebilir (30 Kasım 2026)
+## Saha ekibi işletme bilgilerini girebilir (30 Kasım 2026) – ✅ YAYINDA
 
 Saha ekibi, kendi referans koduyla gelen (veya yöneticinin kendisine atadığı) işletmelerin bilgilerini işletme sahibi adına girebilir. Saha paneli → İşletmelerim → **Eksikleri tamamla / Bilgileri düzenle**:
 - **Hizmetler ve fiyatlar** (ekle, düzenle, pasif yap, sil), **çalışanlar** ve hangi hizmetleri verdikleri, **haftalık çalışma saatleri**.
@@ -16,7 +16,7 @@ Saha ekibi, kendi referans koduyla gelen (veya yöneticinin kendisine atadığı
 - Saha ekranları yalnızca elemanın değiştirdiği alanları kaydeder; ekran açıkken işletme sahibinin yaptığı başka değişiklikleri eski değerlerle ezmez.
 - Yetki referansa bağlıdır: yönetici işletmeyi başka elemana aktarırsa, elemanı pasif yaparsa, elemanın ya da işletme sahibinin hesabı askıya alınırsa erişim hemen biter.
 
-**Veritabanı (henüz uygulanmadı):** `supabase/migrations/20261130120000_field_agent_business_editing.sql`. Yeni site yayınlanmadan **önce** SQL Editor'de (ya da Supabase bağlantısıyla) uygulayın. Mevcut erişim kurallarının her birine, kuralın kendisini aynen koruyarak "veya bu işletmeyi getiren aktif saha elemanı" koşulunu ekler (her tabloda işlem başına tek kural düzeni korunur). İşletme sahiplerinin, müşterilerin ve ziyaretçilerin yapabildikleri değişmez; eski site etkilenmez. Uygulamadan sonra kontrol sorgusu `17` döndürmeli:
+**Veritabanı (uygulandı, 30 Kasım 2026, SQL Editor):** `supabase/migrations/20261130120000_field_agent_business_editing.sql`. Uygulamadan sonra canlıda doğrulandı: 17 kural genişletildi ve özgün hâlleri yedeklendi; ziyaretçiler ve giriş yapmış müşteriler birebir aynı veriyi görüyor (123 hizmet, 67 çalışan, 182 çalışma saati, 327 eşleşme); Supabase performans taraması değişmedi, güvenlik taramasına yalnızca yedek tablo için "kuralsız tablo" bilgi notu eklendi (ödeme tablolarıyla aynı, kasıtlı). Migration SQL Editor'den çalıştırıldığı için Supabase'in migration listesinde görünmez. Mevcut erişim kurallarının her birine, kuralın kendisini aynen koruyarak "veya bu işletmeyi getiren aktif saha elemanı" koşulunu ekler (her tabloda işlem başına tek kural düzeni korunur). İşletme sahiplerinin, müşterilerin ve ziyaretçilerin yapabildikleri değişmez; eski site etkilenmez. Uygulamadan sonra kontrol sorgusu `17` döndürmeli:
 
 ```sql
 select count(*) from pg_policies

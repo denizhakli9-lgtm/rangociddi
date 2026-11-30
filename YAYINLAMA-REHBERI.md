@@ -465,9 +465,25 @@ curl -s https://rango.com.tr/sss | grep -o "<title>.*</title>"
 2. **Bing Webmaster Tools** ve **Yandex Webmaster:** aynı sitemap'i ekleyin (Bing, Search Console'dan içe aktarabilir).
 3. **İşletme kazanın.** Sıralamayı en çok belirleyen şey gerçek işletme sayısıdır: şu an randevu alınabilen 2 gerçek işletme var, bu yüzden dizine giren liste sayfası da azdır. Her yeni işletme kendi sayfasını, kategori ve (ikinci işletmeyle) semt sayfalarını kendiliğinden açar. `/isletmeler-icin` sayfası bu amaçla hazırlandı; işletme sahiplerine bu adresi gönderin.
 4. **Google İşletme Profili:** İşletmelere, kendi Google profillerindeki "Randevu" bağlantısına Rango sayfalarını (`https://rango.com.tr/i/…`) eklemelerini önerin; Instagram profillerine de aynı bağlantıyı koysunlar. Yerel aramalarda en etkili adım budur.
-5. **Yeni işletme veya kategori eklendiğinde** siteyi yeniden yayınlayın: statik sayfası ve sitemap kaydı derlemede oluşur. Yayınlamasanız da sayfa çalışır ve Google onu bulabilir, yalnızca daha yavaş.
+5. **Yeni işletmeler için bir şey yapmanız gerekmez** (bkz. 7.8): sayfası, sitemap kaydı ve arama motoru bildirimi en geç ~3 saat içinde kendiliğinden oluşur.
 6. **İçerik:** İşletmelerin açıklama, fotoğraf, hizmet ve çalışma saatlerini eksiksiz doldurmasını sağlayın; sayfanın Google'daki metni, fiyat tablosu ve "pazar günü açık mı" yanıtı bunlardan oluşur.
 7. **Örnek (demo) işletmeler:** Gerçek işletme sayısı arttıkça yayından kaldırın.
+
+### 7.8 Otomatik SEO yenileme (yeni işletmeler)
+
+`.github/workflows/seo-refresh.yml` her 3 saatte bir GitHub'da çalışır:
+1. Siteyi canlı veriden derler (`SEO_REQUIRE_DATA=1`: Supabase okunamazsa durur, boş sitemap asla yayınlanmaz).
+2. Arama motorlarına gösterilen sayfaları `seo/published.json` ile karşılaştırır. Yeni bir işletme yayına girdiyse (onaylanmış, sahibi olan ve en az bir hizmeti olan), bir işletme kapandıysa ya da başlık, adres, saat, hizmet, fiyat veya puan değiştiyse dosyayı günceller ve `main`'e gönderir ("rango-seo-bot" commit'leri). Hostinger her gönderimde siteyi kendiliğinden yeniden yayınlar.
+3. Yayın canlıya çıkınca değişen adresleri **IndexNow** ile Bing ve Yandex'e bildirir (anahtar dosyası: `public/da1d16257c6fb884424a06e439e51720.txt`; silmeyin).
+
+Google'a ayrıca bildirim gerekmez (Google bu tür bildirimleri kabul etmiyor); Search Console'a bir kez gönderilen sitemap'i düzenli okur.
+
+- Elle çalıştırmak: GitHub → Actions → **SEO yenileme** → *Run workflow*.
+- Sıklığı değiştirmek: dosyadaki `cron` satırı (ör. `*/30 * * * *` yarım saatte bir; GitHub dakikalarını daha çok kullanır).
+- Görev hata verirse GitHub e-postayla haber verir; site etkilenmez, yalnızca yeni işletmenin statik sayfası bir sonraki başarılı çalışmaya kalır.
+- Anında yenileme (isteğe bağlı): Supabase'te bir veritabanı webhook'u, işletme onaylandığında GitHub API'ye `repository_dispatch` (`event_type: seo-refresh`) gönderebilir. Bunun için Supabase'e yazma yetkili bir GitHub anahtarı eklemek gerekir; 3 saatlik aralık yeterliyse gerek yok.
+
+**Sınır:** Bu düzen her işletmenin bulunabilmesini, doğru başlıkla ("İşletme Adı – Semt Kategori | Rango Randevu") ve yapısal veriyle dizine girmesini sağlar. Aramada **ilk sırada** çıkmayı hiçbir sistem garanti edemez: işletmenin kendi sitesi, Instagram hesabı veya Google İşletme Profili de aynı isim için yarışır. En etkili ek adım, işletmenin Google İşletme Profili ve Instagram'ına Rango sayfasının bağlantısını koymasıdır.
 
 ### 7.6 Onayınızı bekleyen metin konuları
 

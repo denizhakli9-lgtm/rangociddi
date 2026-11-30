@@ -1,0 +1,27 @@
+{
+  "note": "Otomatik üretilir (scripts/seo-refresh.mjs). Arama motorlarına gösterilen sayfalar ve özetleri; değişince site yeniden yayınlanır.",
+  "pages": {
+    "/": "a49fd50b5dc762f6",
+    "/i/eylem-kuafor-kpq6": "9b28a80ef7ada738",
+    "/i/nailartizmir-p2ey": "cca70b60e7c19636",
+    "/i/sosa-barber-club": "bf008f5130cf8e68",
+    "/isletmeler-icin": "28350c86dd09aafe",
+    "/izmir": "eb370281a67739fb",
+    "/izmir/berber": "2079eeaeb7efa247",
+    "/izmir/guzellik-merkezi": "be7116d4a735c9c7",
+    "/izmir/kuafor": "7c587beefd239e3a",
+    "/izmir/manikur": "a85519b112010906",
+    "/izmir/pedikur": "655fb9c767ba6b2e",
+    "/izmir/sac-bakimi": "f485cabce8c00268",
+    "/kategoriler": "d763417ba114b818",
+    "/sss": "47fd93f37615f014",
+    "/yasal/aydinlatma-metni": "2866f47a94ef6fa1",
+    "/yasal/cerez-politikasi": "ad13150d7491b81a",
+    "/yasal/hesap-silme": "829c4885fb802b63",
+    "/yasal/iptal-iade": "544727b0ea0842e8",
+    "/yasal/kullanim-kosullari": "f7eaad1aca5d9f2b",
+    "/yasal/kunye": "1e13bf3e045556f8",
+    "/yasal/kvkk-basvuru": "08a1b24ec3a78eec",
+    "/yasal/satis-sozlesmesi": "ff750d5966b109e9"
+  }
+}

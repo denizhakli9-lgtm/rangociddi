@@ -448,6 +448,11 @@ export function seoPrerender(supabase: { url: string; key: string }): Plugin {
       // Bakım modunda site her adreste bakım ekranını gösterir; yalnızca yasal metinler açıktır.
       const maintenance = /MAINTENANCE_ENABLED\s*=\s*true/.test(readFileSync(resolve(root, 'src/lib/maintenance.ts'), 'utf8'));
       const data = maintenance ? null : await loadSiteData(supabase.url, supabase.key);
+      // The scheduled SEO refresh (.github/workflows/seo-refresh.yml) must never mistake a failed
+      // read for "all businesses are gone"; there the build stops instead of degrading.
+      if (!maintenance && !data && process.env.SEO_REQUIRE_DATA === '1') {
+        throw new Error('[rango] SEO: Supabase verisi okunamadı ve SEO_REQUIRE_DATA=1; derleme durduruldu.');
+      }
       const city = DEFAULT_CITY;
       const pages: Page[] = [];
       const model = (file: string, page: PageModel, embedded?: Embedded): Page => ({ file, meta: page.meta, body: blockPage(page.blocks), data: embedded });

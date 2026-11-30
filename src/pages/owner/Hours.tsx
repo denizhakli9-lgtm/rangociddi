@@ -10,6 +10,7 @@ import { ErrorState, SkeletonList } from '@/components/ui/Feedback';
 import { PageHeader } from '@/components/layout/PageHeader';
 import type { WorkingHours } from '@/lib/types';
 import { useOwnerBusiness } from './OwnerContext';
+import { NOT_SAVED } from './notSaved';
 
 const DAYS = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
 
@@ -57,7 +58,7 @@ function rowError(r: Row): string | null {
 const timeCls = 'h-10 w-[104px] rounded-lg border border-line bg-ink/60 px-2 text-sm text-white focus:border-gold-500/70 focus:outline-none disabled:opacity-40';
 
 export default function Hours() {
-  const { business, actor } = useOwnerBusiness();
+  const { business, actor, reload: reloadBusiness } = useOwnerBusiness();
   const { toast } = useToast();
   const [rows, setRows] = useState<Row[]>([]);
   const [saving, setSaving] = useState(false);
@@ -98,14 +99,17 @@ export default function Hours() {
           break_start: r.hasBreak && !r.is_closed ? r.break_start : null,
           break_end: r.hasBreak && !r.is_closed ? r.break_end : null,
         };
-        const { error: err } = r.id
-          ? await supabase.from('working_hours').update(payload).eq('id', r.id)
-          : await supabase.from('working_hours').insert({ ...payload, business_id: business.id, weekday: r.weekday });
+        const { data: saved, error: err } = r.id
+          ? await supabase.from('working_hours').update(payload).eq('id', r.id).select('id')
+          : await supabase.from('working_hours').insert({ ...payload, business_id: business.id, weekday: r.weekday }).select('id');
         if (err) throw err;
+        if (!saved?.length) throw NOT_SAVED;
       }
       toast('Çalışma saatleri kaydedildi. Müsait saatler buna göre güncellendi.', 'success');
       setTouched(false);
       reload();
+      // Setup progress (owner overview, field agent's list) counts open days.
+      reloadBusiness();
     } catch (e) {
       toast(friendlyError(e), 'error');
     } finally {

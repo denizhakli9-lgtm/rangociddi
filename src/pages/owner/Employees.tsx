@@ -14,6 +14,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import type { Employee, Service } from '@/lib/types';
 import { useOwnerBusiness } from './OwnerContext';
 import { useImageUpload } from './useImageUpload';
+import { NOT_SAVED } from './notSaved';
 
 interface Draft {
   id?: string;
@@ -26,7 +27,7 @@ interface Draft {
 }
 
 export default function Employees() {
-  const { business } = useOwnerBusiness();
+  const { business, reload: reloadBusiness, actor } = useOwnerBusiness();
   const { toast } = useToast();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [removing, setRemoving] = useState<Employee | null>(null);
@@ -47,12 +48,13 @@ export default function Employees() {
   const remove = async () => {
     if (!removing) return;
     setBusy(true);
-    const { error: err } = await supabase.from('employees').update({ is_active: false }).eq('id', removing.id);
+    const { data: rows, error: err } = await supabase.from('employees').update({ is_active: false }).eq('id', removing.id).select('id');
     setBusy(false);
-    if (err) return toast(friendlyError(err), 'error');
+    if (err || !rows?.length) return toast(friendlyError(err ?? NOT_SAVED), 'error');
     toast(`${removing.full_name} artık randevu almıyor.`, 'success');
     setRemoving(null);
     reload();
+    reloadBusiness();
   };
 
   const serviceName = (id: string) => data?.services.find((s) => s.id === id)?.name;
@@ -62,7 +64,11 @@ export default function Employees() {
       <PageHeader
         eyebrow="Ekip"
         title="Çalışanlar"
-        text="Her uzmanın hangi hizmetleri verdiğini belirleyin. Müşteriler randevu alırken uzman seçebilir ya da size bırakabilir."
+        text={
+          actor === 'field'
+            ? 'Her uzmanın hangi hizmetleri verdiğini belirleyin. Müşteriler randevu alırken uzman seçebilir ya da seçimi işletmeye bırakabilir.'
+            : 'Her uzmanın hangi hizmetleri verdiğini belirleyin. Müşteriler randevu alırken uzman seçebilir ya da size bırakabilir.'
+        }
         action={
           <Button icon={<Plus className="h-4 w-4" />} onClick={() => setDraft(newDraft())} disabled={!data}>
             Çalışan ekle
@@ -133,6 +139,8 @@ export default function Employees() {
           onSaved={() => {
             setDraft(null);
             reload();
+            // Setup progress (owner overview, field agent's list) counts employees.
+            reloadBusiness();
           }}
         />
       )}
@@ -185,8 +193,9 @@ function EmployeeModal({ draft, services, sortOrder, onClose, onSaved }: { draft
       const payload = { full_name: form.full_name.trim(), title: form.title.trim(), bio: form.bio.trim(), avatar_url: form.avatar_url, is_active: form.is_active };
       let id = form.id;
       if (id) {
-        const { error } = await supabase.from('employees').update(payload).eq('id', id);
+        const { data: rows, error } = await supabase.from('employees').update(payload).eq('id', id).select('id');
         if (error) throw error;
+        if (!rows?.length) throw NOT_SAVED;
       } else {
         const { data, error } = await supabase.from('employees').insert({ ...payload, business_id: business.id, sort_order: sortOrder }).select('id').maybeSingle();
         if (error) throw error;

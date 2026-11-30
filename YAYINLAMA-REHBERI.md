@@ -11,14 +11,32 @@ Saha ekibi, kendi referans koduyla gelen (veya yöneticinin kendisine atadığı
 - **Hizmetler ve fiyatlar** (ekle, düzenle, pasif yap, sil), **çalışanlar** ve hangi hizmetleri verdikleri, **haftalık çalışma saatleri**.
 - **Profil ve görseller:** ad, kategoriler, şehir/ilçe/adres, telefon, e-posta, açıklama, hizmet verilen kitle, harita konumu, logo, kapak ve galeri.
 - **Yalnızca işletme sahibinde kalanlar:** kapora türü ve oranı, ücretsiz iptal süresi, otomatik onay, ödeme (IBAN) hesabı, randevular, takvim blokları, müşteriler, yorumlar, kazanç. Askıya alınmış işletmeleri saha ekibi yalnızca görür.
-- Saha elemanı bir işletmede değişiklik yaptığında işletme sahibine bildirim gider ("Saha temsilciniz işletmenizi güncelledi"). Aynı düzenleme oturumunda tek bildirim gider; 6 saat ara verilirse sonraki değişiklik yeniden bildirilir.
-- Yetki referansa bağlıdır: yönetici işletmeyi başka elemana aktarırsa, elemanı pasif yaparsa ya da hesabı askıya alınırsa erişim hemen biter.
+- Saha elemanı bir işletmede değişiklik yaptığında işletme sahibine bildirim gider ("Saha temsilciniz işletmenizi güncelledi"). Sahip aynı eleman için en fazla 6 saatte bir bildirim alır; sık değişiklik yapmak bildirimi susturamaz. Hiçbir şeyi değiştirmeyen kayıtlar bildirim göndermez. İşletme başka elemana aktarılırsa yeni elemanın ilk değişikliği yeniden bildirilir.
+- Saha elemanı çalışanları yalnızca pasif yapabilir (kalıcı silme, sahibin takvim bloklarını da sileceği için yalnızca sahipte). Bir kaydı (hizmet, çalışan, saat) başka bir işletmeye taşıyamaz.
+- Yetki referansa bağlıdır: yönetici işletmeyi başka elemana aktarırsa, elemanı pasif yaparsa, elemanın ya da işletme sahibinin hesabı askıya alınırsa erişim hemen biter.
 
-**Veritabanı (henüz uygulanmadı):** `supabase/migrations/20261130120000_field_agent_business_editing.sql`. Yeni site yayınlanmadan **önce** SQL Editor'de (ya da Supabase bağlantısıyla) uygulayın. Mevcut erişim kurallarının her birine, kuralın kendisini aynen koruyarak "veya bu işletmeyi getiren aktif saha elemanı" koşulunu ekler (her tabloda işlem başına tek kural düzeni korunur). İşletme sahiplerinin, müşterilerin ve ziyaretçilerin yapabildikleri değişmez; eski site etkilenmez. Uygulamadan sonra kontrol sorgusu `20` döndürmeli:
+**Veritabanı (henüz uygulanmadı):** `supabase/migrations/20261130120000_field_agent_business_editing.sql`. Yeni site yayınlanmadan **önce** SQL Editor'de (ya da Supabase bağlantısıyla) uygulayın. Mevcut erişim kurallarının her birine, kuralın kendisini aynen koruyarak "veya bu işletmeyi getiren aktif saha elemanı" koşulunu ekler (her tabloda işlem başına tek kural düzeni korunur). İşletme sahiplerinin, müşterilerin ve ziyaretçilerin yapabildikleri değişmez; eski site etkilenmez. Uygulamadan sonra kontrol sorgusu `19` döndürmeli:
 
 ```sql
 select count(*) from pg_policies
 where coalesce(qual, '') || coalesce(with_check, '') like '%field_agent_business_ids%';
+```
+
+**Geri alma (gerekirse):** değiştirilen kuralların özgün hâli `private.field_agent_policy_backup` tablosunda saklanır. Aşağıdaki blok kuralları eski hâline döndürür (sitenin saha düzenleme ekranı bundan sonra kaydedemez; işletme sahipleri ve müşteriler etkilenmez):
+
+```sql
+do $$
+declare r record;
+begin
+  for r in select * from private.field_agent_policy_backup loop
+    if r.qual is not null then
+      execute format('alter policy %I on %I.%I using (%s)', r.policyname, r.schemaname, r.tablename, r.qual);
+    end if;
+    if r.with_check is not null then
+      execute format('alter policy %I on %I.%I with check (%s)', r.policyname, r.schemaname, r.tablename, r.with_check);
+    end if;
+  end loop;
+end $$;
 ```
 
 ---

@@ -185,7 +185,9 @@ export default function BusinessProfile() {
           {!coverSrc && (
             <div className="-mt-2 mb-5 rounded-xl border border-line bg-gold-500/5 p-4">
               <p className="mb-3 text-xs leading-relaxed text-mist">
-                Kendi kapak fotoğrafınızı yükleyene kadar sektörünüze özel hazır görsellerden biri gösterilir. Beğendiğinizi seçip kaydedin; “Kapak değiştir” ile dilediğiniz zaman işletmenizin kendi fotoğrafını yükleyebilirsiniz.
+                {isAgent
+                  ? 'İşletmenin kendi kapak fotoğrafı yüklenene kadar sektöre özel hazır görsellerden biri gösterilir. Uygun olanı seçip kaydedin ya da “Kapak değiştir” ile salonun kendi fotoğrafını yükleyin.'
+                  : 'Kendi kapak fotoğrafınızı yükleyene kadar sektörünüze özel hazır görsellerden biri gösterilir. Beğendiğinizi seçip kaydedin; “Kapak değiştir” ile dilediğiniz zaman işletmenizin kendi fotoğrafını yükleyebilirsiniz.'}
               </p>
               <SectorCoverPicker category={category} value={media.cover_url} onChange={(v) => setMedia((m) => ({ ...m, cover_url: v }))} />
             </div>
@@ -223,7 +225,9 @@ export default function BusinessProfile() {
 
         <section className="card p-6">
           <h2 className="mb-1 text-base font-semibold text-white">Mağaza konumu</h2>
-          <p className="mb-5 text-xs text-mist-2">Müşteriler profilinizdeki “Yol tarifi al” butonuyla doğrudan bu noktaya yönlendirilir.</p>
+          <p className="mb-5 text-xs text-mist-2">
+            {isAgent ? 'Müşteriler işletme sayfasındaki' : 'Müşteriler profilinizdeki'} “Yol tarifi al” butonuyla doğrudan bu noktaya yönlendirilir.
+          </p>
           <LocationField value={pin} city={basics.city} district={basics.district} onChange={setPin} />
         </section>
 

@@ -4,6 +4,7 @@ import { ArrowLeft, Clock, ExternalLink, Info, Scissors, Store, Users } from 'lu
 import { BusinessStatusBadge } from '@/components/ui/Badge';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ui/Feedback';
 import { useAsync } from '@/lib/useAsync';
+import { useAuth } from '@/contexts/AuthContext';
 import { fetchFieldAgentBusiness } from '@/lib/fieldAgent';
 import { newTabClick } from '@/lib/platform';
 import { OwnerContext } from '@/pages/owner/OwnerContext';
@@ -26,8 +27,10 @@ const TABS = [
  */
 export default function FieldBusinessEdit() {
   const { id = '' } = useParams();
+  const { profile } = useAuth();
+  const agentId = profile?.id ?? '';
   const { reload: reloadList } = useField();
-  const { data: business, loading, error, reload } = useAsync(() => fetchFieldAgentBusiness(id), [id]);
+  const { data: business, loading, error, reload } = useAsync(() => fetchFieldAgentBusiness(id, agentId), [id, agentId]);
 
   // Setup gaps on "İşletmelerim" follow the agent's changes.
   const refresh = useCallback(async () => {
@@ -35,7 +38,14 @@ export default function FieldBusinessEdit() {
   }, [reload, reloadList]);
 
   if (loading && !business) return <SkeletonList count={3} className="h-24" />;
-  if (error && !business) return <ErrorState onRetry={reload} />;
+  if (error && !business) {
+    return (
+      <div>
+        <BackLink />
+        <ErrorState onRetry={reload} />
+      </div>
+    );
+  }
   if (!business) {
     return (
       <div>
@@ -56,7 +66,8 @@ export default function FieldBusinessEdit() {
       <BackLink />
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="truncate text-xl font-semibold tracking-tight text-white sm:text-2xl">{business.name}</h1>
+          {/* Not a heading: each section below has its own page title. */}
+          <p className="truncate text-xl font-semibold tracking-tight text-white sm:text-2xl">{business.name}</p>
           <p className="text-xs text-mist-2">
             {business.district}
             {business.city ? `, ${business.city}` : ''}

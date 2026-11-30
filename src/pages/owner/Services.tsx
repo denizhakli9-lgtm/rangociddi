@@ -14,6 +14,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import type { Service } from '@/lib/types';
 import { useOwnerBusiness } from './OwnerContext';
 import { parseTrNumber } from './number';
+import { NOT_SAVED } from './notSaved';
 
 interface Draft {
   id?: string;
@@ -45,8 +46,8 @@ export default function Services() {
   };
 
   const toggleActive = async (s: Service) => {
-    const { error: err } = await supabase.from('services').update({ is_active: !s.is_active }).eq('id', s.id);
-    if (err) return toast(friendlyError(err), 'error');
+    const { data: rows, error: err } = await supabase.from('services').update({ is_active: !s.is_active }).eq('id', s.id).select('id');
+    if (err || !rows?.length) return toast(friendlyError(err ?? NOT_SAVED), 'error');
     toast(s.is_active ? 'Hizmet randevuya kapatıldı.' : 'Hizmet tekrar yayında.', 'success');
     afterChange();
   };
@@ -54,9 +55,9 @@ export default function Services() {
   const remove = async () => {
     if (!removing) return;
     setBusy(true);
-    const { error: err } = await supabase.from('services').delete().eq('id', removing.id);
+    const { data: rows, error: err } = await supabase.from('services').delete().eq('id', removing.id).select('id');
     setBusy(false);
-    if (err) return toast(friendlyError(err), 'error');
+    if (err || !rows?.length) return toast(friendlyError(err ?? NOT_SAVED), 'error');
     toast('Hizmet silindi.', 'success');
     setRemoving(null);
     afterChange();
@@ -170,11 +171,11 @@ function ServiceModal({ draft, businessId, sortOrder, onClose, onSaved }: { draf
     if (Object.keys(v).length) return;
     setSaving(true);
     const payload = { name: form.name.trim(), description: form.description.trim(), price, duration_minutes: duration, is_active: form.is_active };
-    const { error } = form.id
-      ? await supabase.from('services').update(payload).eq('id', form.id)
-      : await supabase.from('services').insert({ ...payload, business_id: businessId, sort_order: sortOrder });
+    const { data: rows, error } = form.id
+      ? await supabase.from('services').update(payload).eq('id', form.id).select('id')
+      : await supabase.from('services').insert({ ...payload, business_id: businessId, sort_order: sortOrder }).select('id');
     setSaving(false);
-    if (error) return toast(friendlyError(error), 'error');
+    if (error || !rows?.length) return toast(friendlyError(error ?? NOT_SAVED), 'error');
     toast(form.id ? 'Hizmet güncellendi.' : 'Hizmet eklendi.', 'success');
     onSaved();
   };

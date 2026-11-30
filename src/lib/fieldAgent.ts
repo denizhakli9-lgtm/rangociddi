@@ -69,11 +69,24 @@ export async function fieldAgentSetBusinessStatus(businessId: string, status: 'a
   if (error) throw error;
 }
 
-/** A business the agent brought in, as the owner panel loads it. Null when it is not (or no longer) the agent's. */
-export async function fetchFieldAgentBusiness(businessId: string): Promise<Business | null> {
-  const { data, error } = await supabase.from('businesses').select(BUSINESS_LIST_COLUMNS).eq('id', businessId).maybeSingle();
-  if (error) throw error;
-  return (data as unknown as Business | null) ?? null;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * A business the agent brought in, as the owner panel loads it. Null when it is not (or no longer)
+ * referred to this agent: approved businesses are readable by every signed-in user, so the referral
+ * itself is checked (agents read only their own referral rows; the agent_id filter matters for
+ * admins, who can read all of them).
+ */
+export async function fetchFieldAgentBusiness(businessId: string, agentId: string): Promise<Business | null> {
+  if (!UUID_PATTERN.test(businessId)) return null;
+  const [ref, biz] = await Promise.all([
+    supabase.from('business_referrals').select('business_id').eq('business_id', businessId).eq('agent_id', agentId).maybeSingle(),
+    supabase.from('businesses').select(BUSINESS_LIST_COLUMNS).eq('id', businessId).maybeSingle(),
+  ]);
+  if (ref.error) throw ref.error;
+  if (biz.error) throw biz.error;
+  if (!ref.data) return null;
+  return (biz.data as unknown as Business | null) ?? null;
 }
 
 /** Profile fields an agent may change for the owner. Deposit, cancellation and auto-confirm stay with the owner. */
@@ -103,9 +116,12 @@ export async function fieldAgentUpdateBusiness(businessId: string, patch: FieldA
   if (error) throw error;
 }
 
-/** Suspended businesses stay with admins; the agent can only look at them. */
-export function agentCanEdit(b: Pick<FieldAgentBusiness, 'status'>): boolean {
-  return b.status !== 'suspended';
+/**
+ * Same rule as the database: suspended businesses, and businesses whose owner account is gone, stay
+ * with admins; the agent can only look at them. owner_name is null when there is no active owner.
+ */
+export function agentCanEdit(b: Pick<FieldAgentBusiness, 'status' | 'owner_name'>): boolean {
+  return b.status !== 'suspended' && b.owner_name !== null;
 }
 
 /** What a business still lacks before customers can book it (mirrors the owner's setup checklist). */

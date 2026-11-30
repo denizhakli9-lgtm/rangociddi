@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { AlertTriangle, Banknote, ChevronDown, History, Landmark, Percent, RefreshCw, RotateCcw, Search } from 'lucide-react';
+import { AlertTriangle, Banknote, ChevronDown, Clock3, History, Landmark, Percent, RefreshCw, RotateCcw, Search } from 'lucide-react';
 import { useAsync } from '@/lib/useAsync';
 import { dateKey, formatDate, formatDateTime, formatTRY, keyLabel, toKurus } from '@/lib/format';
 import { friendlyError } from '@/lib/errors';
@@ -10,7 +10,7 @@ import { AppointmentStatusBadge, Badge } from '@/components/ui/Badge';
 import { SectionTitle, StatCard } from '@/components/ui/Brand';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ui/Feedback';
 import { PageHeader } from '@/components/layout/PageHeader';
-import type { BusinessPayout, CommissionStatus, PayoutAccountStatus, PayoutCandidate, PayoutCandidateItem } from '@/lib/types';
+import type { AppointmentStatus, BusinessPayout, CommissionStatus, PayoutAccountStatus, PayoutCandidate, PayoutCandidateItem } from '@/lib/types';
 import { fetchBusinessPayouts, fetchPayoutCandidates, newRequestKey, recordBusinessPayout, voidBusinessPayout } from '@/pages/owner/ledgerApi';
 import { parseTrNumber } from '@/pages/owner/number';
 
@@ -48,8 +48,28 @@ function Dot() {
 
 /** Remounts a business card (fresh form + request key) whenever what can be transferred for it changed. */
 function candidateSignature(c: PayoutCandidate): string {
-  return [c.business_id, c.items.map((i) => i.payment_id).join(','), c.commissions.map((x) => x.id).join(',')].join('|');
+  return [
+    c.business_id,
+    c.items.map((i) => i.payment_id).join(','),
+    (c.needs_review ?? []).map((i) => i.payment_id).join(','),
+    (c.legacy ?? []).map((i) => i.payment_id).join(','),
+    c.commissions.map((x) => x.id).join(','),
+  ].join('|');
 }
+
+/** A server that does not send the newer groups yet: treat them as empty. */
+function withGroups(c: PayoutCandidate): PayoutCandidate {
+  return { ...c, needs_review: c.needs_review ?? [], legacy: c.legacy ?? [] };
+}
+
+/**
+ * An old deposit can be recorded as transferred only once its appointment is over (the server refuses it while
+ * the appointment is still to take place).
+ */
+const OPEN_APPOINTMENT: AppointmentStatus[] = ['pending_payment', 'pending_approval', 'confirmed'];
+const legacySelectable = (i: PayoutCandidateItem) => !OPEN_APPOINTMENT.includes(i.appointment_status);
+
+const sumK = (items: PayoutCandidateItem[]) => items.reduce((t, i) => t + toKurus(i.amount), 0);
 
 // ---------------------------------------------------------------------------------------------
 // Page
@@ -66,7 +86,7 @@ export default function AdminPayouts() {
 
   // Businesses with something to transfer first; the server already sorts by name.
   const list = useMemo(() => {
-    const rows = candidates.data ?? [];
+    const rows = (candidates.data ?? []).map(withGroups);
     return [...rows.filter((c) => c.items.length > 0), ...rows.filter((c) => c.items.length === 0)];
   }, [candidates.data]);
 
@@ -76,18 +96,22 @@ export default function AdminPayouts() {
     let businesses = 0;
     let reviewCount = 0;
     let reviewK = 0;
+    let legacyCount = 0;
+    let legacyK = 0;
     let commissionK = 0;
     let commissionCount = 0;
     for (const c of list) {
       if (c.items.length) businesses += 1;
       eligibleCount += c.items.length;
-      eligibleK += c.items.reduce((t, i) => t + toKurus(i.amount), 0);
+      eligibleK += sumK(c.items);
       reviewCount += c.needs_review.length;
-      reviewK += c.needs_review.reduce((t, i) => t + toKurus(i.amount), 0);
+      reviewK += sumK(c.needs_review);
+      legacyCount += c.legacy.length;
+      legacyK += sumK(c.legacy);
       commissionCount += c.commissions.length;
       commissionK += c.commissions.reduce((t, x) => t + toKurus(x.commission_amount), 0);
     }
-    return { eligibleK, eligibleCount, businesses, reviewCount, reviewK, commissionK, commissionCount };
+    return { eligibleK, eligibleCount, businesses, reviewCount, reviewK, legacyCount, legacyK, commissionK, commissionCount };
   }, [list]);
 
   const refreshing = (candidates.loading && !!candidates.data) || (history.loading && !!history.data);
@@ -111,7 +135,7 @@ export default function AdminPayouts() {
         <ErrorState error={candidates.error} onRetry={reloadCandidates} />
       ) : (
         <>
-          <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-3">
+          <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <div className="col-span-2 lg:col-span-1">
               <StatCard
                 label="Aktarılabilir kapora"
@@ -123,11 +147,19 @@ export default function AdminPayouts() {
             {/* Counts on the small cards (two per row on a phone); the amounts go into the sub line. */}
             <StatCard label="İnceleme gerekiyor" value={String(stats.reviewCount)} sub={stats.reviewCount ? formatTRY(lira(stats.reviewK)) : undefined} icon={<AlertTriangle className="h-4 w-4" />} />
             <StatCard
-              label="Mahsup edilebilir komisyon"
-              value={String(stats.commissionCount)}
-              sub={stats.commissionCount ? formatTRY(lira(stats.commissionK)) : undefined}
-              icon={<Percent className="h-4 w-4" />}
+              label="Eski kapora (mutabakat)"
+              value={String(stats.legacyCount)}
+              sub={stats.legacyCount ? formatTRY(lira(stats.legacyK)) : undefined}
+              icon={<Clock3 className="h-4 w-4" />}
             />
+            <div className="col-span-2 lg:col-span-1">
+              <StatCard
+                label="Mahsup edilebilir komisyon"
+                value={String(stats.commissionCount)}
+                sub={stats.commissionCount ? formatTRY(lira(stats.commissionK)) : undefined}
+                icon={<Percent className="h-4 w-4" />}
+              />
+            </div>
           </div>
 
           <section aria-labelledby="payout-candidates" className="mb-10">
@@ -138,7 +170,7 @@ export default function AdminPayouts() {
               <EmptyState
                 icon={<Landmark className="h-6 w-6" />}
                 title="Aktarım bekleyen kapora yok"
-                text="Tamamlanan, gelinmedi olarak işaretlenen veya müşterinin iptal ettiği randevuların ödenmiş kaporaları burada listelenir."
+                text="Tamamlanan, gelinmedi olarak işaretlenen veya müşterinin iptal ettiği randevuların ödenmiş kaporaları; incelenmesi gereken ve takip başlamadan önce ödenmiş eski kaporalar burada listelenir."
               />
             ) : (
               <div className="space-y-4">
@@ -174,7 +206,12 @@ function CandidateCard({ c, defaultOpen, onReload }: { c: PayoutCandidate; defau
   const { toast } = useToast();
   const today = dateKey();
   const hasItems = c.items.length > 0;
-  const [open, setOpen] = useState(defaultOpen && hasItems);
+  // Deposits that can be ticked: eligible ones (pre-selected), and — only when ticked explicitly — the ones under
+  // review and old ones paid before tracking started (once their appointment is over).
+  const legacyOpenCount = c.legacy.filter((i) => !legacySelectable(i)).length;
+  const hasAny = hasItems || c.needs_review.length > 0 || c.legacy.length > legacyOpenCount;
+  const [open, setOpen] = useState(defaultOpen && (hasItems || c.needs_review.length > 0 || c.legacy.length > 0));
+  const [legacyOpen, setLegacyOpen] = useState(false);
 
   const [selected, setSelected] = useState<Set<string>>(() => new Set(c.items.map((i) => i.payment_id)));
   const [commissions, setCommissions] = useState<Set<string>>(() => new Set());
@@ -198,11 +235,15 @@ function CandidateCard({ c, defaultOpen, onReload }: { c: PayoutCandidate; defau
   const codeByAppointment = useMemo(() => {
     const m = new Map<string, string>();
     for (const x of c.commissions) if (x.booking_code) m.set(x.appointment_id, x.booking_code);
-    for (const i of [...c.items, ...c.needs_review]) m.set(i.appointment_id, i.booking_code);
+    for (const i of [...c.items, ...c.needs_review, ...c.legacy]) m.set(i.appointment_id, i.booking_code);
     return m;
-  }, [c.items, c.needs_review, c.commissions]);
+  }, [c.items, c.needs_review, c.legacy, c.commissions]);
 
-  const chosen = c.items.filter((i) => selected.has(i.payment_id));
+  // Everything ticked, whatever its group: the totals, the date rule and the request all use it.
+  const chosenEligible = c.items.filter((i) => selected.has(i.payment_id));
+  const chosenReview = c.needs_review.filter((i) => selected.has(i.payment_id));
+  const chosenLegacy = c.legacy.filter((i) => legacySelectable(i) && selected.has(i.payment_id));
+  const chosen = [...chosenEligible, ...chosenReview, ...chosenLegacy];
   const grossK = chosen.reduce((t, i) => t + toKurus(i.amount), 0);
   const commissionK = c.commissions.filter((x) => commissions.has(x.id)).reduce((t, x) => t + toKurus(x.commission_amount), 0);
   const otherParsed = other.trim() ? parseTrNumber(other) : 0;
@@ -238,7 +279,7 @@ function CandidateCard({ c, defaultOpen, onReload }: { c: PayoutCandidate; defau
     });
     clearError('total');
   };
-  const allSelected = selected.size === c.items.length;
+  const allSelected = chosenEligible.length === c.items.length;
 
   const validate = (): { errs: Errors; payload: Payload | null } => {
     const errs: Errors = {};
@@ -339,6 +380,7 @@ function CandidateCard({ c, defaultOpen, onReload }: { c: PayoutCandidate; defau
               <span>Aktarılabilir kapora yok</span>
             )}
             {c.needs_review.length > 0 && <Badge tone="warning">{c.needs_review.length} inceleme</Badge>}
+            {c.legacy.length > 0 && <Badge tone="warning">{c.legacy.length} eski kapora</Badge>}
             {c.commissions.length > 0 && <Badge tone="neutral">{c.commissions.length} komisyon</Badge>}
             <IbanBadge status={c.iban_status} />
           </span>
@@ -366,55 +408,61 @@ function CandidateCard({ c, defaultOpen, onReload }: { c: PayoutCandidate; defau
             {verified && <p className="mt-1.5 text-mist-2">Tam IBAN İşletmeler sayfasındaki ödeme hesabı bölümündedir.</p>}
           </div>
 
-          {c.needs_review.length > 0 && <ReviewList items={c.needs_review} />}
-
-          {!hasItems ? (
-            c.commissions.length > 0 && (
-              <p className="rounded-xl border border-line bg-coal-2 px-3 py-3 text-xs leading-relaxed text-mist-2">
-                Mahsup bekleyen komisyon: {formatTRY(lira(c.commissions.reduce((t, x) => t + toKurus(x.commission_amount), 0)))} ({c.commissions.length} kayıt). Komisyon
-                yalnızca bir kapora aktarımından düşülebilir; aktarılabilir kapora olduğunda burada seçebilirsiniz.
-              </p>
-            )
+          {!hasAny ? (
+            <>
+              {c.legacy.length > 0 && (
+                <LegacyGroup items={c.legacy} selected={selected} onToggle={toggleItem} open={legacyOpen} onOpenChange={setLegacyOpen} />
+              )}
+              {c.commissions.length > 0 && (
+                <p className="rounded-xl border border-line bg-coal-2 px-3 py-3 text-xs leading-relaxed text-mist-2">
+                  Mahsup bekleyen komisyon: {formatTRY(lira(c.commissions.reduce((t, x) => t + toKurus(x.commission_amount), 0)))} ({c.commissions.length} kayıt). Komisyon
+                  yalnızca bir kapora aktarımından düşülebilir; aktarılabilir kapora olduğunda burada seçebilirsiniz.
+                </p>
+              )}
+            </>
           ) : (
             <form noValidate onSubmit={ask} className="space-y-5">
               <fieldset disabled={locked} className="min-w-0 space-y-5">
-                <Group
-                  title={`Aktarılan kaporalar (${chosen.length}/${c.items.length})`}
-                  action={
-                    c.items.length > 1 && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={() => {
-                          setSelected(allSelected ? new Set() : new Set(c.items.map((i) => i.payment_id)));
-                          clearError('items');
-                          clearError('date');
-                          clearError('total');
-                        }}
-                      >
-                        {allSelected ? 'Seçimi kaldır' : 'Tümünü seç'}
-                      </Button>
-                    )
-                  }
-                  hint="Tamamlanan, gelinmedi olarak işaretlenen veya müşterinin iptal ettiği randevuların ödenmiş kaporaları. Bu aktarıma girmeyenlerin işaretini kaldırın."
-                  error={errors.items}
-                >
-                  <ul className="divide-y divide-line-soft rounded-xl border border-line">
-                    {c.items.map((i) => (
-                      <li key={i.payment_id}>
-                        <label className="flex min-h-[48px] cursor-pointer items-start gap-3 px-3 py-2.5">
-                          <input
-                            type="checkbox"
-                            checked={selected.has(i.payment_id)}
-                            onChange={() => toggleItem(i.payment_id)}
-                            className="mt-0.5 h-5 w-5 shrink-0 accent-gold-500"
-                          />
-                          <ItemText item={i} />
-                        </label>
-                      </li>
-                    ))}
-                  </ul>
-                </Group>
+                {hasItems && (
+                  <Group
+                    title={`Aktarılan kaporalar (${chosenEligible.length}/${c.items.length})`}
+                    action={
+                      c.items.length > 1 && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => {
+                            // Only the eligible group: deposits under review and old ones stay as they are.
+                            setSelected((s) => {
+                              const n = new Set(s);
+                              for (const i of c.items) {
+                                if (allSelected) n.delete(i.payment_id);
+                                else n.add(i.payment_id);
+                              }
+                              return n;
+                            });
+                            clearError('items');
+                            clearError('date');
+                            clearError('total');
+                          }}
+                        >
+                          {allSelected ? 'Seçimi kaldır' : 'Tümünü seç'}
+                        </Button>
+                      )
+                    }
+                    hint="Tamamlanan, gelinmedi olarak işaretlenen veya müşterinin iptal ettiği randevuların ödenmiş kaporaları. Bu aktarıma girmeyenlerin işaretini kaldırın."
+                  >
+                    <ItemChecklist items={c.items} selected={selected} onToggle={toggleItem} />
+                  </Group>
+                )}
+
+                {c.needs_review.length > 0 && <ReviewGroup items={c.needs_review} selected={selected} onToggle={toggleItem} />}
+
+                {c.legacy.length > 0 && (
+                  <LegacyGroup items={c.legacy} selected={selected} onToggle={toggleItem} open={legacyOpen} onOpenChange={setLegacyOpen} />
+                )}
+
+                {errors.items && <p className="text-xs text-error-300">{errors.items}</p>}
 
                 {c.commissions.length > 0 && (
                   <Group title="Komisyon mahsubu" hint="Seçilen komisyonlar aktarılan tutardan düşülür ve tahsil edildi olarak işaretlenir. Aktarım iptal edilirse eski durumuna döner.">
@@ -540,6 +588,17 @@ function CandidateCard({ c, defaultOpen, onReload }: { c: PayoutCandidate; defau
                     {chosen.length} kapora aktarılmış sayılır{commissionK > 0 ? `, ${formatTRY(lira(commissionK))} komisyon tahsil edildi olarak işaretlenir` : ''}. İşletmeye
                     bildirim gönderilir ve tutar Gelir & Gider ekranına girer.
                   </p>
+                  {chosenReview.length > 0 && (
+                    <p className="text-xs leading-relaxed text-warning-300">
+                      Seçimde incelemedeki {chosenReview.length} kapora var ({formatTRY(lira(sumK(chosenReview)))}): müşteriye iade edilmez, işletmeye aktarılmış sayılır.
+                    </p>
+                  )}
+                  {chosenLegacy.length > 0 && (
+                    <p className="text-xs leading-relaxed text-warning-300">
+                      Seçimde takip başlamadan önce ödenmiş {chosenLegacy.length} eski kapora var ({formatTRY(lira(sumK(chosenLegacy)))}). İşletmeyle mutabakat
+                      yaptığınızdan ve bu kaporaların başka bir kayıtta aktarılmış görünmediğinden emin olun.
+                    </p>
+                  )}
                   {!verified && <p className="text-xs text-warning-300">Dikkat: işletmenin IBAN&apos;ı doğrulanmadı.</p>}
                   <div className="flex flex-wrap justify-end gap-2">
                     <Button type="button" variant="ghost" onClick={() => setConfirming(false)} disabled={busy}>
@@ -596,24 +655,111 @@ function ItemText({ item }: { item: PayoutCandidateItem }) {
   );
 }
 
-function ReviewList({ items }: { items: PayoutCandidateItem[] }) {
+interface ChecklistProps {
+  items: PayoutCandidateItem[];
+  selected: Set<string>;
+  onToggle: (paymentId: string) => void;
+}
+
+/** Deposits with a checkbox each. `blocked` returns why an item cannot be ticked (the checkbox is then disabled). */
+function ItemChecklist({ items, selected, onToggle, blocked, tone = 'border-line' }: ChecklistProps & { blocked?: (i: PayoutCandidateItem) => string | null; tone?: string }) {
+  return (
+    <ul className={`divide-y divide-line-soft rounded-xl border ${tone}`}>
+      {items.map((i) => {
+        const reason = blocked?.(i) ?? null;
+        return (
+          <li key={i.payment_id}>
+            <label className={`flex min-h-[48px] items-start gap-3 px-3 py-2.5 ${reason ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
+              <input
+                type="checkbox"
+                checked={!reason && selected.has(i.payment_id)}
+                disabled={!!reason}
+                onChange={() => onToggle(i.payment_id)}
+                className="mt-0.5 h-5 w-5 shrink-0 accent-gold-500 disabled:opacity-40"
+              />
+              <span className="min-w-0 flex-1">
+                <ItemText item={i} />
+                {reason && <span className="mt-1 block text-xs text-mist-2">{reason}</span>}
+              </span>
+            </label>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * Kept on a rejected booking or one cancelled by the business, an admin or the system: never pre-selected. The
+ * admin ticks one only after deciding that it goes to the business (not back to the customer).
+ */
+function ReviewGroup({ items, selected, onToggle }: ChecklistProps) {
+  const ticked = items.filter((i) => selected.has(i.payment_id)).length;
   return (
     <div className="space-y-2">
-      <p className="flex items-center gap-2 text-[13px] font-medium text-warning-300">
-        <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden /> İnceleme gerekiyor ({items.length})
+      <p className="flex min-h-9 items-center gap-2 text-[13px] font-medium text-warning-300">
+        <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
+        <span className="min-w-0">
+          İnceleme gerekiyor ({ticked}/{items.length})
+        </span>
       </p>
-      <p className="text-xs leading-relaxed text-mist-2">
-        Bu kaporalar otomatik olarak aktarılabilir sayılmaz: iade talebi reddedilmiş ya da randevu işletme veya sistem tarafından iptal edilmiş. Durumu İadeler
-        ve Randevular sayfalarından netleştirin; bu ekrandan seçilemez.
+      <p className="rounded-xl border border-warning-500/30 bg-warning-500/10 px-3 py-2.5 text-xs leading-relaxed text-warning-300">
+        Bu kaporalar otomatik olarak aktarılabilir sayılmaz: iade talebi reddedilmiş ya da randevu işletme veya sistem tarafından iptal edilmiş. Önceden seçili
+        değildir. Yalnızca kaporanın müşteriye iade edilmeyeceğine ve işletmeye aktarılacağına karar verdiyseniz işaretleyin.
       </p>
-      <ul className="divide-y divide-line-soft rounded-xl border border-warning-500/30">
-        {items.map((i) => (
-          <li key={i.payment_id} className="flex items-start gap-3 px-3 py-2.5">
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warning-500" aria-hidden />
-            <ItemText item={i} />
-          </li>
-        ))}
-      </ul>
+      <ItemChecklist items={items} selected={selected} onToggle={onToggle} tone="border-warning-500/30" />
+    </div>
+  );
+}
+
+/**
+ * Paid before deposit tracking started: the deposit may already have been settled with the business outside Rango.
+ * Collapsed and never pre-selected; ticked only after reconciling with the business.
+ */
+function LegacyGroup({
+  items,
+  selected,
+  onToggle,
+  open,
+  onOpenChange,
+}: ChecklistProps & { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const ticked = items.filter((i) => legacySelectable(i) && selected.has(i.payment_id)).length;
+  const totalK = sumK(items);
+  const id = `legacy-${items[0]?.payment_id ?? 'none'}`;
+  return (
+    <div className="space-y-2">
+      <button
+        type="button"
+        onClick={() => onOpenChange(!open)}
+        aria-expanded={open}
+        aria-controls={id}
+        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-warning-500/30 bg-warning-500/10 px-3 py-2 text-left"
+      >
+        <span className="flex min-w-0 items-start gap-2 text-[13px] font-medium text-warning-300">
+          <Clock3 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <span className="min-w-0">
+            Eski kaporalar (mutabakat gerekli) · {items.length} kapora · <span className="tabular-nums">{formatTRY(lira(totalK))}</span>
+            {ticked > 0 && <span className="text-white"> · {ticked} seçili</span>}
+          </span>
+        </span>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-warning-300 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
+      </button>
+      {open && (
+        <div id={id} className="space-y-2">
+          <p className="text-xs leading-relaxed text-warning-300">
+            Bu kaporalar aktarım takibi başlamadan önce ödendi ve Rango dışında (elden ya da havaleyle) işletmeye zaten aktarılmış olabilir. Önceden seçili
+            değildir; işletmeyle mutabakat yapmadan seçmeyin. Daha önce yapılmış bir aktarımı kaydediyorsanız yalnızca o kaporaları seçin ve aktarım tarihini
+            gerçek aktarım gününe alın.
+          </p>
+          <ItemChecklist
+            items={items}
+            selected={selected}
+            onToggle={onToggle}
+            tone="border-warning-500/30"
+            blocked={(i) => (legacySelectable(i) ? null : 'Randevu henüz gerçekleşmedi; tamamlandıktan sonra seçilebilir.')}
+          />
+        </div>
+      )}
     </div>
   );
 }

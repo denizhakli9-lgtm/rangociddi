@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { AlertTriangle, CalendarClock, ChevronRight, Info, Mail, Phone, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowRightLeft, CalendarClock, ChevronRight, Info, Mail, Phone, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
 import { useAsync } from '@/lib/useAsync';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
@@ -11,12 +11,12 @@ import { useToast } from '@/contexts/ToastContext';
 import { friendlyError } from '@/lib/errors';
 import { formatDate, formatDateTime, formatTime, formatTRY } from '@/lib/format';
 import { formatTrPhone } from '@/lib/validation';
-import type { Appointment, CustomerCard, CustomerDetail, CustomerHistoryItem } from '@/lib/types';
+import type { Appointment, CustomerCard, CustomerDetail, CustomerHistoryItem, CustomerMatch } from '@/lib/types';
 import { useOwnerBusiness } from './OwnerContext';
 import { fetchOwnerAppointment } from './ownerApi';
 import { AppointmentDetailModal } from './AppointmentDetailModal';
 import { NewAppointmentModal } from './NewAppointmentModal';
-import { NOTE_PRIVACY_HINT, eraseCustomer, fetchCustomerDetail, newRequestKey, phoneKey, saveCustomer } from './ledgerApi';
+import { NOTE_PRIVACY_HINT, eraseCustomer, fetchCustomerDetail, moveCustomerAppointments, newRequestKey, phoneKey, saveCustomer } from './ledgerApi';
 
 export interface CustomerDetailModalProps {
   /** The card to show; null = closed. */
@@ -93,6 +93,8 @@ function CustomerSheet({ customerId, card, cards, onClose, onChanged, onOpenCust
   const [erasing, setErasing] = useState(false);
   // Set right after this sheet erased the card: if the card is no longer listable, close without a second toast.
   const quietGoneRef = useRef(false);
+  // Target of a "Randevuları bu karta taşı" whose answer was lost: if this card turns out to be gone, it was moved there.
+  const movedToRef = useRef<string | null>(null);
   const goneHandledRef = useRef(false);
 
   const refresh = () => {
@@ -105,10 +107,21 @@ function CustomerSheet({ customerId, card, cards, onClose, onChanged, onOpenCust
   useEffect(() => {
     if (!gone || goneHandledRef.current) return;
     goneHandledRef.current = true;
-    if (!quietGoneRef.current) toast('Bu müşteri kartı artık görüntülenemiyor.', 'info');
+    const movedTo = movedToRef.current;
     onChanged?.();
+    if (movedTo && onOpenCustomer) {
+      toast('Randevular diğer karta taşınmış; o kart açılıyor.', 'info');
+      onOpenCustomer(movedTo);
+      return;
+    }
+    if (!quietGoneRef.current) toast('Bu müşteri kartı artık görüntülenemiyor.', 'info');
     onClose();
-  }, [gone, toast, onChanged, onClose]);
+  }, [gone, toast, onChanged, onClose, onOpenCustomer]);
+
+  // A reload that still finds this card answers the question of a lost move: it was not applied.
+  useEffect(() => {
+    movedToRef.current = null;
+  }, [data]);
 
   const backToCard = () => setView({ kind: 'card' });
 
@@ -184,6 +197,7 @@ function CustomerSheet({ customerId, card, cards, onClose, onChanged, onOpenCust
     setErasing(false);
     setConfirmErase(false);
     quietGoneRef.current = true;
+    movedToRef.current = null;
     toast('Müşteri kaydı silindi', 'success');
     refresh();
   };
@@ -254,34 +268,27 @@ function CustomerSheet({ customerId, card, cards, onClose, onChanged, onOpenCust
           <Stats c={data.customer} />
 
           {data.matches.length > 0 && (
-            <div className="rounded-xl border border-warning-500/30 bg-warning-500/10 p-4">
-              <p className="flex items-start gap-2 text-sm text-white">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-300" aria-hidden />
-                <span>
-                  Aynı telefonla {data.matches.length} başka kart var: {data.matches.map((m) => m.name).join(', ')}.
-                </span>
-              </p>
-              <p className="mt-1 pl-6 text-xs text-mist-2">Kartlar birleştirilmez. Aynı kişiyse randevularını tek kartta toplamak için doğru kartı kullanın.</p>
-              {onOpenCustomer && (
-                <div className="mt-3 flex flex-wrap gap-2 pl-6">
-                  {data.matches.map((m) => (
-                    <Button
-                      key={m.id}
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="min-h-10 max-w-full"
-                      aria-label={`${m.name} kartını aç`}
-                      onClick={() => onOpenCustomer(m.id)}
-                    >
-                      <span className="min-w-0 truncate">{m.name}</span>
-                      <span className="shrink-0 text-[11px] font-medium text-mist-2">{m.is_rango ? 'Rango' : 'İşletme'}</span>
-                      <ChevronRight className="h-4 w-4 shrink-0 text-mist-2" aria-hidden />
-                    </Button>
-                  ))}
-                </div>
-              )}
-            </div>
+            <SamePhoneNotice
+              c={data.customer}
+              matches={data.matches}
+              appointmentCount={data.appointments.length}
+              onOpenCustomer={onOpenCustomer}
+              onMoved={(toId) => {
+                movedToRef.current = null;
+                onChanged?.();
+                if (onOpenCustomer) onOpenCustomer(toId);
+                else {
+                  quietGoneRef.current = true;
+                  onClose();
+                }
+              }}
+              onUnsure={(toId) => {
+                // The lost request may have been applied: if this card is gone now, open the other one.
+                movedToRef.current = toId;
+                refresh();
+              }}
+              onStale={refresh}
+            />
           )}
 
           {data.customer.erased ? (
@@ -367,12 +374,198 @@ function Stats({ c }: { c: CustomerCard }) {
   );
 }
 
+/** One figure of the card. Never cut off: long values ("₺123.456,50") get a smaller size and may wrap on narrow phones. */
 function Mini({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="min-w-0 rounded-xl border border-line bg-ink/40 px-2 py-3 text-center">
-      <p className="truncate text-base font-semibold tabular-nums text-white">{value}</p>
-      <p className="text-[11px] text-mist-2">{label}</p>
-      {sub && <p className="mt-0.5 truncate text-[10px] text-mist-2">{sub}</p>}
+    <div className="min-w-0 rounded-xl border border-line bg-ink/40 px-1.5 py-3 text-center sm:px-2">
+      <p className={`font-semibold leading-tight tabular-nums text-white [overflow-wrap:anywhere] ${value.length > 8 ? 'text-sm' : 'text-base'}`}>{value}</p>
+      <p className="mt-0.5 text-[11px] leading-tight text-mist-2">{label}</p>
+      {sub && <p className="mt-0.5 text-[10px] leading-tight text-mist-2">{sub}</p>}
+    </div>
+  );
+}
+
+// -------------------------------------------------------------------------------------------------
+
+/**
+ * Other cards with the same phone. Cards are never merged automatically; on a card the business entered itself
+ * the owner can move its appointments onto one of the other cards (e.g. the person's Rango card) after an
+ * explicit confirmation. One request key per move: a retry after a lost answer resends the same move with the
+ * same key (applied at most once); a definite answer starts a new key.
+ */
+function SamePhoneNotice({
+  c,
+  matches,
+  appointmentCount,
+  onOpenCustomer,
+  onMoved,
+  onUnsure,
+  onStale,
+}: {
+  c: CustomerCard;
+  matches: CustomerMatch[];
+  appointmentCount: number;
+  onOpenCustomer?: (id: string) => void;
+  /** The move was applied: this card no longer exists. */
+  onMoved: (toId: string) => void;
+  /** The owner gave up a move whose answer was lost: reload and find out. */
+  onUnsure: (toId: string) => void;
+  /** A definite refusal (a card is gone or was erased): reload. */
+  onStale: () => void;
+}) {
+  const { toast } = useToast();
+  const canMove = !c.is_rango && !c.erased;
+  const [confirmFor, setConfirmFor] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  // The target of a move that got no answer: the choice stays locked until it is resent or given up.
+  const [uncertainFor, setUncertainFor] = useState<string | null>(null);
+  const keyRef = useRef(newRequestKey());
+  const locked = busy || !!uncertainFor;
+
+  const move = async (target: CustomerMatch) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await moveCustomerAppointments(c.id, target.id, keyRef.current);
+    } catch (err) {
+      setBusy(false);
+      const code = serverCode(err);
+      if (!code) {
+        toast(friendlyError(err), 'error');
+        setUncertainFor(target.id);
+        return;
+      }
+      // A definite answer: nothing was moved. Close the question and use a new key for the next try.
+      keyRef.current = newRequestKey();
+      setUncertainFor(null);
+      setConfirmFor(null);
+      if (code === 'VEYRA_NOT_FOUND') toast('Kartlardan biri artık görüntülenemiyor; randevular taşınmadı.', 'error');
+      else if (code === 'VEYRA_INVALID_STATE') toast('Kartlardan birinin kaydı silinmiş; randevular taşınmadı.', 'error');
+      else toast(friendlyError(err), 'error');
+      onStale();
+      return;
+    }
+    keyRef.current = newRequestKey();
+    setBusy(false);
+    setUncertainFor(null);
+    setConfirmFor(null);
+    toast(`Randevular “${target.name}” kartına taşındı.`, 'success');
+    onMoved(target.id);
+  };
+
+  const giveUp = (target: CustomerMatch) => {
+    keyRef.current = newRequestKey();
+    setUncertainFor(null);
+    setConfirmFor(null);
+    onUnsure(target.id);
+  };
+
+  const what = (m: CustomerMatch) =>
+    appointmentCount > 0
+      ? `${appointmentCount >= HISTORY_MAX ? 'Bu kartın tüm randevuları' : `Bu karttaki ${appointmentCount} randevu`} “${m.name}” kartına taşınır, iki kartın notları birleştirilir ve bu kart (“${c.name}”) silinir.`
+      : `Bu kartta randevu yok. Notu “${m.name}” kartına eklenir ve bu kart (“${c.name}”) silinir.`;
+  const anyManualMatch = matches.some((m) => !m.is_rango);
+
+  return (
+    <div className="rounded-xl border border-warning-500/30 bg-warning-500/10 p-4">
+      <p className="flex items-start gap-2 text-sm text-white">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-300" aria-hidden />
+        <span className="min-w-0 [overflow-wrap:anywhere]">
+          Aynı telefonla {matches.length} başka kart var: {matches.map((m) => m.name).join(', ')}.
+        </span>
+      </p>
+      <p className="mt-1 pl-6 text-xs leading-relaxed text-mist-2">
+        Kartlar otomatik olarak birleştirilmez.{' '}
+        {canMove
+          ? 'Aynı kişiyse bu kartın randevularını diğer karta taşıyarak tek kartta toplayabilirsiniz.'
+          : c.is_rango && anyManualMatch
+            ? 'Aynı kişiyse işletme kaydını açıp “Randevuları bu karta taşı” ile randevuları bu kartta toplayabilirsiniz.'
+            : 'Aynı kişiyse randevularını tek kartta toplamak için doğru kartı kullanın.'}
+      </p>
+
+      {(onOpenCustomer || canMove) && (
+        <ul className="mt-3 space-y-2 pl-6">
+          {matches.map((m) => {
+            const confirming = confirmFor === m.id || uncertainFor === m.id;
+            const uncertain = uncertainFor === m.id;
+            return (
+              <li key={m.id} className="min-w-0 rounded-xl border border-line bg-ink/40 p-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <span className="min-w-0 flex-1 text-sm font-medium text-white [overflow-wrap:anywhere]">{m.name}</span>
+                  <CustomerTag isRango={m.is_rango} />
+                </div>
+                {!confirming && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {onOpenCustomer && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="min-h-10"
+                        aria-label={`${m.name} kartını aç`}
+                        disabled={busy}
+                        onClick={() => onOpenCustomer(m.id)}
+                      >
+                        Kartı aç
+                        <ChevronRight className="h-4 w-4 shrink-0 text-mist-2" aria-hidden />
+                      </Button>
+                    )}
+                    {canMove && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="min-h-10"
+                        aria-label={`Randevuları ${m.name} kartına taşı`}
+                        icon={<ArrowRightLeft className="h-4 w-4" />}
+                        disabled={locked}
+                        onClick={() => setConfirmFor(m.id)}
+                      >
+                        Randevuları bu karta taşı
+                      </Button>
+                    )}
+                  </div>
+                )}
+                {canMove && confirming && (
+                  <div role="group" aria-label="Randevuları taşımayı onayla" className="mt-3 space-y-3 rounded-xl border border-warning-500/30 bg-ink/60 p-3">
+                    {uncertain ? (
+                      <p role="status" className="text-xs leading-relaxed text-warning-300">
+                        Bağlantı kesildi; randevular taşınmış olabilir. “Tekrar dene” aynı isteği yeniden gönderir, iki kez uygulanmaz.
+                      </p>
+                    ) : (
+                      <p className="text-xs leading-relaxed text-white">
+                        {what(m)} Bu işlem geri alınamaz.
+                      </p>
+                    )}
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="min-h-10"
+                        disabled={busy}
+                        onClick={() => (uncertain ? giveUp(m) : setConfirmFor(null))}
+                      >
+                        Vazgeç
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="min-h-10"
+                        loading={busy}
+                        icon={uncertain ? <RotateCcw className="h-4 w-4" /> : <ArrowRightLeft className="h-4 w-4" />}
+                        onClick={() => void move(m)}
+                      >
+                        {uncertain ? 'Tekrar dene' : 'Evet, taşı'}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }

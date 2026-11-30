@@ -1,6 +1,7 @@
 -- 5. One calendar for both channels. A business appointment 14:00-15:00 for employee E blocks the Rango slots and
 --    other business entries; hours, breaks, blocks and live holds apply to business entries; an appointment marked
---    "Tamamlandı" before its end still blocks the rest of its slot for both flows.
+--    "Tamamlandı" before its end still blocks the rest of its slot for both flows. The "Saati değiştir" grid uses the
+--    moved appointment's own duration and service, also after the service was shortened or deactivated.
 SET client_min_messages = warning;
 BEGIN;
 SELECT dbt.settings('test');
@@ -133,5 +134,38 @@ SELECT dbt.expect_error(format('SELECT public.create_appointment(%L, %L, %L, %L)
 SELECT dbt.login(dbt.id('own'));
 SELECT dbt.expect_error(pg_temp.manual_sql(dbt.id('f'), dbt.at(dbt.v('d1')::date, '10:30')), 'VEYRA_SLOT_TAKEN',
   'business entry into an early-completed slot');
+SELECT dbt.logout();
+
+-- "Saati değiştir": a 60-minute appointment at 10:00, the next one at 12:00; then the service becomes 30 minutes.
+SELECT dbt.set('d3', dbt.day(3)::text);
+SELECT dbt.login(dbt.id('own'));
+SELECT dbt.set('mv', pg_temp.manual(dbt.id('e'), dbt.at(dbt.v('d3')::date, '10:00')));
+SELECT dbt.set('nx', pg_temp.manual(dbt.id('e'), dbt.at(dbt.v('d3')::date, '12:00')));
+SELECT dbt.logout();
+UPDATE services SET duration_minutes = 30 WHERE id = dbt.id('svc');
+SELECT dbt.set('svc2', dbt.new_service(dbt.id('biz'), 'Sakal', 200, 15));
+CREATE OR REPLACE FUNCTION pg_temp.grid(p_exclude uuid) RETURNS jsonb LANGUAGE sql AS $$
+  SELECT coalesce(jsonb_agg(to_char(slot_start AT TIME ZONE 'Europe/Istanbul', 'HH24:MI') ORDER BY slot_start), '[]'::jsonb)
+  FROM public.business_free_slots(dbt.id('biz'), dbt.id('svc'), dbt.id('e'), dbt.v('d3')::date, 15, false, p_exclude)
+$$;
+SELECT dbt.login(dbt.id('own'));
+SELECT dbt.set('mg', pg_temp.grid(dbt.id('mv')));
+SELECT dbt.ok(dbt.j('mg') ? '10:00' AND dbt.j('mg') ? '11:00' AND dbt.j('mg') ? '21:00', 'move grid: own time and 60-minute gaps');
+SELECT dbt.ok(NOT (dbt.j('mg') ? '11:15') AND NOT (dbt.j('mg') ? '11:30') AND NOT (dbt.j('mg') ? '21:15'),
+  'move grid: times where 60 minutes do not fit are left out');
+SELECT dbt.ok(pg_temp.grid(NULL) ? '11:30', 'control: a new entry uses the new 30 minutes');
+SELECT public.business_reschedule_appointment(dbt.id('mv'), dbt.id('e'), dbt.at(dbt.v('d3')::date, '11:00'), gen_random_uuid());
+SELECT dbt.ok((SELECT ends_at = dbt.at(dbt.v('d3')::date, '12:00') FROM appointments WHERE id = dbt.id('mv')),
+  'the offered 11:00 is accepted, moved with its 60 minutes');
+SELECT dbt.logout();
+UPDATE services SET is_active = false WHERE id = dbt.id('svc');
+SELECT dbt.login(dbt.id('own'));
+SELECT dbt.ok(pg_temp.grid(dbt.id('mv')) ? '09:00', 'inactive service: the move grid still works');
+SELECT dbt.expect_error(format('SELECT * FROM public.business_free_slots(%L, %L, %L, %L)', dbt.id('biz'), dbt.id('svc'), dbt.id('e'), dbt.v('d3')),
+  'VEYRA_NOT_FOUND', 'inactive service: no grid for a new entry');
+SELECT dbt.expect_error(format('SELECT * FROM public.business_free_slots(%L, %L, %L, %L, 15, false, %L)', dbt.id('biz'), dbt.id('svc2'),
+  dbt.id('e'), dbt.v('d3'), dbt.id('mv')), 'VEYRA_INVALID_INPUT', 'move grid with another service');
+SELECT dbt.expect_error(format('SELECT * FROM public.business_free_slots(%L, %L, %L, %L, 15, false, %L)', dbt.id('biz'), dbt.id('svc'),
+  dbt.id('e'), dbt.v('d3'), dbt.id('hold')), 'VEYRA_NOT_FOUND', 'move grid for a Rango booking');
 SELECT dbt.logout();
 ROLLBACK;

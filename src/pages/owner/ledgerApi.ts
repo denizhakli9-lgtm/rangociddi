@@ -252,8 +252,19 @@ export function voidLedgerEntry(entryId: string, reason = ''): Promise<void> {
   return call<void>('business_void_ledger_entry', { p_entry: entryId, p_reason: reason });
 }
 
-export function fetchLedger(businessId: string, from: string, to: string): Promise<LedgerData> {
-  return call<LedgerData>('business_ledger', { p_business: businessId, p_from: from, p_to: to });
+/**
+ * `summaryOnly`: only the summary is needed (Bugün); the server may then leave `cash` and `pending` empty.
+ * The flag is sent only when set; a server without the parameter yet (PGRST202) is asked again without it.
+ */
+export async function fetchLedger(businessId: string, from: string, to: string, opts?: { summaryOnly?: boolean }): Promise<LedgerData> {
+  const args: Record<string, unknown> = { p_business: businessId, p_from: from, p_to: to };
+  if (!opts?.summaryOnly) return call<LedgerData>('business_ledger', args);
+  try {
+    return await call<LedgerData>('business_ledger', { ...args, p_summary_only: true });
+  } catch (e) {
+    if ((e as { code?: unknown } | null)?.code !== 'PGRST202') throw e;
+    return call<LedgerData>('business_ledger', args);
+  }
 }
 
 // Admin: Rango → business transfers.

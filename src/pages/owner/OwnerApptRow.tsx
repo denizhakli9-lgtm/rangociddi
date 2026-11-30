@@ -2,7 +2,12 @@ import { ChevronRight, MessageCircle } from 'lucide-react';
 import { AppointmentStatusBadge, Badge, CollectionBadge, SourceBadge } from '@/components/ui/Badge';
 import { awaitsOwnerDecision, customerName } from './ownerApi';
 import { formatDate, formatTime, formatTRY } from '@/lib/format';
-import type { Appointment } from '@/lib/types';
+import type { Appointment, AppointmentStatus, CollectionStatus } from '@/lib/types';
+
+/** No amount is owed at the salon for these (a no-show fee is optional, never "Kalan"). */
+const NO_DUE: AppointmentStatus[] = ['cancelled', 'rejected', 'no_show'];
+/** Partly settled: the badge alone does not say how much is left, so "Kalan" also shows on a phone. */
+const SHOW_DUE_ON_PHONE: CollectionStatus[] = ['partly_paid', 'partly_refunded'];
 
 /**
  * One appointment in the owner panel (Bugün, Randevular, Takvim day list, customer history).
@@ -11,7 +16,9 @@ import type { Appointment } from '@/lib/types';
  */
 export function OwnerApptRow({ appt, onOpen, showDate, unread = 0 }: { appt: Appointment; onOpen: (a: Appointment) => void; showDate?: boolean; unread?: number }) {
   const name = customerName(appt);
-  const due = appt.extra ? Number(appt.extra.due_at_business) : Number(appt.remaining_amount);
+  const rawDue = appt.extra ? Number(appt.extra.due_at_business) : Number(appt.remaining_amount);
+  const due = NO_DUE.includes(appt.status) ? 0 : rawDue;
+  const dueOnPhone = due > 0 && !!appt.extra && SHOW_DUE_ON_PHONE.includes(appt.extra.collection_status);
   const when = showDate
     ? `${formatDate(appt.starts_at, { day: 'numeric', month: 'short', weekday: 'short' })} · ${formatTime(appt.starts_at)}`
     : `${formatTime(appt.starts_at)}–${formatTime(appt.ends_at)}`;
@@ -45,9 +52,14 @@ export function OwnerApptRow({ appt, onOpen, showDate, unread = 0 }: { appt: App
               </span>
             )}
           </div>
-          <p className="hidden shrink-0 text-right text-xs tabular-nums text-mist-2 sm:block">
-            <span className="text-white">{formatTRY(appt.total_price)}</span>
-            {due > 0 && <span> · Kalan {formatTRY(due)}</span>}
+          <p className={`shrink-0 text-right text-xs tabular-nums text-mist-2 ${dueOnPhone ? '' : 'hidden sm:block'}`}>
+            <span className="hidden text-white sm:inline">{formatTRY(appt.total_price)}</span>
+            {due > 0 && (
+              <span>
+                <span className="hidden sm:inline"> · </span>
+                <span className={dueOnPhone ? 'font-medium text-warning-300' : undefined}>Kalan {formatTRY(due)}</span>
+              </span>
+            )}
           </p>
         </div>
       </div>

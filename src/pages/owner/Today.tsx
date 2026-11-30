@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, Banknote, CalendarCheck, Circle, Hourglass, Plus, RotateCcw } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Banknote, CalendarCheck, Circle, Hourglass, Plus, RotateCcw, Star } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAsync } from '@/lib/useAsync';
 import { addDays, dateKey, formatTime, formatTRY, keyLabel, toKurus } from '@/lib/format';
 import { fetchUnreadMessageCounts } from '@/lib/appointmentMessages';
 import { Button } from '@/components/ui/Button';
 import { StatCard } from '@/components/ui/Brand';
+import { BusinessStatusBadge } from '@/components/ui/Badge';
+import { useToast } from '@/contexts/ToastContext';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ui/Feedback';
 import { PageHeader } from '@/components/layout/PageHeader';
 import type { Appointment, AppointmentStatus } from '@/lib/types';
 import { useOwnerBusiness } from './OwnerContext';
-import { awaitsOwnerDecision, fetchOwnerAppointments, istanbulDayStart } from './ownerApi';
+import { awaitsOwnerDecision, fetchOwnerAppointment, fetchOwnerAppointments, istanbulDayStart } from './ownerApi';
 import { fetchLedger } from './ledgerApi';
 import { OwnerApptRow } from './OwnerApptRow';
 import { AppointmentDetailModal } from './AppointmentDetailModal';
@@ -47,8 +49,11 @@ const sumTRY = (...values: (number | null | undefined)[]) => values.reduce<numbe
  */
 export default function Today() {
   const { business } = useOwnerBusiness();
+  const { toast } = useToast();
   const [today, setToday] = useState(() => dateKey());
   const [open, setOpen] = useState<Appointment | null>(null);
+  // Id of an appointment just entered as completed: its sheet opens straight in the payment form.
+  const [payFirstId, setPayFirstId] = useState<string | null>(null);
   const [newOpen, setNewOpen] = useState(false);
   const [expenseOpen, setExpenseOpen] = useState(false);
 
@@ -65,7 +70,7 @@ export default function Today() {
     return { appts, services: services.count ?? 0, employees: employees.count ?? 0, openDays: hours.count ?? 0 };
   }, [business.id, today]);
   // Money and chat badges load separately: if one of them fails, the schedule still shows.
-  const money = useAsync(() => fetchLedger(business.id, today, today), [business.id, today]);
+  const money = useAsync(() => fetchLedger(business.id, today, today, { summaryOnly: true }), [business.id, today]);
   const unread = useAsync(() => fetchUnreadMessageCounts('business'), [business.id]);
 
   const reloadMain = main.reload;
@@ -144,8 +149,9 @@ export default function Today() {
   const moneySub = (text: string) => (s ? text : money.loading ? 'Yükleniyor…' : 'Yüklenemedi');
   const collected = s ? sumTRY(s.business_collected, s.rango_in_salon, s.unknown_collected) : 0;
   const unknown = s ? Number(s.unknown_collected) : 0;
+  // Salon collections only; Rango transfers are in Gelir & Gider ("Rango randevularından tahsil edilen").
   const collectedSub = s
-    ? `İşletme ${formatTRY(s.business_collected)} · Rango ${formatTRY(s.rango_in_salon)}${toKurus(unknown) !== 0 ? ` · Belirtilmemiş ${formatTRY(unknown)}` : ''}`
+    ? `İşletme ${formatTRY(s.business_collected)} · Rango salonda ${formatTRY(s.rango_in_salon)}${toKurus(unknown) !== 0 ? ` · Belirtilmemiş ${formatTRY(unknown)}` : ''}`
     : '';
   const awaitingCount = s ? Number(s.awaiting_count) + Number(s.awaiting_older_count) : 0;
   const awaitingAmount = s ? sumTRY(s.awaiting_amount, s.awaiting_older_amount) : 0;
@@ -155,6 +161,33 @@ export default function Today() {
       ? `${formatTRY(awaitingAmount)}${olderCount ? ` · ${olderCount} önceki günlerden` : ''}`
       : 'Bekleyen ödeme yok'
     : '';
+
+  const openSheet = (a: Appointment) => {
+    setPayFirstId(null);
+    setOpen(a);
+  };
+
+  const closeSheet = () => {
+    setPayFirstId(null);
+    setOpen(null);
+  };
+
+  // A past visit saved as "Tamamlandı": open it in the payment form so the money just taken is recorded now.
+  const afterCreate = async (id: string, info?: { completed: boolean }) => {
+    setNewOpen(false);
+    reloadAll();
+    if (!info?.completed) return;
+    try {
+      const a = await fetchOwnerAppointment(business.id, id);
+      if (a && a.status === 'completed' && a.extra && Number(a.extra.due_at_business) > 0) {
+        setPayFirstId(a.id);
+        setOpen(a);
+      }
+    } catch (e) {
+      console.error(e);
+      toast('Randevu kaydedildi; ödemeyi randevuya dokunarak kaydedebilirsiniz.', 'info');
+    }
+  };
 
   const addAppointment = (
     <Button icon={<Plus className="h-4 w-4" />} onClick={() => setNewOpen(true)}>
@@ -176,6 +209,17 @@ export default function Today() {
           </>
         }
       />
+      <div className="-mt-3 mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-mist-2 sm:-mt-5">
+        <BusinessStatusBadge status={business.status} />
+        {Number(business.review_count) > 0 && (
+          <Link to="/isletme/yorumlar" className="inline-flex min-h-10 items-center gap-1 transition hover:text-white">
+            <Star className="h-3.5 w-3.5 fill-gold-500 text-gold-500" aria-hidden />
+            <span className="tabular-nums">
+              Puan {Number(business.rating_avg).toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ({business.review_count})
+            </span>
+          </Link>
+        )}
+      </div>
 
       {note && (
         <div className={`mb-6 flex gap-3 rounded-2xl border p-4 text-sm leading-relaxed ${note.tone}`}>
@@ -234,7 +278,7 @@ export default function Today() {
           {lists.pending.length > 0 && (
             <Section title="Onayınızı bekleyenler" count={lists.pending.length} to="/isletme/randevular" linkLabel="Randevular">
               {lists.pending.map((a) => (
-                <OwnerApptRow key={a.id} appt={a} onOpen={setOpen} showDate unread={unreadMap?.get(a.id) ?? 0} />
+                <OwnerApptRow key={a.id} appt={a} onOpen={openSheet} showDate unread={unreadMap?.get(a.id) ?? 0} />
               ))}
             </Section>
           )}
@@ -253,13 +297,13 @@ export default function Today() {
               <StatCard label="Bugün tahsil" value={moneyValue(formatTRY(collected))} sub={moneySub(collectedSub)} icon={<Banknote className="h-4 w-4" />} />
             </Link>
             <Link to="/isletme/gelir-gider" className="block rounded-2xl transition hover:-translate-y-0.5">
-              <StatCard label="Ödeme bekleyen" value={moneyValue(String(awaitingCount))} sub={moneySub(awaitingSub)} icon={<Hourglass className="h-4 w-4" />} />
+              <StatCard label="Ödeme bekleyen (tüm günler)" value={moneyValue(String(awaitingCount))} sub={moneySub(awaitingSub)} icon={<Hourglass className="h-4 w-4" />} />
             </Link>
           </div>
 
           <Section title="Bugünün randevuları" count={lists.todayList.length || undefined} to="/isletme/takvim" linkLabel="Takvim">
             {lists.todayList.length ? (
-              lists.todayList.map((a) => <OwnerApptRow key={a.id} appt={a} onOpen={setOpen} unread={unreadMap?.get(a.id) ?? 0} />)
+              lists.todayList.map((a) => <OwnerApptRow key={a.id} appt={a} onOpen={openSheet} unread={unreadMap?.get(a.id) ?? 0} />)
             ) : (
               <EmptyState
                 icon={<CalendarCheck className="h-6 w-6" />}
@@ -272,7 +316,7 @@ export default function Today() {
 
           <Section title="Yaklaşan" to="/isletme/randevular" linkLabel="Tüm randevular">
             {lists.upcoming.length ? (
-              lists.upcoming.map((a) => <OwnerApptRow key={a.id} appt={a} onOpen={setOpen} showDate unread={unreadMap?.get(a.id) ?? 0} />)
+              lists.upcoming.map((a) => <OwnerApptRow key={a.id} appt={a} onOpen={openSheet} showDate unread={unreadMap?.get(a.id) ?? 0} />)
             ) : (
               <p className="rounded-2xl border border-dashed border-line px-4 py-5 text-center text-sm text-mist-2">
                 Önümüzdeki {UPCOMING_DAYS} gün için onaylı başka randevu yok.
@@ -284,9 +328,10 @@ export default function Today() {
 
       <AppointmentDetailModal
         appt={open}
-        onClose={() => setOpen(null)}
+        initialMode={open && open.id === payFirstId ? 'pay' : undefined}
+        onClose={closeSheet}
         onDone={() => {
-          setOpen(null);
+          closeSheet();
           reloadAll();
         }}
         onChanged={reloadAll}
@@ -299,12 +344,17 @@ export default function Today() {
           // After a request that got no answer the appointment may exist: show what the server has.
           void reloadMain();
         }}
-        onSaved={() => {
-          setNewOpen(false);
-          reloadAll();
-        }}
+        onSaved={(id, info) => void afterCreate(id, info)}
       />
-      <ExpenseModal open={expenseOpen} onClose={() => setExpenseOpen(false)} onSaved={() => void reloadMoney()} />
+      <ExpenseModal
+        open={expenseOpen}
+        onClose={(maybeSaved) => {
+          setExpenseOpen(false);
+          // The last attempt got no answer: the expense may have been saved.
+          if (maybeSaved) void reloadMoney();
+        }}
+        onSaved={() => void reloadMoney()}
+      />
     </div>
   );
 }

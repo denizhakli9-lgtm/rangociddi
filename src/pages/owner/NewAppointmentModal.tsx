@@ -19,6 +19,7 @@ import { customerName } from './ownerApi';
 import {
   NOTE_PRIVACY_HINT,
   createBusinessAppointment,
+  fetchCustomerDetail,
   fetchCustomerList,
   fetchFreeSlots,
   istanbulInstant,
@@ -41,8 +42,11 @@ export interface NewAppointmentPrefill {
 export interface NewAppointmentModalProps {
   open: boolean;
   onClose: () => void;
-  /** Called with the appointment id after a successful save (create or reschedule). The parent closes the sheet. */
-  onSaved: (appointmentId: string) => void;
+  /**
+   * Called with the appointment id after a successful save (create or reschedule). The parent closes the sheet.
+   * `completed`: a past visit was saved directly as completed (the parent may offer the payment step next).
+   */
+  onSaved: (appointmentId: string, info?: { completed: boolean }) => void;
   prefill?: NewAppointmentPrefill;
   /** Move this business-entered appointment instead of creating a new one (service and customer stay). */
   reschedule?: Appointment | null;
@@ -51,7 +55,10 @@ export interface NewAppointmentModalProps {
 const FORM_ID = 'new-appointment-form';
 const STEP = 15;
 const PAST_DAYS = 30;
-const FUTURE_DAYS = 60;
+/** Used when platform_settings.max_booking_days cannot be read (same default as the server). */
+const DEFAULT_FUTURE_DAYS = 60;
+const TOO_EARLY_TEXT = 'Bitiş saati henüz gelmedi; cihaz saatinizi kontrol edin. “Tamamlandı olarak kaydet” kapatıldı; randevuyu onaylı olarak kaydedebilirsiniz.';
+const MOVE_INACTIVE_TEXT = 'Bu randevunun hizmeti artık aktif değil; saati buradan değiştirilemiyor. Randevuyu iptal edip yeni bir randevu kaydedin.';
 /** Answers that mean the chosen time is no longer possible: the time grid is reloaded. */
 const SLOT_CODES = ['VEYRA_SLOT_TAKEN', 'VEYRA_SLOT_BLOCKED', 'VEYRA_OUTSIDE_HOURS', 'VEYRA_PAST_TIME', 'VEYRA_TOO_FAR'];
 
@@ -71,13 +78,28 @@ interface BaseData {
   services: Service[];
   employees: Employee[];
   hours: WorkingHours[];
+  /** How many days ahead an appointment may be (the server's VEYRA_TOO_FAR limit). */
+  maxBookingDays: number;
+}
+
+async function loadMaxBookingDays(): Promise<number> {
+  try {
+    const { data, error } = await supabase.from('platform_settings').select('max_booking_days').eq('id', 1).maybeSingle();
+    if (error) throw error;
+    const n = Number((data as { max_booking_days?: unknown } | null)?.max_booking_days);
+    return Number.isInteger(n) && n >= 1 ? n : DEFAULT_FUTURE_DAYS;
+  } catch (e) {
+    console.error(e);
+    return DEFAULT_FUTURE_DAYS;
+  }
 }
 
 async function loadBase(businessId: string): Promise<BaseData> {
-  const [services, employees, hours] = await Promise.all([
+  const [services, employees, hours, maxBookingDays] = await Promise.all([
     supabase.from('services').select('*').eq('business_id', businessId).eq('is_active', true).order('sort_order').order('created_at'),
     supabase.from('employees').select('*, employee_services(service_id)').eq('business_id', businessId).eq('is_active', true).order('sort_order').order('created_at'),
     supabase.from('working_hours').select('*').eq('business_id', businessId),
+    loadMaxBookingDays(),
   ]);
   if (services.error) throw services.error;
   if (employees.error) throw employees.error;
@@ -86,6 +108,7 @@ async function loadBase(businessId: string): Promise<BaseData> {
     services: (services.data ?? []) as Service[],
     employees: (employees.data ?? []) as Employee[],
     hours: (hours.data ?? []) as WorkingHours[],
+    maxBookingDays,
   };
 }
 
@@ -93,7 +116,7 @@ type Payload =
   | { kind: 'create'; input: Omit<CreateAppointmentInput, 'requestKey'> }
   | { kind: 'move'; appointmentId: string; employeeId: string; startsAt: string };
 
-type Errors = Partial<Record<'customer' | 'name' | 'phone' | 'service' | 'date' | 'slot', string>>;
+type Errors = Partial<Record<'customer' | 'name' | 'phone' | 'service' | 'date' | 'slot' | 'completed', string>>;
 
 /** The VEYRA_* code of a server error, or null when the request may not have reached the server. */
 function serverCode(err: unknown): string | null {
@@ -107,6 +130,7 @@ function ownerError(err: unknown, code: string | null): string {
   if (code?.startsWith('VEYRA_LIMIT')) return 'Bugün için kayıt sınırına ulaşıldı. Yarın tekrar deneyin ya da destek ekibimize yazın.';
   if (code === 'VEYRA_BOOKING_CLOSED') return 'İşletmeniz şu anda randevu kaydedemiyor. Ayrıntı için destek ekibimize yazın.';
   if (code === 'VEYRA_SLOT_TAKEN') return 'Bu saat az önce doldu. Saatler yenilendi; başka bir saat seçin.';
+  if (code === 'VEYRA_TOO_EARLY') return 'Bitiş saati henüz gelmedi; cihaz saatinizi kontrol edin.';
   return text;
 }
 
@@ -139,20 +163,19 @@ function NewAppointmentSheet({ onClose, onSaved, prefill, reschedule }: NewAppoi
   const today = useMemo(() => dateKey(), []);
   const tomorrow = addDays(today, 1);
   const minDate = addDays(today, -PAST_DAYS);
-  const maxDate = addDays(today, FUTURE_DAYS);
-  const inRange = (d: string | null | undefined): d is string => isDateKey(d) && d >= minDate && d <= maxDate;
 
   const base = useAsync(() => loadBase(business.id), [business.id]);
   const customers = useAsync(async () => (isMove ? [] : fetchCustomerList(business.id)), [business.id, isMove]);
+  // Nothing date-related is shown before base has loaded, so the platform limit is known when it matters.
+  const maxDate = addDays(today, base.data?.maxBookingDays ?? DEFAULT_FUTURE_DAYS);
+  const inRange = (d: string | null | undefined): d is string => isDateKey(d) && d >= minDate && d <= maxDate;
 
   // ---- form state -------------------------------------------------------------------------------
-  const [initial] = useState(() => {
-    if (move) {
-      const d = dateKey(new Date(move.starts_at));
-      return { date: inRange(d) ? d : today, time: null as string | null };
-    }
+  // The prefilled day is checked against the range once the limit is known (see `date` below).
+  const [initial] = useState((): { date: string; time: string | null } => {
+    if (move) return { date: dateKey(new Date(move.starts_at)), time: null };
     const prefillDate = prefill?.date;
-    if (prefillDate && !inRange(prefillDate)) return { date: today, time: null };
+    if (prefillDate && !isDateKey(prefillDate)) return { date: today, time: null };
     return { date: prefillDate ?? today, time: isTime(prefill?.time) ? prefill.time : null };
   });
   const [phone, setPhone] = useState('');
@@ -164,7 +187,9 @@ function NewAppointmentSheet({ onClose, onSaved, prefill, reschedule }: NewAppoi
   const [serverMatchKey, setServerMatchKey] = useState<string | null>(null);
   const [serviceId, setServiceId] = useState(prefill?.serviceId ?? '');
   const [employeeId, setEmployeeId] = useState(move?.employee_id ?? prefill?.employeeId ?? '');
-  const [date, setDate] = useState(initial.date);
+  // null until the owner picks a day: the prefilled day when it is in range, otherwise today.
+  const [pickedDate, setDate] = useState<string | null>(null);
+  const date = pickedDate ?? (inRange(initial.date) ? initial.date : today);
   const [showPast, setShowPast] = useState(
     () => !!initial.time && initial.date === today && Date.parse(istanbulInstant(today, initial.time)) < Date.now() - 15 * 60_000,
   );
@@ -181,7 +206,8 @@ function NewAppointmentSheet({ onClose, onSaved, prefill, reschedule }: NewAppoi
   const [uncertain, setUncertain] = useState(false);
   const [saved, setSaved] = useState(false);
   const [slotsNonce, setSlotsNonce] = useState(0);
-  const [slotState, setSlotState] = useState<{ loading: boolean; error: string; list: FreeSlot[]; key: string }>({
+  // `fatal`: retrying cannot help (the moved appointment's service is no longer active).
+  const [slotState, setSlotState] = useState<{ loading: boolean; error: string; fatal?: boolean; list: FreeSlot[]; key: string }>({
     loading: false,
     error: '',
     list: [],
@@ -213,7 +239,7 @@ function NewAppointmentSheet({ onClose, onSaved, prefill, reschedule }: NewAppoi
   useEffect(() => {
     if (!fetchKey) return;
     let active = true;
-    setSlotState((s) => ({ ...s, loading: true, error: '' }));
+    setSlotState((s) => ({ ...s, loading: true, error: '', fatal: false }));
     fetchFreeSlots(business.id, svcId, empId || null, date, { step: STEP, includePast, exclude: reschedule?.id ?? null })
       .then((rows) => {
         if (!active) return;
@@ -226,13 +252,19 @@ function NewAppointmentSheet({ onClose, onSaved, prefill, reschedule }: NewAppoi
         const want = wantTimeRef.current;
         if (want) {
           wantTimeRef.current = null;
-          const hit = list.find((s) => formatTime(s.slot_start) === want);
-          if (hit) setSlot(hit.slot_start);
-          else setPrefillMiss(want);
+          // The prefilled time belongs to the prefilled day only (that day may have been out of range).
+          if (date === initial.date) {
+            const hit = list.find((s) => formatTime(s.slot_start) === want);
+            if (hit) setSlot(hit.slot_start);
+            else setPrefillMiss(want);
+          }
         }
       })
       .catch((err) => {
-        if (active) setSlotState({ loading: false, error: friendlyError(err), list: [], key: fetchKey });
+        if (!active) return;
+        // Moving an appointment whose service was deactivated: the server cannot list times for it.
+        const inactive = isMove && serverCode(err) === 'VEYRA_NOT_FOUND';
+        setSlotState({ loading: false, error: inactive ? MOVE_INACTIVE_TEXT : friendlyError(err), fatal: inactive, list: [], key: fetchKey });
       });
     return () => {
       active = false;
@@ -252,9 +284,17 @@ function NewAppointmentSheet({ onClose, onSaved, prefill, reschedule }: NewAppoi
 
   // ---- customer ---------------------------------------------------------------------------------
   const cards = (customers.data ?? []).filter((c) => !c.erased);
-  const chosen = chosenId ? (cards.find((c) => c.id === chosenId) ?? null) : null;
-  const chosenLoading = !!chosenId && !chosen && !customers.data && !customers.error;
-  const chosenFailed = !!chosenId && !chosen && !customers.data && !!customers.error;
+  // A preselected card (from a customer card) that the capped list does not contain, or a list that failed:
+  // load that one card. Never fall back to the new-customer form without the owner choosing it.
+  const listSettled = !!customers.data || !!customers.error;
+  const inList = !!chosenId && cards.some((c) => c.id === chosenId);
+  const detailId = !move && chosenId && listSettled && !inList ? chosenId : null;
+  const detail = useAsync(async () => (detailId ? (await fetchCustomerDetail(detailId)).customer : null), [detailId]);
+  const detailCard = detailId && detail.data && detail.data.id === detailId && !detail.data.erased ? detail.data : null;
+  const chosen = chosenId ? (cards.find((c) => c.id === chosenId) ?? detailCard) : null;
+  const detailPending = !!detailId && (detail.loading || (!detail.error && detail.data?.id !== detailId));
+  const chosenLoading = !!chosenId && !chosen && (!listSettled || detailPending);
+  const chosenFailed = !!chosenId && !chosen && !chosenLoading;
   const digits = phone.replace(/\D/g, '');
   const fullKey = digits.length === 11 ? phoneKey(phone) : null;
   const prefix = digits.replace(/^0/, '');
@@ -348,6 +388,11 @@ function NewAppointmentSheet({ onClose, onSaved, prefill, reschedule }: NewAppoi
       if (!move) void customers.reload();
       setSlot(null);
       setSlotsNonce((n) => n + 1);
+    } else if (code === 'VEYRA_TOO_EARLY') {
+      // The device clock is ahead of the server: the visit has not ended yet, so it cannot be saved as completed.
+      setMarkCompleted(false);
+      setErrors((e) => ({ ...e, completed: TOO_EARLY_TEXT }));
+      setErrorTick((t) => t + 1);
     }
   };
 
@@ -396,11 +441,15 @@ function NewAppointmentSheet({ onClose, onSaved, prefill, reschedule }: NewAppoi
     setBusy(false);
     setSaved(true);
     toast(move ? 'Randevu saati değiştirildi' : 'Randevu kaydedildi', 'success');
-    onSaved(id);
+    onSaved(id, { completed: payload.kind === 'create' && !!payload.input.completed });
   };
 
   // ---- render -----------------------------------------------------------------------------------
   const locked = busy || uncertain || saved;
+  // Not while the request runs (its answer would be lost with the sheet); parents reload on close.
+  const close = () => {
+    if (!busy) onClose();
+  };
   // A move needs the original service and an employee who still offers it.
   const moveBlocked = !!move && !!base.data && (!move.service_id || linked.length === 0);
   const formReady = !!base.data && (isMove || services.length > 0) && !moveBlocked;
@@ -455,7 +504,14 @@ function NewAppointmentSheet({ onClose, onSaved, prefill, reschedule }: NewAppoi
                 <div className="space-y-3 rounded-xl border border-error-500/30 bg-error-500/5 p-3.5 text-sm text-error-300">
                   <p>Müşteri bilgisi yüklenemedi.</p>
                   <div className="flex flex-wrap gap-2">
-                    <Button type="button" variant="dark" onClick={() => void customers.reload()}>
+                    <Button
+                      type="button"
+                      variant="dark"
+                      onClick={() => {
+                        if (!customers.data) void customers.reload();
+                        if (detailId) void detail.reload();
+                      }}
+                    >
                       Tekrar dene
                     </Button>
                     <Button type="button" variant="ghost" onClick={() => setChosenId(null)}>
@@ -723,9 +779,11 @@ function NewAppointmentSheet({ onClose, onSaved, prefill, reschedule }: NewAppoi
                     ) : slotState.error ? (
                       <div className="space-y-3 rounded-xl border border-error-500/30 bg-error-500/5 p-3.5">
                         <p className="text-sm text-error-300">{slotState.error}</p>
-                        <Button type="button" variant="dark" onClick={() => setSlotsNonce((n) => n + 1)}>
-                          Tekrar dene
-                        </Button>
+                        {!slotState.fatal && (
+                          <Button type="button" variant="dark" onClick={() => setSlotsNonce((n) => n + 1)}>
+                            Tekrar dene
+                          </Button>
+                        )}
                       </div>
                     ) : !slotList.length ? (
                       <Notice icon={<CalendarClock className="h-5 w-5" />} title="Bu gün için boş saat yok">
@@ -785,16 +843,22 @@ function NewAppointmentSheet({ onClose, onSaved, prefill, reschedule }: NewAppoi
           )}
 
           {!move && pastEnd && (
-            <Toggle
-              checked={markCompleted}
-              onChange={setMarkCompleted}
-              label="Tamamlandı olarak kaydet"
-              description={
-                markCompleted
-                  ? 'Saati geçmiş bir randevu: tamamlanmış olarak kaydedilir.'
-                  : 'Onaylı olarak kaydedilir; daha sonra “Tamamlandı” ile kapatabilirsiniz.'
-              }
-            />
+            <div className="space-y-1.5">
+              <Toggle
+                checked={markCompleted}
+                onChange={(v) => {
+                  setMarkCompleted(v);
+                  clearError('completed');
+                }}
+                label="Tamamlandı olarak kaydet"
+                description={
+                  markCompleted
+                    ? 'Saati geçmiş bir randevu: tamamlanmış olarak kaydedilir.'
+                    : 'Onaylı olarak kaydedilir; daha sonra “Tamamlandı” ile kapatabilirsiniz.'
+                }
+              />
+              {errors.completed && <FieldError>{errors.completed}</FieldError>}
+            </div>
           )}
 
           {!move && (
@@ -823,12 +887,12 @@ function NewAppointmentSheet({ onClose, onSaved, prefill, reschedule }: NewAppoi
   return (
     <Modal
       open
-      onClose={onClose}
+      onClose={close}
       title={move ? 'Saati değiştir' : 'Yeni randevu'}
       subtitle={move ? `${customerName(move)} · ${move.service_name}` : 'Telefon, WhatsApp veya kapıdan gelen müşteri'}
       footer={
         <div className="flex w-full flex-wrap justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button type="button" variant="ghost" disabled={busy} onClick={close}>
             {formReady && !saved ? 'Vazgeç' : 'Kapat'}
           </Button>
           {formReady && !saved && (

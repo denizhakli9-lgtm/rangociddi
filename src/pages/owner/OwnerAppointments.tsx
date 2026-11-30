@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
-import { CalendarDays, Search } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { CalendarDays, Info, Search } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
 import { useAsync } from '@/lib/useAsync';
 import { addDays, dateKey, formatDate } from '@/lib/format';
 import { Input, Select } from '@/components/ui/Field';
@@ -16,6 +18,56 @@ import { AppointmentDetailModal } from './AppointmentDetailModal';
 
 type Tab = 'pending' | 'upcoming' | 'past' | 'cancelled';
 const CLOSED = ['cancelled', 'rejected', 'no_show'];
+
+/** Days before and after today the list covers. */
+const WINDOW_DAYS = 120;
+/**
+ * Rows per part of the list. PostgREST returns at most 1000 rows per request (the oldest first, as the list is
+ * sorted by time), so the list is loaded as two parts that each stay well below that cap: from today on (the
+ * nearest first) and before today (the latest first). Anything left out is announced, never dropped silently.
+ */
+const UPCOMING_MAX = 800;
+const PAST_MAX = 600;
+
+interface ApptList {
+  rows: Appointment[];
+  /** Upcoming rows after the first UPCOMING_MAX were left out. */
+  upcomingCut: boolean;
+  /** Rows before today older than the latest PAST_MAX were left out. */
+  pastCut: boolean;
+}
+
+/** starts_at of the n-th row (1-based) of a business's appointments in [from, to), in the given order; null when there are fewer. */
+async function nthStart(businessId: string, from: string, to: string, n: number, ascending: boolean): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('appointments')
+    .select('starts_at')
+    .eq('business_id', businessId)
+    .gte('starts_at', from)
+    .lt('starts_at', to)
+    .order('starts_at', { ascending })
+    .range(n - 1, n - 1);
+  if (error) throw error;
+  return ((data ?? []) as { starts_at: string }[])[0]?.starts_at ?? null;
+}
+
+async function loadAppointments(businessId: string): Promise<ApptList> {
+  const today = dateKey();
+  const split = istanbulDayStart(today);
+  const from = istanbulDayStart(addDays(today, -WINDOW_DAYS));
+  const to = istanbulDayStart(addDays(today, WINDOW_DAYS));
+  // Where each part has to stop to stay below the cap: the UPCOMING_MAX-th next and the PAST_MAX-th latest row.
+  const [upcomingStop, pastStop] = await Promise.all([nthStart(businessId, split, to, UPCOMING_MAX, true), nthStart(businessId, from, split, PAST_MAX, false)]);
+  const [upcoming, past] = await Promise.all([
+    // Every request waiting for approval is included as well, whatever its date.
+    fetchOwnerAppointments(businessId, { from: split, to: upcomingStop ?? to }, { includeAllPending: true }),
+    fetchOwnerAppointments(businessId, { from: pastStop ?? from, to: split }),
+  ]);
+  const byId = new Map<string, Appointment>();
+  for (const a of [...past, ...upcoming]) byId.set(a.id, a);
+  const rows = Array.from(byId.values()).sort((a, b) => (a.starts_at < b.starts_at ? -1 : a.starts_at > b.starts_at ? 1 : 0));
+  return { rows, upcomingCut: !!upcomingStop, pastCut: !!pastStop };
+}
 
 /**
  * Phone search: "0532 111", "+90 532 111 22 33" and "5321112233" all find 0532 111 22 33. The query's
@@ -35,15 +87,8 @@ export default function OwnerAppointments() {
   const [employee, setEmployee] = useState('');
   const [open, setOpen] = useState<Appointment | null>(null);
 
-  const { data, loading, error, reload } = useAsync(
-    () =>
-      fetchOwnerAppointments(
-        business.id,
-        { from: istanbulDayStart(addDays(dateKey(), -120)), to: istanbulDayStart(addDays(dateKey(), 120)) },
-        { includeAllPending: true },
-      ),
-    [business.id],
-  );
+  const { data: loaded, loading, error, reload } = useAsync(() => loadAppointments(business.id), [business.id]);
+  const data = loaded?.rows ?? null;
   const unread = useAsync(() => fetchUnreadMessageCounts('business'), [business.id]);
 
   const groups = useMemo(() => {
@@ -73,6 +118,13 @@ export default function OwnerAppointments() {
           phoneMatches(a.extra?.customer_phone ?? a.profiles?.phone, qDigits)),
     );
   }, [groups, tab, query, employee]);
+
+  const cutNotice =
+    tab === 'upcoming' && loaded?.upcomingCut
+      ? `En yakın ${UPCOMING_MAX} randevu listeleniyor; daha ileri tarihler Takvim'de.`
+      : (tab === 'past' || tab === 'cancelled') && loaded?.pastCut
+        ? `Bugünden önceki son ${PAST_MAX} randevu listeleniyor; daha eskiler Takvim'de ve müşteri kartlarında.`
+        : null;
 
   const byDay = useMemo(() => {
     const map = new Map<string, Appointment[]>();
@@ -139,6 +191,18 @@ export default function OwnerAppointments() {
             </section>
           ))}
         </div>
+      )}
+
+      {cutNotice && data && (
+        <p className="mt-6 flex items-start gap-2 text-xs leading-relaxed text-mist-2">
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-mist-3" aria-hidden />
+          <span>
+            {cutNotice}{' '}
+            <Link to="/isletme/takvim" className="font-medium text-gold-400 hover:text-gold-300">
+              Takvime git
+            </Link>
+          </span>
+        </p>
       )}
 
       <AppointmentDetailModal

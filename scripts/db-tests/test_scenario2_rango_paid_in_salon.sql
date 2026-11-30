@@ -92,4 +92,18 @@ SELECT dbt.eq((dbt.j('led2') -> 'summary' ->> 'test_deposits_ignored')::numeric,
 SELECT dbt.eq((dbt.j('led2') -> 'summary' ->> 'rango_transfers_gross')::numeric, 0, 'test deposit never becomes a transfer');
 SELECT dbt.eq((dbt.j('led2') -> 'summary' ->> 'pending_transfer_amount')::numeric, 0, 'nothing expected from Rango');
 SELECT dbt.logout();
+
+-- Request keys only cover retries: a write drops its business's keys older than 30 days (not newer ones, not
+-- another business's).
+INSERT INTO private.request_keys (scope, key, kind, params_hash, result_id, created_at) VALUES
+  (dbt.id('biz'), '00000000-0000-4000-8000-000000000031', 'expense', 'x', gen_random_uuid(), now() - interval '31 days'),
+  (dbt.id('biz'), '00000000-0000-4000-8000-000000000029', 'expense', 'x', gen_random_uuid(), now() - interval '29 days'),
+  (dbt.id('biz2'), '00000000-0000-4000-8000-000000000031', 'expense', 'x', gen_random_uuid(), now() - interval '31 days');
+SELECT dbt.login(dbt.id('own'));
+SELECT public.business_add_expense(dbt.id('biz'), 10, dbt.day(0), 'other', gen_random_uuid());
+SELECT dbt.logout();
+SELECT dbt.eq((SELECT string_agg(right(key::text, 2), ',' ORDER BY key) FROM private.request_keys
+               WHERE scope = dbt.id('biz') AND key::text LIKE '00000000-0000-4000-8000-0000000000%'), '29', 'old key purged, recent one kept');
+SELECT dbt.ok(EXISTS (SELECT 1 FROM private.request_keys WHERE scope = dbt.id('biz2') AND key = '00000000-0000-4000-8000-000000000031'),
+  'another business''s keys untouched');
 ROLLBACK;

@@ -4,24 +4,34 @@
   1. `business_ledger_entries`: what the business records itself. Collections at the salon (several per
      appointment; the channel is the appointment's source), refunds of a collection, general expenses.
      Nothing is inferred from appointment status. Voided rows stay (shown as "Silindi", not summed).
+     A collection may close the bill (closes_due: the rest is waived, e.g. a discount) and, after a
+     cancellation, be kept by the business (retained_at: a cancellation fee, not owed back).
   2. `business_payouts` (+ items, + deductions): a transfer Rango made to the business, recorded by an admin.
      PayTR sends no transfer data, so a transfer exists only when it is recorded. Items are the real deposits
      (PAYTR-, payment_type deposit, amount > 0) it settled; deductions (commission, PayTR fee, other) make the
      wired amount = gross - deductions. A payment is in at most one active (non-voided) payout. Commission
      deductions mark the commission record paid (restored when the payout is voided).
   3. One money function, private.appointment_money(appointment), feeds the appointment extras, the customer
-     cards and the ledger: deposit state (none/test/pending/refund_pending/refunded/transferred/eligible/
+     cards and the ledger: deposit state (none/test/pending/refund_pending/refunded/transferred/legacy/eligible/
      after_appointment/needs_review), collected/refunded/net, price due at the salon, collection status.
-  4. Owner RPCs: business_record_collection, business_record_refund, business_add_expense,
-     business_void_ledger_entry, business_appointment_extras, business_ledger, business_customer_list,
-     business_customer_detail, business_erase_customer. Admin RPCs: admin_payout_candidates,
-     admin_record_business_payout, admin_void_business_payout, admin_business_payouts.
+     'legacy': a real deposit paid before ledger_settings.deposits_tracked_since (may have been settled outside
+     the system; an admin reconciles it, it is never "Rango'dan aktarım bekleniyor"). business_ledger computes
+     the open receivables set-based with the same due rule.
+  4. Owner RPCs: business_record_collection, business_record_refund, business_retain_collection,
+     business_add_expense, business_void_ledger_entry, business_appointment_extras, business_ledger,
+     business_customer_list, business_customer_detail, business_erase_customer. Admin RPCs:
+     admin_payout_candidates, admin_record_business_payout, admin_void_business_payout, admin_business_payouts.
      Money writes take a mandatory request key (private.request_keys, 20261129120000).
   5. A transferred deposit cannot be refunded through the payment flows (an admin voids the payout first).
   Periods are Istanbul calendar dates (private.ist_date) throughout.
+  One transaction; appointments, payments, businesses and commission_records are locked first (the order live
+  booking transactions use).
 */
 
+BEGIN;
+
 SET lock_timeout = '5s';
+LOCK TABLE public.appointments, public.payments, public.businesses, public.commission_records IN SHARE ROW EXCLUSIVE MODE;
 
 -- ===========================================================================
 -- 1. Tables
@@ -42,7 +52,13 @@ CREATE TABLE IF NOT EXISTS public.business_ledger_entries (
   voided_at timestamptz NULL,
   voided_by uuid NULL,
   void_reason text NULL CHECK (void_reason IS NULL OR char_length(void_reason) <= 200),
+  -- This collection settled the bill: nothing stays open (the rest was waived, e.g. a discount).
+  closes_due boolean NOT NULL DEFAULT false,
+  -- Kept by the business after the appointment was cancelled or rejected (not owed back).
+  retained_at timestamptz NULL,
   CONSTRAINT business_ledger_entries_id_business_key UNIQUE (id, business_id),
+  CONSTRAINT business_ledger_entries_closes_due_check CHECK (kind = 'collection' OR NOT closes_due),
+  CONSTRAINT business_ledger_entries_retained_check CHECK (kind = 'collection' OR retained_at IS NULL),
   CONSTRAINT business_ledger_entries_appointment_fkey FOREIGN KEY (appointment_id, business_id)
     REFERENCES public.appointments (id, business_id) ON DELETE RESTRICT,
   CONSTRAINT business_ledger_entries_related_fkey FOREIGN KEY (related_entry_id, business_id)
@@ -176,7 +192,11 @@ CREATE TRIGGER payments_guard_transferred
   WHEN (NEW.status IN ('refund_pending', 'refunded') AND OLD.status IS DISTINCT FROM NEW.status)
   EXECUTE FUNCTION private.guard_transferred_payment();
 
--- Account erasure (20261129120000), plus: the erased owner's ledger texts.
+-- Account erasure (20261129120000), plus the ledger and transfer texts:
+-- (a) the erased person: their cards, the salon's texts on the appointments it entered on those cards, and the
+--     ledger texts (descriptions, void reasons) of every appointment on those cards (refund notes name the person);
+-- (b) an erased owner: every card of their businesses, the salon's texts on its own appointments, every ledger
+--     and transfer text of those businesses, and their request keys.
 CREATE OR REPLACE FUNCTION private.erase_business_customer_data()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -186,15 +206,32 @@ AS $$
 BEGIN
   UPDATE business_customers SET full_name = NULL, phone = NULL, phone_key = NULL, note = '', updated_at = now()
   WHERE profile_id = NEW.id;
+  UPDATE appointments a SET customer_note = '', cancellation_reason = NULL
+  FROM business_customers c
+  WHERE c.profile_id = NEW.id AND a.business_customer_id = c.id AND a.business_id = c.business_id
+    AND a.source = 'business' AND (a.customer_note <> '' OR a.cancellation_reason IS NOT NULL);
+  UPDATE business_ledger_entries e SET description = '', void_reason = NULL
+  FROM appointments a JOIN business_customers c ON c.id = a.business_customer_id AND c.business_id = a.business_id
+  WHERE c.profile_id = NEW.id AND e.appointment_id = a.id AND e.business_id = a.business_id
+    AND (e.description <> '' OR e.void_reason IS NOT NULL);
 
   UPDATE business_customers c SET
     full_name = CASE WHEN c.profile_id IS NULL THEN 'Silinmiş müşteri' ELSE NULL END,
     phone = NULL, phone_key = NULL, note = '',
     erased_at = coalesce(c.erased_at, now()), updated_at = now()
   WHERE c.business_id IN (SELECT b.id FROM businesses b WHERE b.owner_id = NEW.id);
-
-  UPDATE business_ledger_entries e SET description = ''
-  WHERE e.description <> '' AND e.business_id IN (SELECT b.id FROM businesses b WHERE b.owner_id = NEW.id);
+  UPDATE appointments a SET customer_note = '', cancellation_reason = NULL
+  WHERE a.business_id IN (SELECT b.id FROM businesses b WHERE b.owner_id = NEW.id)
+    AND a.source = 'business' AND (a.customer_note <> '' OR a.cancellation_reason IS NOT NULL);
+  UPDATE business_ledger_entries e SET description = '', void_reason = NULL
+  WHERE (e.description <> '' OR e.void_reason IS NOT NULL)
+    AND e.business_id IN (SELECT b.id FROM businesses b WHERE b.owner_id = NEW.id);
+  UPDATE business_payouts po SET note = '', void_reason = NULL
+  WHERE (po.note <> '' OR po.void_reason IS NOT NULL)
+    AND po.business_id IN (SELECT b.id FROM businesses b WHERE b.owner_id = NEW.id);
+  UPDATE business_payout_deductions d SET note = ''
+  WHERE d.note <> '' AND d.business_id IN (SELECT b.id FROM businesses b WHERE b.owner_id = NEW.id);
+  DELETE FROM request_keys k WHERE k.scope IN (SELECT b.id FROM businesses b WHERE b.owner_id = NEW.id);
   RETURN NEW;
 END;
 $$;
@@ -213,6 +250,7 @@ AS $$
 DECLARE
   v_a appointments%ROWTYPE;
   v_since timestamptz;
+  v_dep_since timestamptz;
   v_pay payments%ROWTYPE;
   v_state text;
   v_transferred_on date;
@@ -220,6 +258,9 @@ DECLARE
   v_gross numeric(12,2);
   v_ref numeric(12,2);
   v_net numeric(12,2);
+  v_owed_back numeric(12,2);
+  v_closed boolean;
+  v_retained boolean;
   v_price_due numeric(12,2);
   v_due numeric(12,2);
   v_status text;
@@ -229,7 +270,7 @@ DECLARE
 BEGIN
   SELECT * INTO v_a FROM appointments WHERE id = p_appt;
   IF NOT FOUND THEN RETURN NULL; END IF;
-  SELECT s.tracking_since INTO v_since FROM ledger_settings s WHERE s.id = 1;
+  SELECT s.tracking_since, s.deposits_tracked_since INTO v_since, v_dep_since FROM ledger_settings s WHERE s.id = 1;
 
   -- Online deposit (kapora): the booking's deposit row with a non-zero amount.
   SELECT * INTO v_pay FROM payments p
@@ -247,6 +288,8 @@ BEGIN
     WHERE i.payment_id = v_pay.id AND NOT i.voided AND po.voided_at IS NULL
     LIMIT 1;
     IF FOUND THEN v_state := 'transferred';
+    -- Paid before transfers were tracked: it may have been settled outside the system (admin reconciles it).
+    ELSIF coalesce(v_pay.paid_at, v_pay.created_at) < v_dep_since THEN v_state := 'legacy';
     ELSIF v_a.status IN ('completed', 'no_show') OR (v_a.status = 'cancelled' AND v_a.cancelled_by = 'customer') THEN
       v_state := 'eligible';
     ELSIF v_a.status IN ('pending_approval', 'confirmed') THEN v_state := 'after_appointment';
@@ -258,26 +301,39 @@ BEGIN
   WHERE p.appointment_id = v_a.id AND p.payment_type = 'deposit' AND p.amount > 0 AND p.status = 'paid'
     AND p.provider_payment_id LIKE 'PAYTR-%';
 
-  -- Salon collections recorded by the business.
-  SELECT coalesce(sum(e.amount), 0) INTO v_gross FROM business_ledger_entries e
-  WHERE e.appointment_id = v_a.id AND e.kind = 'collection' AND e.voided_at IS NULL;
-  SELECT coalesce(sum(r.amount), 0) INTO v_ref
-  FROM business_ledger_entries r JOIN business_ledger_entries c ON c.id = r.related_entry_id
-  WHERE r.appointment_id = v_a.id AND r.kind = 'refund' AND r.voided_at IS NULL AND c.voided_at IS NULL;
+  -- Salon collections recorded by the business (active ones), each with its active refunds.
+  SELECT coalesce(sum(c.amount), 0), coalesce(sum(rf.amount), 0),
+         coalesce(sum(c.amount - rf.amount) FILTER (WHERE c.retained_at IS NULL), 0),
+         coalesce(bool_or(c.closes_due), false), coalesce(bool_or(c.retained_at IS NOT NULL), false),
+         coalesce(jsonb_agg(jsonb_build_object(
+           'id', c.id, 'amount', c.amount, 'method', c.method, 'entry_date', c.entry_date,
+           'refunded', rf.amount, 'voidable', rf.amount = 0,
+           'closes_due', c.closes_due, 'retained', c.retained_at IS NOT NULL)
+         ORDER BY c.entry_date, c.created_at, c.id), '[]'::jsonb)
+  INTO v_gross, v_ref, v_owed_back, v_closed, v_retained, v_list
+  FROM business_ledger_entries c
+  CROSS JOIN LATERAL (
+    SELECT coalesce(sum(r.amount), 0)::numeric(12,2) AS amount FROM business_ledger_entries r
+    WHERE r.related_entry_id = c.id AND r.kind = 'refund' AND r.voided_at IS NULL
+  ) rf
+  WHERE c.appointment_id = v_a.id AND c.kind = 'collection' AND c.voided_at IS NULL;
   v_net := v_gross - v_ref;
   v_price_due := greatest(v_a.total_price - v_real, 0);
-  -- Refunds are not added back: what was collected once is not owed again.
-  v_due := CASE WHEN v_a.status IN ('confirmed', 'completed', 'no_show') THEN greatest(v_price_due - v_gross, 0) ELSE 0 END;
+  -- Open at the salon only for a confirmed or completed visit (a no-show owes nothing unless the salon records a
+  -- fee), unless a collection closed the bill. Refunds are not added back: what was collected once is not owed again.
+  v_due := CASE WHEN v_a.status IN ('confirmed', 'completed') AND NOT v_closed THEN greatest(v_price_due - v_gross, 0) ELSE 0 END;
 
   IF v_a.status IN ('cancelled', 'rejected') THEN
-    v_status := CASE WHEN v_net > 0 THEN 'refund_open' WHEN v_gross > 0 THEN 'refunded' ELSE 'not_due' END;
+    -- Owed back: what was collected and neither refunded nor kept by the business (retained).
+    v_status := CASE WHEN v_owed_back > 0 THEN 'refund_open' WHEN v_retained THEN 'retained'
+                     WHEN v_gross > 0 THEN 'refunded' ELSE 'not_due' END;
   ELSIF v_gross > 0 THEN
     v_status := CASE WHEN v_ref > 0 THEN CASE WHEN v_net = 0 THEN 'refunded' ELSE 'partly_refunded' END
-                     WHEN v_gross >= v_price_due THEN 'paid'
+                     WHEN v_closed OR v_a.status = 'no_show' OR v_gross >= v_price_due THEN 'paid'
                      ELSE 'partly_paid' END;
   ELSIF v_price_due = 0 AND v_real > 0 THEN
     v_status := 'covered_online';
-  ELSIF v_price_due > 0 AND (v_a.status = 'completed' OR (v_a.status = 'confirmed' AND v_a.starts_at <= now())) THEN
+  ELSIF v_price_due > 0 AND (v_a.status = 'completed' OR (v_a.status = 'confirmed' AND v_a.ends_at <= now())) THEN
     -- Visits that took place before collections were tracked (and were booked before that) are "Kayıt yok".
     v_status := CASE WHEN v_a.starts_at < v_since AND v_a.created_at < v_since THEN 'not_tracked' ELSE 'awaiting' END;
   ELSE
@@ -288,18 +344,6 @@ BEGIN
   FROM business_ledger_entries c
   WHERE c.appointment_id = v_a.id AND c.kind = 'collection' AND c.voided_at IS NULL
   ORDER BY c.entry_date DESC, c.created_at DESC, c.id DESC LIMIT 1;
-
-  SELECT coalesce(jsonb_agg(jsonb_build_object(
-           'id', c.id, 'amount', c.amount, 'method', c.method, 'entry_date', c.entry_date,
-           'refunded', rf.amount, 'voidable', rf.amount = 0)
-         ORDER BY c.entry_date, c.created_at, c.id), '[]'::jsonb)
-  INTO v_list
-  FROM business_ledger_entries c
-  CROSS JOIN LATERAL (
-    SELECT coalesce(sum(r.amount), 0)::numeric(12,2) AS amount FROM business_ledger_entries r
-    WHERE r.related_entry_id = c.id AND r.kind = 'refund' AND r.voided_at IS NULL
-  ) rf
-  WHERE c.appointment_id = v_a.id AND c.kind = 'collection' AND c.voided_at IS NULL;
 
   RETURN jsonb_build_object(
     'deposit_amount', coalesce(v_pay.amount, 0),
@@ -399,9 +443,13 @@ REVOKE EXECUTE ON FUNCTION private.customer_card_json(uuid) FROM PUBLIC, anon, a
 -- ===========================================================================
 
 -- Money received at the salon for an appointment (several per appointment are allowed: split payments,
--- the rest paid later). Above the open amount only with p_allow_over (the UI confirms first).
+-- the rest paid later). Above the open amount only with p_allow_over (the UI confirms first). p_closes_due: this
+-- payment settles the bill and the rest is waived (discount), so nothing stays "Ödeme bekliyor". A no-show owes
+-- nothing, so a no-show fee is recorded with p_allow_over.
+DROP FUNCTION IF EXISTS public.business_record_collection(uuid, numeric, text, uuid, date, boolean);
+DROP FUNCTION IF EXISTS private.business_record_collection(uuid, numeric, text, uuid, date, boolean);
 CREATE OR REPLACE FUNCTION private.business_record_collection(p_appointment uuid, p_amount numeric, p_method text,
-  p_request_key uuid, p_date date DEFAULT NULL, p_allow_over boolean DEFAULT false)
+  p_request_key uuid, p_date date DEFAULT NULL, p_allow_over boolean DEFAULT false, p_closes_due boolean DEFAULT false)
 RETURNS uuid
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -424,7 +472,8 @@ BEGIN
   SELECT * INTO v_a FROM appointments WHERE id = p_appointment FOR UPDATE;
   IF NOT FOUND OR NOT private.owns_business(v_a.business_id) THEN RAISE EXCEPTION 'VEYRA_NOT_FOUND'; END IF;
 
-  v_hash := md5(jsonb_build_array('collection', p_appointment, v_amount, p_method, p_date, coalesce(p_allow_over, false))::text);
+  v_hash := md5(jsonb_build_array('collection', p_appointment, v_amount, p_method, p_date, coalesce(p_allow_over, false),
+    coalesce(p_closes_due, false))::text);
   v_id := private.claim_request_key(v_a.business_id, p_request_key, 'collection', v_hash);
   IF v_id IS NOT NULL THEN RETURN v_id; END IF;
 
@@ -439,12 +488,41 @@ BEGIN
   v_due := (private.appointment_money(v_a.id) ->> 'due_at_business')::numeric;
   IF v_amount > v_due AND NOT coalesce(p_allow_over, false) THEN RAISE EXCEPTION 'VEYRA_AMOUNT_ABOVE_DUE'; END IF;
 
-  INSERT INTO business_ledger_entries (business_id, kind, appointment_id, amount, method, entry_date, description, created_by)
-  VALUES (v_a.business_id, 'collection', v_a.id, v_amount, p_method, v_date, '', v_uid)
+  INSERT INTO business_ledger_entries (business_id, kind, appointment_id, amount, method, entry_date, description, created_by,
+    closes_due)
+  VALUES (v_a.business_id, 'collection', v_a.id, v_amount, p_method, v_date, '', v_uid, coalesce(p_closes_due, false))
   RETURNING id INTO v_id;
 
   PERFORM private.store_request_key(v_a.business_id, p_request_key, 'collection', v_hash, v_id);
   RETURN v_id;
+END;
+$$;
+
+-- "Ücret iade edilmeyecek": after a cancellation (or rejection) the business keeps this collection, e.g. as a
+-- cancellation fee, so it is not "İadesi kaydedilmemiş" any more. p_note is shown with the collection. Idempotent.
+CREATE OR REPLACE FUNCTION private.business_retain_collection(p_collection uuid, p_note text DEFAULT '')
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = private, public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_note text := btrim(coalesce(p_note, ''));
+  v_c business_ledger_entries%ROWTYPE;
+  v_status text;
+BEGIN
+  IF v_uid IS NULL THEN RAISE EXCEPTION 'VEYRA_AUTH_REQUIRED'; END IF;
+  PERFORM private.assert_active_member();
+  IF p_collection IS NULL OR char_length(v_note) > 200 THEN RAISE EXCEPTION 'VEYRA_INVALID_INPUT'; END IF;
+  SELECT * INTO v_c FROM business_ledger_entries WHERE id = p_collection FOR UPDATE;
+  IF NOT FOUND OR NOT private.owns_business(v_c.business_id) THEN RAISE EXCEPTION 'VEYRA_NOT_FOUND'; END IF;
+  IF v_c.kind <> 'collection' THEN RAISE EXCEPTION 'VEYRA_INVALID_INPUT'; END IF;
+  IF v_c.retained_at IS NOT NULL THEN RETURN; END IF;
+  IF v_c.voided_at IS NOT NULL THEN RAISE EXCEPTION 'VEYRA_INVALID_STATE'; END IF;
+  SELECT a.status INTO v_status FROM appointments a WHERE a.id = v_c.appointment_id;
+  IF v_status IS NULL OR v_status NOT IN ('cancelled', 'rejected') THEN RAISE EXCEPTION 'VEYRA_INVALID_STATE'; END IF;
+  UPDATE business_ledger_entries SET retained_at = now(), description = v_note WHERE id = v_c.id;
 END;
 $$;
 
@@ -575,12 +653,14 @@ END;
 $$;
 
 -- Customer display and money state per appointment, keyed by id (only this business's ids; at most 2000).
+-- jit off in the readers that call a function per row: inflated estimates otherwise make every call pay for JIT.
 CREATE OR REPLACE FUNCTION private.business_appointment_extras(p_business uuid, p_ids uuid[])
 RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
 SET search_path = private, public
+SET jit = off
 AS $$
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'VEYRA_AUTH_REQUIRED'; END IF;
@@ -603,6 +683,7 @@ LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
 SET search_path = private, public
+SET jit = off
 AS $$
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'VEYRA_AUTH_REQUIRED'; END IF;
@@ -630,6 +711,7 @@ LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
 SET search_path = private, public
+SET jit = off
 AS $$
 DECLARE
   v_card business_customers%ROWTYPE;
@@ -674,7 +756,8 @@ END;
 $$;
 
 -- "Müşteri kaydını sil": what the business wrote about this customer goes; the row stays so appointments and
--- the ledger stay intact. Idempotent.
+-- the ledger stay intact. Ownership is enough (also a card that is no longer listed: its note must still be
+-- erasable). Idempotent.
 CREATE OR REPLACE FUNCTION private.business_erase_customer(p_customer uuid)
 RETURNS void
 LANGUAGE plpgsql
@@ -690,9 +773,6 @@ BEGIN
   SELECT * INTO v_card FROM business_customers c WHERE c.id = p_customer FOR UPDATE;
   IF NOT FOUND OR NOT private.owns_business(v_card.business_id) THEN RAISE EXCEPTION 'VEYRA_NOT_FOUND'; END IF;
   IF v_card.erased_at IS NOT NULL THEN RETURN; END IF;
-  IF NOT coalesce((SELECT d.listable FROM private.business_customer_display(v_card.id) d), false) THEN
-    RAISE EXCEPTION 'VEYRA_NOT_FOUND';
-  END IF;
 
   -- A card the business entered itself is closed for good. A Rango card stays usable (the customer may book
   -- again through Rango): only the business's own data on it is removed.
@@ -701,26 +781,36 @@ BEGIN
     phone = NULL, phone_key = NULL, note = '',
     erased_at = CASE WHEN profile_id IS NULL THEN now() ELSE NULL END, updated_at = now()
   WHERE id = v_card.id;
-  -- The business's own notes on this customer's appointments it entered, and its refund notes.
-  UPDATE appointments SET customer_note = ''
-  WHERE business_customer_id = v_card.id AND business_id = v_card.business_id AND source = 'business' AND customer_note <> '';
-  UPDATE business_ledger_entries e SET description = ''
+  -- The business's own texts on the appointments it entered for this customer (a Rango booking's cancellation
+  -- reason stays: its customer sees it), and every ledger text (descriptions, void reasons) on the card's
+  -- appointments.
+  UPDATE appointments SET customer_note = '', cancellation_reason = NULL
+  WHERE business_customer_id = v_card.id AND business_id = v_card.business_id AND source = 'business'
+    AND (customer_note <> '' OR cancellation_reason IS NOT NULL);
+  UPDATE business_ledger_entries e SET description = '', void_reason = NULL
   FROM appointments a
-  WHERE a.id = e.appointment_id AND a.business_customer_id = v_card.id AND e.business_id = v_card.business_id
-    AND e.kind = 'refund' AND e.description <> '';
+  WHERE a.id = e.appointment_id AND a.business_customer_id = v_card.id AND a.business_id = v_card.business_id
+    AND e.business_id = v_card.business_id AND (e.description <> '' OR e.void_reason IS NOT NULL);
 END;
 $$;
 
--- Gelir & Gider for an Istanbul date range: cash movements of the period, open balances.
-CREATE OR REPLACE FUNCTION private.business_ledger(p_business uuid, p_from date, p_to date)
+-- Gelir & Gider for an Istanbul date range: cash movements of the period, open balances. p_summary_only: the same
+-- summary with empty cash and pending lists (Bugün).
+DROP FUNCTION IF EXISTS public.business_ledger(uuid, date, date);
+DROP FUNCTION IF EXISTS private.business_ledger(uuid, date, date);
+CREATE OR REPLACE FUNCTION private.business_ledger(p_business uuid, p_from date, p_to date, p_summary_only boolean DEFAULT false)
 RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
 SET search_path = private, public
+SET jit = off
 AS $$
 DECLARE
   v_since timestamptz;
+  v_summary_only boolean := coalesce(p_summary_only, false);
+  v_from_ts timestamptz;
+  v_to_ts timestamptz;
   v_business_collected numeric(12,2);
   v_rango_in_salon numeric(12,2);
   v_unknown_collected numeric(12,2);
@@ -728,7 +818,7 @@ DECLARE
   v_deductions numeric(12,2);
   v_expenses numeric(12,2);
   v_test numeric(12,2);
-  v_cash jsonb;
+  v_cash jsonb := '[]'::jsonb;
   v_pending jsonb;
   v_open jsonb;
 BEGIN
@@ -737,6 +827,9 @@ BEGIN
   IF p_business IS NULL OR NOT private.owns_business(p_business) THEN RAISE EXCEPTION 'VEYRA_NOT_FOUND'; END IF;
   IF p_from IS NULL OR p_to IS NULL OR p_from > p_to OR p_to - p_from > 400 THEN RAISE EXCEPTION 'VEYRA_INVALID_INPUT'; END IF;
   SELECT s.tracking_since INTO v_since FROM ledger_settings s WHERE s.id = 1;
+  -- Istanbul days as instants: ist_date(t) BETWEEN p_from AND p_to  <=>  v_from_ts <= t < v_to_ts.
+  v_from_ts := p_from::timestamp AT TIME ZONE 'Europe/Istanbul';
+  v_to_ts := (p_to + 1)::timestamp AT TIME ZONE 'Europe/Istanbul';
 
   -- Salon money of the period per channel (the appointment's source), refunds on their own date.
   SELECT
@@ -762,127 +855,170 @@ BEGIN
   SELECT coalesce(sum(p.amount), 0) INTO v_test FROM payments p
   WHERE p.business_id = p_business AND p.payment_type = 'deposit' AND p.amount > 0
     AND p.status IN ('paid', 'refund_pending', 'refunded') AND coalesce(p.provider_payment_id, '') NOT LIKE 'PAYTR-%'
-    AND p.paid_at IS NOT NULL AND private.ist_date(p.paid_at) BETWEEN p_from AND p_to;
+    AND p.paid_at >= v_from_ts AND p.paid_at < v_to_ts;
 
   -- Cash movements of the period (voided rows included, marked, not summed).
-  SELECT coalesce(jsonb_agg(r.item ORDER BY r.d DESC, r.created_at DESC, r.id), '[]'::jsonb) INTO v_cash
-  FROM (
-    SELECT e.id, e.entry_date AS d, e.created_at, jsonb_build_object(
-        'id', e.id, 'kind', e.kind, 'date', e.entry_date,
-        'description', CASE
-          WHEN e.kind = 'expense' THEN coalesce(nullif(e.description, ''),
-            CASE e.category WHEN 'rent' THEN 'Kira' WHEN 'salary' THEN 'Maaş' WHEN 'supplies' THEN 'Malzeme' ELSE 'Diğer' END)
-          ELSE a.service_name || ' · ' || ac.name || CASE WHEN e.kind = 'refund' AND e.description <> '' THEN ' · ' || e.description ELSE '' END
-          END,
-        'source', a.source,
-        'amount', CASE WHEN e.kind = 'collection' THEN e.amount ELSE -e.amount END,
-        'status', CASE WHEN e.voided_at IS NOT NULL THEN 'voided'
-                       WHEN e.kind = 'collection' THEN 'collected'
-                       WHEN e.kind = 'refund' THEN 'refunded'
-                       ELSE 'paid_expense' END,
-        'appointment_id', e.appointment_id, 'method', e.method, 'category', e.category,
-        'voidable', e.voided_at IS NULL AND NOT (e.kind = 'collection' AND EXISTS (
-            SELECT 1 FROM business_ledger_entries rr WHERE rr.related_entry_id = e.id AND rr.kind = 'refund' AND rr.voided_at IS NULL)),
-        'voided', e.voided_at IS NOT NULL, 'voided_at', e.voided_at) AS item
-    FROM business_ledger_entries e
-    LEFT JOIN appointments a ON a.id = e.appointment_id
-    LEFT JOIN LATERAL private.appointment_customer(a.id) ac ON true
-    WHERE e.business_id = p_business AND e.entry_date BETWEEN p_from AND p_to
-    UNION ALL
-    SELECT po.id, po.transferred_on, po.created_at, jsonb_build_object(
-        'id', po.id, 'kind', 'transfer', 'date', po.transferred_on,
-        'description', 'Rango aktarımı · ' || it.n || ' randevu' || CASE WHEN po.reference <> '' THEN ' · ' || po.reference ELSE '' END,
-        'source', 'rango',
-        'amount', CASE WHEN po.voided_at IS NULL THEN it.active ELSE po.gross_amount END,
-        'status', CASE WHEN po.voided_at IS NULL THEN 'transferred' ELSE 'voided' END,
-        'appointment_id', NULL, 'method', NULL, 'category', NULL,
-        'voidable', false, 'voided', po.voided_at IS NOT NULL, 'voided_at', po.voided_at)
-    FROM business_payouts po
-    CROSS JOIN LATERAL (
-      SELECT count(*) AS n, coalesce(sum(i.amount) FILTER (WHERE NOT i.voided), 0) AS active
-      FROM business_payout_items i WHERE i.payout_id = po.id
-    ) it
-    WHERE po.business_id = p_business AND po.transferred_on BETWEEN p_from AND p_to
-    UNION ALL
-    SELECT d.id, po.transferred_on, po.created_at, jsonb_build_object(
-        'id', d.id, 'kind', 'deduction', 'date', po.transferred_on,
-        'description', CASE d.kind WHEN 'commission' THEN 'Rango kesintisi: komisyon'
-                                   WHEN 'provider_fee' THEN 'Rango kesintisi: PayTR'
-                                   ELSE 'Rango kesintisi: diğer' END
-                       || CASE WHEN d.note <> '' THEN ' · ' || d.note ELSE '' END,
-        'source', 'rango',
-        'amount', -d.amount,
-        'status', CASE WHEN po.voided_at IS NULL AND NOT d.voided THEN 'deducted' ELSE 'voided' END,
-        'appointment_id', NULL, 'method', NULL, 'category', NULL,
-        'voidable', false, 'voided', po.voided_at IS NOT NULL OR d.voided, 'voided_at', po.voided_at)
-    FROM business_payout_deductions d JOIN business_payouts po ON po.id = d.payout_id
-    WHERE po.business_id = p_business AND po.transferred_on BETWEEN p_from AND p_to
-  ) r;
+  IF NOT v_summary_only THEN
+    SELECT coalesce(jsonb_agg(r.item ORDER BY r.d DESC, r.created_at DESC, r.id), '[]'::jsonb) INTO v_cash
+    FROM (
+      SELECT e.id, e.entry_date AS d, e.created_at, jsonb_build_object(
+          'id', e.id, 'kind', e.kind, 'date', e.entry_date,
+          'description', CASE
+            WHEN e.kind = 'expense' THEN coalesce(nullif(e.description, ''),
+              CASE e.category WHEN 'rent' THEN 'Kira' WHEN 'salary' THEN 'Maaş' WHEN 'supplies' THEN 'Malzeme' ELSE 'Diğer' END)
+            -- A collection has a text only when the business kept it after a cancellation (its note).
+            ELSE a.service_name || ' · ' || ac.name || CASE WHEN e.description <> '' THEN ' · ' || e.description ELSE '' END
+            END,
+          'source', a.source,
+          'amount', CASE WHEN e.kind = 'collection' THEN e.amount ELSE -e.amount END,
+          'status', CASE WHEN e.voided_at IS NOT NULL THEN 'voided'
+                         WHEN e.kind = 'collection' THEN 'collected'
+                         WHEN e.kind = 'refund' THEN 'refunded'
+                         ELSE 'paid_expense' END,
+          'appointment_id', e.appointment_id, 'method', e.method, 'category', e.category,
+          'voidable', e.voided_at IS NULL AND NOT (e.kind = 'collection' AND EXISTS (
+              SELECT 1 FROM business_ledger_entries rr WHERE rr.related_entry_id = e.id AND rr.kind = 'refund' AND rr.voided_at IS NULL)),
+          'voided', e.voided_at IS NOT NULL, 'voided_at', e.voided_at) AS item
+      FROM business_ledger_entries e
+      LEFT JOIN appointments a ON a.id = e.appointment_id
+      LEFT JOIN LATERAL private.appointment_customer(a.id) ac ON true
+      WHERE e.business_id = p_business AND e.entry_date BETWEEN p_from AND p_to
+      UNION ALL
+      SELECT po.id, po.transferred_on, po.created_at, jsonb_build_object(
+          'id', po.id, 'kind', 'transfer', 'date', po.transferred_on,
+          'description', 'Rango aktarımı · ' || it.n || ' randevu' || CASE WHEN po.reference <> '' THEN ' · ' || po.reference ELSE '' END,
+          'source', 'rango',
+          'amount', CASE WHEN po.voided_at IS NULL THEN it.active ELSE po.gross_amount END,
+          'status', CASE WHEN po.voided_at IS NULL THEN 'transferred' ELSE 'voided' END,
+          'appointment_id', NULL, 'method', NULL, 'category', NULL,
+          'voidable', false, 'voided', po.voided_at IS NOT NULL, 'voided_at', po.voided_at)
+      FROM business_payouts po
+      CROSS JOIN LATERAL (
+        SELECT count(*) AS n, coalesce(sum(i.amount) FILTER (WHERE NOT i.voided), 0) AS active
+        FROM business_payout_items i WHERE i.payout_id = po.id
+      ) it
+      WHERE po.business_id = p_business AND po.transferred_on BETWEEN p_from AND p_to
+      UNION ALL
+      SELECT d.id, po.transferred_on, po.created_at, jsonb_build_object(
+          'id', d.id, 'kind', 'deduction', 'date', po.transferred_on,
+          'description', CASE d.kind WHEN 'commission' THEN 'Rango kesintisi: komisyon'
+                                     WHEN 'provider_fee' THEN 'Rango kesintisi: PayTR'
+                                     ELSE 'Rango kesintisi: diğer' END
+                         || CASE WHEN d.note <> '' THEN ' · ' || d.note ELSE '' END,
+          'source', 'rango',
+          'amount', -d.amount,
+          'status', CASE WHEN po.voided_at IS NULL AND NOT d.voided THEN 'deducted' ELSE 'voided' END,
+          'appointment_id', NULL, 'method', NULL, 'category', NULL,
+          'voidable', false, 'voided', po.voided_at IS NOT NULL OR d.voided, 'voided_at', po.voided_at)
+      FROM business_payout_deductions d JOIN business_payouts po ON po.id = d.payout_id
+      WHERE po.business_id = p_business AND po.transferred_on BETWEEN p_from AND p_to
+    ) r;
+  END IF;
 
-  -- Open items: what the customer still owes the salon (this period and earlier days), cancelled visits whose
-  -- collection was not refunded yet, and real deposits Rango holds (balances now, all periods).
-  WITH cand AS (
-    SELECT a.id, a.starts_at, a.source, a.service_name
-    FROM appointments a
-    WHERE a.business_id = p_business
-      AND (
-        (a.status IN ('completed', 'confirmed') AND a.starts_at <= now()
-         AND (a.starts_at >= v_since OR a.created_at >= v_since)
-         AND private.ist_date(a.starts_at) <= p_to
-         AND NOT EXISTS (SELECT 1 FROM business_ledger_entries e
-                         WHERE e.appointment_id = a.id AND e.kind = 'collection' AND e.voided_at IS NULL))
-        OR (a.status IN ('cancelled', 'rejected')
-            AND EXISTS (SELECT 1 FROM business_ledger_entries e
-                        WHERE e.appointment_id = a.id AND e.kind = 'collection' AND e.voided_at IS NULL))
-        OR EXISTS (SELECT 1 FROM payments p
-                   WHERE p.appointment_id = a.id AND p.payment_type = 'deposit' AND p.amount > 0
-                     AND p.status IN ('paid', 'refund_pending') AND p.provider_payment_id LIKE 'PAYTR-%'
-                     AND NOT EXISTS (SELECT 1 FROM business_payout_items i WHERE i.payment_id = p.id AND NOT i.voided))
-      )
-  ), m AS (
-    SELECT c.*, private.appointment_money(c.id) AS money, ac.name AS customer
-    FROM cand c CROSS JOIN LATERAL private.appointment_customer(c.id) ac
-  ), open_rows AS (
-    SELECT m.id AS row_id, m.id AS appointment_id, 'awaiting' AS kind, private.ist_date(m.starts_at) AS d, m.starts_at,
-           m.source, (m.money ->> 'due_at_business')::numeric AS amount, 'awaiting_payment' AS status, m.service_name, m.customer
-    FROM m WHERE m.money ->> 'collection_status' = 'awaiting'
-    UNION ALL
-    SELECT m.id, m.id, 'refund_open', private.ist_date(m.starts_at), m.starts_at,
-           m.source, (m.money ->> 'collected_net')::numeric, 'refund_open', m.service_name, m.customer
-    FROM m WHERE m.money ->> 'collection_status' = 'refund_open'
-    UNION ALL
-    SELECT (m.money ->> 'deposit_payment_id')::uuid, m.id,
-           CASE m.money ->> 'deposit_state' WHEN 'eligible' THEN 'pending_transfer'
-                                            WHEN 'after_appointment' THEN 'after_appointment'
-                                            ELSE 'deposit_refund_pending' END,
-           private.ist_date(m.starts_at), m.starts_at, m.source,
-           CASE WHEN m.money ->> 'deposit_state' = 'refund_pending' THEN (m.money ->> 'deposit_amount')::numeric
-                ELSE (m.money ->> 'deposit_amount_real')::numeric END,
-           CASE m.money ->> 'deposit_state' WHEN 'eligible' THEN 'pending_transfer'
-                                            WHEN 'after_appointment' THEN 'after_appointment'
-                                            ELSE 'refund_pending' END,
-           m.service_name, m.customer
-    FROM m WHERE m.money ->> 'deposit_state' IN ('eligible', 'after_appointment', 'refund_pending')
+  -- Open items (balances now):
+  --  * awaiting: what customers still owe the salon for visits that took place (completed, or confirmed and
+  --    ended) since tracking started, up to p_to: due = price - real deposit - active collections, 0 when a
+  --    collection closed the bill (the due_at_business rule of appointment_money, computed set-based). Totals are
+  --    exact; the list has every row of the period plus the newest 100 earlier ones.
+  --  * refund_open: cancelled/rejected visits with collected money neither refunded nor kept (retained).
+  --  * deposits Rango holds: pending_transfer (eligible), after_appointment, deposit_refund_pending, needs_review
+  --    (Rango reviews it) and legacy_deposit (paid before transfers were tracked; Rango reconciles it).
+  WITH dep_real AS (
+    SELECT p.appointment_id, sum(p.amount) AS amount
+    FROM payments p
+    WHERE p.business_id = p_business AND p.payment_type = 'deposit' AND p.amount > 0 AND p.status = 'paid'
+      AND p.provider_payment_id LIKE 'PAYTR-%'
+    GROUP BY p.appointment_id
+  ), col AS (
+    SELECT e.appointment_id, sum(e.amount) AS gross, bool_or(e.closes_due) AS closed
+    FROM business_ledger_entries e
+    WHERE e.business_id = p_business AND e.kind = 'collection' AND e.voided_at IS NULL
+    GROUP BY e.appointment_id
+  ), aw AS MATERIALIZED (
+    SELECT q.* FROM (
+      SELECT a.id, a.starts_at, a.source, a.service_name, coalesce(c.gross, 0) > 0 AS some_paid,
+             greatest(greatest(a.total_price - coalesce(r.amount, 0), 0) - coalesce(c.gross, 0), 0) AS due
+      FROM appointments a
+      LEFT JOIN dep_real r ON r.appointment_id = a.id
+      LEFT JOIN col c ON c.appointment_id = a.id
+      WHERE a.business_id = p_business
+        AND (a.status = 'completed' OR (a.status = 'confirmed' AND a.ends_at <= now()))
+        AND (a.starts_at >= v_since OR a.created_at >= v_since)
+        AND a.starts_at < v_to_ts
+        AND NOT coalesce(c.closed, false)
+    ) q
+    WHERE q.due > 0
+  ), ro AS MATERIALIZED (
+    SELECT a.id, a.starts_at, a.source, a.service_name, sum(c.amount - coalesce(rf.amount, 0)) AS amount
+    FROM business_ledger_entries c
+    JOIN appointments a ON a.id = c.appointment_id
+    LEFT JOIN LATERAL (
+      SELECT sum(r.amount) AS amount FROM business_ledger_entries r
+      WHERE r.related_entry_id = c.id AND r.kind = 'refund' AND r.voided_at IS NULL
+    ) rf ON true
+    WHERE c.business_id = p_business AND c.kind = 'collection' AND c.voided_at IS NULL AND c.retained_at IS NULL
+      AND a.status IN ('cancelled', 'rejected')
+    GROUP BY a.id, a.starts_at, a.source, a.service_name
+    HAVING sum(c.amount - coalesce(rf.amount, 0)) > 0
+  ), dep AS MATERIALIZED (
+    SELECT q.id, q.starts_at, q.source, q.service_name, q.money ->> 'deposit_state' AS state,
+           (q.money ->> 'deposit_payment_id')::uuid AS payment_id,
+           CASE WHEN q.money ->> 'deposit_state' = 'refund_pending' THEN (q.money ->> 'deposit_amount')::numeric
+                ELSE (q.money ->> 'deposit_amount_real')::numeric END AS amount
+    FROM (
+      SELECT a.id, a.starts_at, a.source, a.service_name, private.appointment_money(a.id) AS money
+      FROM appointments a
+      WHERE a.id IN (
+        SELECT p.appointment_id FROM payments p
+        WHERE p.business_id = p_business AND p.payment_type = 'deposit' AND p.amount > 0
+          AND p.status IN ('paid', 'refund_pending') AND p.provider_payment_id LIKE 'PAYTR-%'
+          AND NOT EXISTS (SELECT 1 FROM business_payout_items i WHERE i.payment_id = p.id AND NOT i.voided))
+    ) q
+    WHERE q.money ->> 'deposit_state' IN ('eligible', 'after_appointment', 'refund_pending', 'needs_review', 'legacy')
   )
   SELECT
-    coalesce(jsonb_agg(jsonb_build_object(
-        'id', r.row_id, 'kind', r.kind, 'date', r.d,
-        'description', r.service_name || ' · ' || r.customer,
-        'source', r.source, 'amount', r.amount, 'status', r.status, 'appointment_id', r.appointment_id)
-      ORDER BY r.starts_at DESC, r.kind, r.row_id), '[]'::jsonb),
-    jsonb_build_object(
-      'awaiting_count', count(*) FILTER (WHERE r.kind = 'awaiting' AND r.d BETWEEN p_from AND p_to),
-      'awaiting_amount', coalesce(sum(r.amount) FILTER (WHERE r.kind = 'awaiting' AND r.d BETWEEN p_from AND p_to), 0),
-      'awaiting_older_count', count(*) FILTER (WHERE r.kind = 'awaiting' AND r.d < p_from),
-      'awaiting_older_amount', coalesce(sum(r.amount) FILTER (WHERE r.kind = 'awaiting' AND r.d < p_from), 0),
-      'refund_open_count', count(*) FILTER (WHERE r.kind = 'refund_open'),
-      'refund_open_amount', coalesce(sum(r.amount) FILTER (WHERE r.kind = 'refund_open'), 0),
-      'pending_transfer_count', count(*) FILTER (WHERE r.kind = 'pending_transfer'),
-      'pending_transfer_amount', coalesce(sum(r.amount) FILTER (WHERE r.kind = 'pending_transfer'), 0),
-      'after_appointment_count', count(*) FILTER (WHERE r.kind = 'after_appointment'),
-      'after_appointment_amount', coalesce(sum(r.amount) FILTER (WHERE r.kind = 'after_appointment'), 0))
-  INTO v_pending, v_open
-  FROM open_rows r;
+    (SELECT jsonb_build_object(
+       'awaiting_count', count(*) FILTER (WHERE aw.starts_at >= v_from_ts),
+       'awaiting_amount', coalesce(sum(aw.due) FILTER (WHERE aw.starts_at >= v_from_ts), 0),
+       'awaiting_older_count', count(*) FILTER (WHERE aw.starts_at < v_from_ts),
+       'awaiting_older_amount', coalesce(sum(aw.due) FILTER (WHERE aw.starts_at < v_from_ts), 0)) FROM aw)
+    || (SELECT jsonb_build_object('refund_open_count', count(*), 'refund_open_amount', coalesce(sum(ro.amount), 0)) FROM ro)
+    || (SELECT jsonb_build_object(
+          'pending_transfer_count', count(*) FILTER (WHERE dep.state = 'eligible'),
+          'pending_transfer_amount', coalesce(sum(dep.amount) FILTER (WHERE dep.state = 'eligible'), 0),
+          'after_appointment_count', count(*) FILTER (WHERE dep.state = 'after_appointment'),
+          'after_appointment_amount', coalesce(sum(dep.amount) FILTER (WHERE dep.state = 'after_appointment'), 0),
+          'needs_review_count', count(*) FILTER (WHERE dep.state = 'needs_review'),
+          'needs_review_amount', coalesce(sum(dep.amount) FILTER (WHERE dep.state = 'needs_review'), 0),
+          'legacy_deposit_count', count(*) FILTER (WHERE dep.state = 'legacy'),
+          'legacy_deposit_amount', coalesce(sum(dep.amount) FILTER (WHERE dep.state = 'legacy'), 0)) FROM dep),
+    CASE WHEN v_summary_only THEN '[]'::jsonb ELSE (
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+          'id', r.row_id, 'kind', r.kind, 'date', private.ist_date(r.starts_at),
+          'description', r.service_name || ' · ' || ac.name,
+          'source', r.source, 'amount', r.amount, 'status', r.status, 'appointment_id', r.appointment_id)
+        ORDER BY r.starts_at DESC, r.kind, r.row_id), '[]'::jsonb)
+      FROM (
+        SELECT aw.id AS row_id, aw.id AS appointment_id, 'awaiting' AS kind, aw.starts_at, aw.source, aw.service_name,
+               aw.due AS amount, CASE WHEN aw.some_paid THEN 'partly_paid' ELSE 'awaiting_payment' END AS status
+        FROM aw WHERE aw.starts_at >= v_from_ts
+        UNION ALL
+        (SELECT aw.id, aw.id, 'awaiting', aw.starts_at, aw.source, aw.service_name,
+                aw.due, CASE WHEN aw.some_paid THEN 'partly_paid' ELSE 'awaiting_payment' END
+         FROM aw WHERE aw.starts_at < v_from_ts ORDER BY aw.starts_at DESC, aw.id LIMIT 100)
+        UNION ALL
+        SELECT ro.id, ro.id, 'refund_open', ro.starts_at, ro.source, ro.service_name, ro.amount, 'refund_open' FROM ro
+        UNION ALL
+        SELECT dep.payment_id, dep.id,
+               CASE dep.state WHEN 'eligible' THEN 'pending_transfer' WHEN 'refund_pending' THEN 'deposit_refund_pending'
+                              WHEN 'legacy' THEN 'legacy_deposit' ELSE dep.state END,
+               dep.starts_at, dep.source, dep.service_name, dep.amount,
+               CASE dep.state WHEN 'eligible' THEN 'pending_transfer' WHEN 'legacy' THEN 'legacy_deposit' ELSE dep.state END
+        FROM dep
+      ) r
+      CROSS JOIN LATERAL private.appointment_customer(r.appointment_id) ac
+    ) END
+  INTO v_open, v_pending;
 
   RETURN jsonb_build_object(
     'from', p_from,
@@ -907,9 +1043,14 @@ $$;
 
 -- Public wrappers (owner) -----------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.business_record_collection(p_appointment uuid, p_amount numeric, p_method text,
-  p_request_key uuid, p_date date DEFAULT NULL, p_allow_over boolean DEFAULT false)
+  p_request_key uuid, p_date date DEFAULT NULL, p_allow_over boolean DEFAULT false, p_closes_due boolean DEFAULT false)
 RETURNS uuid LANGUAGE sql SECURITY INVOKER SET search_path = ''
-AS $$ SELECT private.business_record_collection(p_appointment, p_amount, p_method, p_request_key, p_date, p_allow_over); $$;
+AS $$ SELECT private.business_record_collection(p_appointment, p_amount, p_method, p_request_key, p_date, p_allow_over,
+  p_closes_due); $$;
+
+CREATE OR REPLACE FUNCTION public.business_retain_collection(p_collection uuid, p_note text DEFAULT '')
+RETURNS void LANGUAGE sql SECURITY INVOKER SET search_path = ''
+AS $$ SELECT private.business_retain_collection(p_collection, p_note); $$;
 
 CREATE OR REPLACE FUNCTION public.business_record_refund(p_collection uuid, p_amount numeric, p_method text,
   p_request_key uuid, p_date date DEFAULT NULL, p_note text DEFAULT '')
@@ -941,16 +1082,17 @@ CREATE OR REPLACE FUNCTION public.business_erase_customer(p_customer uuid)
 RETURNS void LANGUAGE sql SECURITY INVOKER SET search_path = ''
 AS $$ SELECT private.business_erase_customer(p_customer); $$;
 
-CREATE OR REPLACE FUNCTION public.business_ledger(p_business uuid, p_from date, p_to date)
+CREATE OR REPLACE FUNCTION public.business_ledger(p_business uuid, p_from date, p_to date, p_summary_only boolean DEFAULT false)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path = ''
-AS $$ SELECT private.business_ledger(p_business, p_from, p_to); $$;
+AS $$ SELECT private.business_ledger(p_business, p_from, p_to, p_summary_only); $$;
 
 -- ===========================================================================
 -- 4. Admin RPCs (transfers)
 -- ===========================================================================
 
--- Businesses with deposits Rango can transfer (eligible), deposits an admin must look at (needs_review) and
--- commission that can be deducted.
+-- Businesses with deposits Rango can transfer (eligible), deposits an admin must look at (needs_review: kept on a
+-- rejected or business/system-cancelled booking; legacy: paid before transfers were tracked, possibly settled
+-- outside the system) and commission that can be deducted. total_eligible counts eligible deposits only.
 CREATE OR REPLACE FUNCTION private.admin_payout_candidates()
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -980,7 +1122,7 @@ BEGIN
       WHERE c.status IN ('pending', 'invoiced') AND c.commission_amount > 0
         AND NOT EXISTS (SELECT 1 FROM business_payout_deductions d WHERE d.commission_record_id = c.id AND NOT d.voided)
     ), biz AS (
-      SELECT dep.business_id FROM dep WHERE dep.state IN ('eligible', 'needs_review')
+      SELECT dep.business_id FROM dep WHERE dep.state IN ('eligible', 'needs_review', 'legacy')
       UNION
       SELECT com.business_id FROM com
     )
@@ -998,6 +1140,10 @@ BEGIN
                     'booking_code', d.booking_code, 'service_name', d.service_name, 'starts_at', d.starts_at,
                     'appointment_status', d.appointment_status, 'amount', d.amount, 'paid_at', d.paid_at) ORDER BY d.starts_at)
                   FROM dep d WHERE d.business_id = b.id AND d.state = 'needs_review'), '[]'::jsonb),
+        'legacy', coalesce((SELECT jsonb_agg(jsonb_build_object('payment_id', d.payment_id, 'appointment_id', d.appointment_id,
+                    'booking_code', d.booking_code, 'service_name', d.service_name, 'starts_at', d.starts_at,
+                    'appointment_status', d.appointment_status, 'amount', d.amount, 'paid_at', d.paid_at) ORDER BY d.starts_at)
+                  FROM dep d WHERE d.business_id = b.id AND d.state = 'legacy'), '[]'::jsonb),
         'commissions', coalesce((SELECT jsonb_agg(jsonb_build_object('id', c.id, 'appointment_id', c.appointment_id,
                     'commission_amount', c.commission_amount, 'status', c.status, 'created_at', c.created_at,
                     'booking_code', c.booking_code, 'service_name', c.service_name) ORDER BY c.created_at)
@@ -1012,6 +1158,9 @@ END;
 $$;
 
 -- Records a transfer Rango made to the business: the deposits it settled (gross) and what was kept back.
+-- Payments in state eligible, needs_review (the admin decided the business keeps it) or legacy (reconciling a
+-- deposit settled before tracking, usually backdated) are accepted; a legacy deposit only once its appointment
+-- is over (a transferred deposit cannot be refunded, so its booking must not be cancellable any more).
 CREATE OR REPLACE FUNCTION private.admin_record_business_payout(p_business uuid, p_payment_ids uuid[], p_transferred_on date,
   p_request_key uuid, p_commission_ids uuid[] DEFAULT '{}', p_other_deduction numeric DEFAULT 0, p_other_note text DEFAULT '',
   p_reference text DEFAULT '', p_note text DEFAULT '')
@@ -1059,7 +1208,7 @@ BEGIN
     RAISE EXCEPTION 'VEYRA_INVALID_INPUT';
   END IF;
 
-  -- Payments only, in id order (no appointment locks: eligible appointment states are terminal).
+  -- Payments only, in id order (no appointment locks: the accepted appointment states are terminal).
   FOR v_p IN SELECT p.* FROM payments p WHERE p.id = ANY (v_ids) ORDER BY p.id FOR UPDATE OF p LOOP
     IF v_p.business_id <> p_business THEN RAISE EXCEPTION 'VEYRA_NOT_FOUND'; END IF;
     IF EXISTS (SELECT 1 FROM business_payout_items i WHERE i.payment_id = v_p.id AND NOT i.voided) THEN
@@ -1067,7 +1216,10 @@ BEGIN
     END IF;
     v_money := private.appointment_money(v_p.appointment_id);
     IF v_p.payment_type <> 'deposit' OR coalesce(v_money ->> 'deposit_payment_id', '') <> v_p.id::text
-       OR v_money ->> 'deposit_state' IS DISTINCT FROM 'eligible' THEN
+       OR coalesce(v_money ->> 'deposit_state', '') NOT IN ('eligible', 'needs_review', 'legacy')
+       OR (v_money ->> 'deposit_state' = 'legacy' AND EXISTS (
+             SELECT 1 FROM appointments a WHERE a.id = v_p.appointment_id
+               AND a.status IN ('pending_payment', 'pending_approval', 'confirmed'))) THEN
       RAISE EXCEPTION 'VEYRA_INVALID_STATE';
     END IF;
     v_count := v_count + 1;
@@ -1115,7 +1267,8 @@ END;
 $$;
 
 -- A transfer recorded by mistake: voided (kept), its deposits become transferable again, deducted commission
--- records get their previous status back. Idempotent.
+-- records get their previous status back while they are still 'paid' (a later change by an admin is kept).
+-- Idempotent.
 CREATE OR REPLACE FUNCTION private.admin_void_business_payout(p_payout uuid, p_reason text)
 RETURNS void
 LANGUAGE plpgsql
@@ -1141,7 +1294,7 @@ BEGIN
   UPDATE business_payout_items SET voided = true WHERE payout_id = v_po.id;
   UPDATE commission_records c SET status = coalesce(d.previous_status, c.status)
   FROM business_payout_deductions d
-  WHERE d.payout_id = v_po.id AND d.commission_record_id = c.id AND NOT d.voided;
+  WHERE d.payout_id = v_po.id AND d.commission_record_id = c.id AND NOT d.voided AND c.status = 'paid';
   UPDATE business_payout_deductions SET voided = true WHERE payout_id = v_po.id;
 
   SELECT b.owner_id INTO v_owner FROM businesses b WHERE b.id = v_po.business_id;
@@ -1206,10 +1359,15 @@ AS $$ SELECT private.admin_business_payouts(p_business); $$;
 -- ===========================================================================
 -- 5. Grants: implementation and wrapper both for authenticated (the wrappers are SECURITY INVOKER)
 -- ===========================================================================
-REVOKE EXECUTE ON FUNCTION private.business_record_collection(uuid, numeric, text, uuid, date, boolean) FROM PUBLIC, anon;
-REVOKE EXECUTE ON FUNCTION public.business_record_collection(uuid, numeric, text, uuid, date, boolean) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION private.business_record_collection(uuid, numeric, text, uuid, date, boolean) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.business_record_collection(uuid, numeric, text, uuid, date, boolean) TO authenticated, service_role;
+REVOKE EXECUTE ON FUNCTION private.business_record_collection(uuid, numeric, text, uuid, date, boolean, boolean) FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.business_record_collection(uuid, numeric, text, uuid, date, boolean, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.business_record_collection(uuid, numeric, text, uuid, date, boolean, boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.business_record_collection(uuid, numeric, text, uuid, date, boolean, boolean) TO authenticated, service_role;
+
+REVOKE EXECUTE ON FUNCTION private.business_retain_collection(uuid, text) FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.business_retain_collection(uuid, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.business_retain_collection(uuid, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.business_retain_collection(uuid, text) TO authenticated, service_role;
 
 REVOKE EXECUTE ON FUNCTION private.business_record_refund(uuid, numeric, text, uuid, date, text) FROM PUBLIC, anon;
 REVOKE EXECUTE ON FUNCTION public.business_record_refund(uuid, numeric, text, uuid, date, text) FROM PUBLIC, anon;
@@ -1246,10 +1404,10 @@ REVOKE EXECUTE ON FUNCTION public.business_erase_customer(uuid) FROM PUBLIC, ano
 GRANT EXECUTE ON FUNCTION private.business_erase_customer(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.business_erase_customer(uuid) TO authenticated, service_role;
 
-REVOKE EXECUTE ON FUNCTION private.business_ledger(uuid, date, date) FROM PUBLIC, anon;
-REVOKE EXECUTE ON FUNCTION public.business_ledger(uuid, date, date) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION private.business_ledger(uuid, date, date) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.business_ledger(uuid, date, date) TO authenticated, service_role;
+REVOKE EXECUTE ON FUNCTION private.business_ledger(uuid, date, date, boolean) FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.business_ledger(uuid, date, date, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.business_ledger(uuid, date, date, boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.business_ledger(uuid, date, date, boolean) TO authenticated, service_role;
 
 REVOKE EXECUTE ON FUNCTION private.admin_payout_candidates() FROM PUBLIC, anon;
 REVOKE EXECUTE ON FUNCTION public.admin_payout_candidates() FROM PUBLIC, anon;
@@ -1274,3 +1432,5 @@ GRANT EXECUTE ON FUNCTION public.admin_business_payouts(uuid) TO authenticated, 
 RESET lock_timeout;
 
 NOTIFY pgrst, 'reload schema';
+
+COMMIT;

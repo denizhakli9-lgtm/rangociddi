@@ -13,7 +13,11 @@ import { parseTrNumber } from './number';
 
 export interface ExpenseModalProps {
   open: boolean;
-  onClose: () => void;
+  /**
+   * The sheet was closed. `maybeSaved` is true when the last attempt got no answer, so the expense may have
+   * been saved: the parent should reload what it shows. Closing is not possible while a request is running.
+   */
+  onClose: (maybeSaved?: boolean) => void;
   /** Called after the expense was saved. The sheet then closes itself (onClose) as well. */
   onSaved: () => void;
 }
@@ -64,6 +68,11 @@ function ExpenseSheet({ onClose, onSaved }: ExpenseModalProps) {
 
   const parsed = parseTrNumber(amount);
   const locked = busy || uncertain;
+  // Escape, the backdrop, X and "Vazgeç": not while a request runs; after a lost answer the parent reloads.
+  const close = () => {
+    if (busy) return;
+    onClose(uncertain);
+  };
 
   const validate = (): { errs: Errors; payload: Payload | null } => {
     const errs: Errors = {};
@@ -112,18 +121,18 @@ function ExpenseSheet({ onClose, onSaved }: ExpenseModalProps) {
     setBusy(false);
     toast('Gider kaydedildi', 'success');
     onSaved();
-    onClose();
+    onClose(false);
   };
 
   return (
     <Modal
       open
-      onClose={onClose}
+      onClose={close}
       title="Gider ekle"
       subtitle="Kira, maaş, malzeme gibi işletme giderleri"
       footer={
         <div className="flex w-full flex-wrap justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button type="button" variant="ghost" disabled={busy} onClick={close}>
             Vazgeç
           </Button>
           <Button type="submit" form={FORM_ID} loading={busy} icon={uncertain ? <RotateCcw className="h-4 w-4" /> : <Receipt className="h-4 w-4" />}>
@@ -203,8 +212,8 @@ function ExpenseSheet({ onClose, onSaved }: ExpenseModalProps) {
 
           {uncertain && (
             <p role="status" className="rounded-xl border border-warning-500/30 bg-warning-500/10 px-4 py-3 text-xs leading-relaxed text-warning-300">
-              Sunucudan yanıt alınamadı; giderin kaydedilip kaydedilmediği belli değil. &quot;Tekrar dene&quot; aynı gideri ikinci kez
-              oluşturmaz, bu yüzden bilgiler kilitli.
+              Sunucudan yanıt alınamadı; gider kaydedilmiş olabilir. &quot;Tekrar dene&quot; aynı kaydı yeniden gönderir ve ikinci kez
+              oluşturmaz, bu yüzden bilgiler kilitli. Kapatırsanız liste yenilenir; gideri orada kontrol edin.
             </p>
           )}
         </fieldset>

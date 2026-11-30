@@ -31,13 +31,16 @@ export function SourceStripe({ appt }: { appt: Appointment }) {
   return <span aria-hidden className={`pointer-events-none absolute inset-y-0 left-0 w-1 ${STRIPE[sourceOf(appt)]}`} />;
 }
 
-/** Short source word for small calendar tiles: "Rango", "İşletme" or "?" (read out as "Kaynak belirtilmemiş"). */
+/** Visible word for an old row of unknown origin in a small tile; the full label is in the legend, tooltip and screen reader text. */
+const UNKNOWN_SHORT = 'Belirsiz';
+
+/** Short source word for small calendar tiles: "Rango", "İşletme" or "Belirsiz" (read out as "Kaynak belirtilmemiş"). */
 export function SourceTag({ appt }: { appt: Appointment }) {
   const s = sourceOf(appt);
   if (s === 'unknown') {
     return (
       <span className={`font-semibold ${TAG_TONE.unknown}`} title={SOURCE_LABEL.unknown}>
-        <span aria-hidden>?</span>
+        <span aria-hidden>{UNKNOWN_SHORT}</span>
         <span className="sr-only">{SOURCE_LABEL.unknown}</span>
       </span>
     );

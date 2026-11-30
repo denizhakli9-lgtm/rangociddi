@@ -1,6 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, FlaskConical, HelpCircle, Hourglass, Info, Landmark, Plus, Receipt, RotateCcw, Store, Undo2, Wallet } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  FlaskConical,
+  HelpCircle,
+  History,
+  Hourglass,
+  Info,
+  Landmark,
+  Plus,
+  Receipt,
+  RotateCcw,
+  SearchCheck,
+  Store,
+  Undo2,
+  Wallet,
+} from 'lucide-react';
 import { useAsync } from '@/lib/useAsync';
 import { dateKey, formatDate, formatTRY, toKurus } from '@/lib/format';
 import { friendlyError } from '@/lib/errors';
@@ -28,6 +44,12 @@ function periodFromParam(raw: string | null): PeriodKind {
 const CASH_PAGE = 40;
 const PENDING_PAGE = 6;
 
+/** Why a kapora Rango holds is neither "Rango'dan aktarım bekleniyor" nor refunded yet (shown on the card and the list). */
+const NEEDS_REVIEW_TEXT =
+  'Kapora, reddedilen ya da işletme veya sistem tarafından iptal edilen bir randevuda kaldı. Aktarılıp aktarılmayacağına ya da iade edileceğine Rango karar verecek.';
+const LEGACY_TEXT =
+  'Bu özellik açılmadan önce ödenmiş kaporalar. Daha önce size elden ya da havaleyle aktarılmış olabilir; Rango kontrol edip kaydedecek.';
+
 /** Open amounts, grouped in the order the owner should look at them (actionable first). */
 const PENDING_GROUPS: { kind: LedgerPendingKind; title: string; hint?: string }[] = [
   { kind: 'awaiting', title: 'Ödeme bekleyen', hint: 'Randevuya dokunup ödemeyi kaydedin.' },
@@ -35,6 +57,8 @@ const PENDING_GROUPS: { kind: LedgerPendingKind; title: string; hint?: string }[
   { kind: 'pending_transfer', title: "Rango'dan aktarım bekleniyor" },
   { kind: 'after_appointment', title: 'Randevu sonrası aktarılacak' },
   { kind: 'deposit_refund_pending', title: 'Kapora iadesi sürüyor' },
+  { kind: 'needs_review', title: 'Rango inceliyor', hint: NEEDS_REVIEW_TEXT },
+  { kind: 'legacy_deposit', title: 'Rango ile mutabakat bekleniyor', hint: LEGACY_TEXT },
 ];
 const OPENABLE: LedgerPendingKind[] = ['awaiting', 'refund_open'];
 
@@ -43,6 +67,9 @@ function money(value: number): string {
   const k = toKurus(value);
   return k < 0 ? `−${formatTRY(-k / 100)}` : formatTRY(k / 100);
 }
+
+/** Exact sum of lira amounts (through kuruş). */
+const sumTRY = (...values: (number | null | undefined)[]) => values.reduce<number>((t, v) => t + toKurus(v), 0) / 100;
 
 /** The VEYRA_* code of a server error, or null when the request may not have reached the server. */
 function serverCode(err: unknown): string | null {
@@ -287,13 +314,13 @@ export default function Ledger() {
                 icon={<Hourglass />}
               />
               <OpenCard
-                label="Ödeme bekleyen"
-                value={formatTRY(s.awaiting_amount)}
+                label="Ödeme bekleyen (tüm günler)"
+                value={formatTRY(sumTRY(s.awaiting_amount, s.awaiting_older_amount))}
                 sub={[
-                  `${periodName(period)} ${s.awaiting_count} randevu`,
-                  s.awaiting_older_count > 0 ? `Önceki günlerden ${s.awaiting_older_count} (${formatTRY(s.awaiting_older_amount)})` : null,
+                  `${periodName(period)}: ${s.awaiting_count} randevu (${formatTRY(s.awaiting_amount)})`,
+                  `Önceki günlerden: ${s.awaiting_older_count} randevu (${formatTRY(s.awaiting_older_amount)})`,
                 ]}
-                note="Müşterinin salonda ödemesi bekleniyor. Nakit özetine dahil değildir."
+                note={`Müşterilerin salonda ödemesi beklenen toplam: ${periodName(period).toLocaleLowerCase('tr-TR')} ve tahsilat takibi başladığından beri önceki günler. “Bugün” sayfasındaki “Ödeme bekleyen (tüm günler)” ile aynı toplamdır. Nakit özetine dahil değildir.`}
                 icon={<Receipt />}
                 tone={s.awaiting_count + s.awaiting_older_count > 0 ? 'warning' : undefined}
               />
@@ -305,6 +332,24 @@ export default function Ledger() {
                   note="İptal edilen randevuda tahsil edilen tutarın iadesi kaydedilmedi. Randevuyu açıp iadeyi kaydedin ya da tahsilatı silin."
                   icon={<Undo2 />}
                   tone="error"
+                />
+              )}
+              {s.needs_review_count > 0 && (
+                <OpenCard
+                  label="Rango inceliyor"
+                  value={formatTRY(s.needs_review_amount)}
+                  sub={[`${s.needs_review_count} kapora`]}
+                  note={`${NEEDS_REVIEW_TEXT} Rango'dan beklenen aktarıma dahil değildir.`}
+                  icon={<SearchCheck />}
+                />
+              )}
+              {s.legacy_deposit_count > 0 && (
+                <OpenCard
+                  label="Rango ile mutabakat bekleniyor"
+                  value={formatTRY(s.legacy_deposit_amount)}
+                  sub={[`${s.legacy_deposit_count} kapora`]}
+                  note={`${LEGACY_TEXT} Rango'dan beklenen aktarıma dahil değildir.`}
+                  icon={<History />}
                 />
               )}
             </div>
@@ -387,11 +432,18 @@ export default function Ledger() {
                 {PENDING_GROUPS.map((g) => {
                   const rows = pending.filter((r) => r.kind === g.kind);
                   if (!rows.length) return null;
+                  // The server lists every unpaid visit of the period but only the newest earlier ones.
+                  const olderListed = g.kind === 'awaiting' ? rows.filter((r) => r.date < range.from).length : 0;
+                  const olderCut = g.kind === 'awaiting' && s.awaiting_older_count > olderListed;
                   return (
                     <PendingGroup
                       key={g.kind}
                       title={g.title}
-                      hint={OPENABLE.includes(g.kind) ? g.hint : undefined}
+                      hint={
+                        olderCut
+                          ? `${g.hint ?? ''} Önceki günlerden en yeni ${olderListed} randevu listeleniyor; toplamın tamamı yukarıdaki “Ödeme bekleyen” kartında.`.trim()
+                          : g.hint
+                      }
                       rows={rows}
                       openable={OPENABLE.includes(g.kind)}
                       loadingId={loadingAppt}
@@ -414,7 +466,15 @@ export default function Ledger() {
         </div>
       )}
 
-      <ExpenseModal open={expenseOpen} onClose={() => setExpenseOpen(false)} onSaved={refresh} />
+      <ExpenseModal
+        open={expenseOpen}
+        onClose={(maybeSaved) => {
+          setExpenseOpen(false);
+          // The last attempt got no answer: the expense may have been saved, so show what the server has.
+          if (maybeSaved) refresh();
+        }}
+        onSaved={refresh}
+      />
       <AppointmentDetailModal
         appt={openAppt}
         onClose={() => setOpenAppt(null)}

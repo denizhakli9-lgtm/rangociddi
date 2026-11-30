@@ -32,12 +32,13 @@ scripts/db-tests/verbatim_diff.sh                         # yeniden tanımlanan 
 
 | Dosya | Konu |
 |---|---|
-| `test_scenario1_same_card_two_channels.sql` | Aynı müşteri, Rango + WhatsApp, tek kart; `VEYRA_CUSTOMER_MATCH` |
-| `test_scenario2_rango_paid_in_salon.sql` | Rango randevusu salonda ödendi; istek anahtarı tekrarı, fazla tahsilat |
+| `test_scenario1_same_card_two_channels.sql` | Aynı müşteri, Rango + WhatsApp, tek kart; `VEYRA_CUSTOMER_MATCH`; önce elle kart, sonra Rango: randevuları karta taşıma |
+| `test_scenario2_rango_paid_in_salon.sql` | Rango randevusu salonda ödendi; istek anahtarı tekrarı, fazla tahsilat; 30 günden eski anahtarların silinmesi |
 | `test_scenario3_platform_deposit_transfer.sql` | PayTR kaporası, tekrar eden bildirim, aktarım, kesinti, iptal |
 | `test_scenario4_cancel_refund_expense.sql` | Ön ödemeli iptal, iade, silme, gider; nakit satırları = net |
-| `test_scenario5_overlap.sql` | Ortak takvim: çakışma, çalışma saatleri, mola, kapatma, erken "Tamamlandı" |
+| `test_scenario5_overlap.sql` | Ortak takvim: çakışma, çalışma saatleri, mola, kapatma, erken "Tamamlandı"; "Saati değiştir" boş saatleri |
 | `test_scenario6_isolation.sql` | İşletmeler arası izolasyon, anon/anonim oturum, müşteri ve admin erişimi |
-| `test_visibility_kvkk.sql` | KVKK görünürlük kuralı, hesap silme, kart silme |
+| `test_visibility_kvkk.sql` | KVKK görünürlük kuralı, hesap silme, kart silme (notlar, iptal nedenleri, iade/silme notları, istek anahtarları) |
 | `test_legacy_and_dates.sql` | Eski kayıtların aktarımı (kaynak, kart, "Kayıt yok"), İstanbul tarih sınırları |
 | `test_existing_flows.sql` | Mevcut müşteri akışı (randevu, kapora, onay/tamamlama, iptal, mesaj) bozulmadı |
+| `test_money_rules.sql` | Eski (takip öncesi) kaporalar, incelemedeki kapora, kısmi ödeme/iade ve indirim, iptalde alıkonan ödeme, gelmeyen müşteri, komisyon durumu, yalnız özet, 100 satır sınırı |

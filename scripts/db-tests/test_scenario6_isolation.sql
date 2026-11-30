@@ -74,6 +74,12 @@ INSERT INTO calls VALUES
   ('record_refund(A collection)', format('SELECT public.business_record_refund(%L, 10, %L, %L)', dbt.v('col'), 'cash', gen_random_uuid()), 'VEYRA_NOT_FOUND'),
   ('add_expense(A business)', format('SELECT public.business_add_expense(%L, 10, %L, %L, %L)', dbt.v('ba'), dbt.day(0), 'rent', gen_random_uuid()), 'VEYRA_NOT_FOUND'),
   ('void_ledger_entry(A collection)', format('SELECT public.business_void_ledger_entry(%L)', dbt.v('col')), 'VEYRA_NOT_FOUND'),
+  ('retain_collection(A collection)', format('SELECT public.business_retain_collection(%L)', dbt.v('col')), 'VEYRA_NOT_FOUND'),
+  ('move_customer_appointments(A cards)', format('SELECT public.business_move_customer_appointments(%L,%L,%L)', dbt.v('card_m'),
+    dbt.v('card_cus'), gen_random_uuid()), 'VEYRA_NOT_FOUND'),
+  ('free_slots(B business, A appointment moved)', format('SELECT * FROM public.business_free_slots(%L,%L,NULL,%L,15,false,%L)',
+    dbt.v('bb'), dbt.v('sb'), dbt.day(2), dbt.v('am')), 'VEYRA_NOT_FOUND'),
+  ('ledger summary only(A)', format('SELECT public.business_ledger(%L, %L, %L, true)', dbt.v('ba'), dbt.day(0), dbt.day(0)), 'VEYRA_NOT_FOUND'),
   ('void_ledger_entry(A refund)', format('SELECT public.business_void_ledger_entry(%L)', dbt.v('ref')), 'VEYRA_NOT_FOUND'),
   ('void_ledger_entry(A expense)', format('SELECT public.business_void_ledger_entry(%L)', dbt.v('exp')), 'VEYRA_NOT_FOUND'),
   ('ledger(A)', format('SELECT public.business_ledger(%L, %L, %L)', dbt.v('ba'), dbt.day(-30), dbt.day(0)), 'VEYRA_NOT_FOUND'),
@@ -111,14 +117,15 @@ FROM unnest(ARRAY[
   'public.business_save_customer(uuid,uuid,uuid,text,text,text,boolean)',
   'public.business_customer_list(uuid)', 'public.business_customer_detail(uuid)', 'public.business_erase_customer(uuid)',
   'public.business_appointment_extras(uuid,uuid[])',
-  'public.business_record_collection(uuid,numeric,text,uuid,date,boolean)',
+  'public.business_record_collection(uuid,numeric,text,uuid,date,boolean,boolean)',
+  'public.business_retain_collection(uuid,text)', 'public.business_move_customer_appointments(uuid,uuid,uuid)',
   'public.business_record_refund(uuid,numeric,text,uuid,date,text)',
   'public.business_add_expense(uuid,numeric,date,text,uuid,text)',
-  'public.business_void_ledger_entry(uuid,text)', 'public.business_ledger(uuid,date,date)',
+  'public.business_void_ledger_entry(uuid,text)', 'public.business_ledger(uuid,date,date,boolean)',
   'public.admin_payout_candidates()', 'public.admin_record_business_payout(uuid,uuid[],date,uuid,uuid[],numeric,text,text,text)',
   'public.admin_void_business_payout(uuid,text)', 'public.admin_business_payouts(uuid)',
   'private.business_create_appointment(uuid,uuid,uuid,timestamptz,uuid,uuid,text,text,text,boolean,boolean)',
-  'private.business_ledger(uuid,date,date)', 'private.business_customer_list(uuid)', 'private.admin_record_business_payout(uuid,uuid[],date,uuid,uuid[],numeric,text,text,text)'
+  'private.business_ledger(uuid,date,date,boolean)', 'private.business_customer_list(uuid)', 'private.admin_record_business_payout(uuid,uuid[],date,uuid,uuid[],numeric,text,text,text)'
 ]) f;
 -- Every function the two migrations added to schema public is in the list above (nothing slipped through).
 SELECT dbt.ok(NOT has_function_privilege('anon', p.oid, 'EXECUTE'), 'anon cannot execute ' || n.nspname || '.' || p.proname)

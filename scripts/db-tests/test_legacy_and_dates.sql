@@ -59,12 +59,27 @@ SELECT dbt.eq(public.business_appointment_extras(dbt.id('biz'), ARRAY[dbt.id('a2
   '400 of 500 recorded');
 SELECT dbt.logout();
 
--- A legacy booking whose visit happens after tracking started is tracked.
-SELECT dbt.move(dbt.id('a3'), now());
+-- A legacy booking whose visit happens after tracking started is tracked (here tracking started 2 hours ago):
+-- while the visit is in progress nothing is owed yet; once it has ended it is "Ödeme bekliyor".
+SELECT dbt.set('ts0', (SELECT tracking_since::text FROM private.ledger_settings WHERE id = 1));
+UPDATE private.ledger_settings SET tracking_since = now() - interval '2 hours';
+SELECT dbt.move(dbt.id('a3'), date_trunc('minute', now()) - interval '30 minutes');
+SELECT dbt.login(dbt.id('own'));
+SELECT dbt.eq(public.business_appointment_extras(dbt.id('biz'), ARRAY[dbt.id('a3')]) -> dbt.v('a3') ->> 'collection_status', 'not_due',
+  'confirmed visit still in progress: not due yet');
+SELECT dbt.eq((SELECT (s ->> 'awaiting_count')::int + (s ->> 'awaiting_older_count')::int
+               FROM (SELECT public.business_ledger(dbt.id('biz'), dbt.day(-1), dbt.day(0)) -> 'summary' s) q), 0,
+  'in-progress visit not counted as Ödeme bekliyor');
+SELECT dbt.logout();
+SELECT dbt.move(dbt.id('a3'), date_trunc('minute', now()) - interval '60 minutes');
 SELECT dbt.login(dbt.id('own'));
 SELECT dbt.eq(public.business_appointment_extras(dbt.id('biz'), ARRAY[dbt.id('a3')]) -> dbt.v('a3') ->> 'collection_status', 'awaiting',
-  'legacy booking visited after the start of tracking: awaiting');
+  'legacy booking visited (and ended) after the start of tracking: awaiting');
+SELECT dbt.eq((SELECT (s ->> 'awaiting_count')::int + (s ->> 'awaiting_older_count')::int
+               FROM (SELECT public.business_ledger(dbt.id('biz'), dbt.day(-1), dbt.day(0)) -> 'summary' s) q), 1,
+  'ended visit counted');
 SELECT dbt.logout();
+UPDATE private.ledger_settings SET tracking_since = dbt.v('ts0')::timestamptz;
 
 -- Istanbul boundaries -----------------------------------------------------------------------------------------
 SELECT dbt.set('pm', (date_trunc('month', dbt.day(0)) - interval '1 month')::date::text);   -- 1st of last month

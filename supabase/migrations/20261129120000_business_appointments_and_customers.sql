@@ -15,16 +15,25 @@
      minute arithmetic in Istanbul time, up to 30 days back). get_available_slots also treats a completed
      appointment that has not ended yet as busy (an early "Tamamlandı" must not free the rest of the slot).
   4. Owner RPCs: business_create_appointment, business_reschedule_appointment, business_free_slots,
-     business_save_customer. Every write takes a mandatory request key (private.request_keys, params hash):
-     a retry or double tap returns the first result; the same key with other parameters is refused.
+     business_save_customer, business_move_customer_appointments (a card the business entered itself is moved onto
+     another card of the same person, e.g. the Rango card created later; never automatic). Every write takes a
+     mandatory request key (private.request_keys, params hash): a retry or double tap returns the first result;
+     the same key with other parameters is refused. Keys older than 30 days are dropped lazily per business.
   5. Verbatim redefinitions with one stated change each: business_update_appointment (no commission for
      business-source rows), admin_stats, field_agent_businesses and account_open_obligations (business-source
      rows are not Rango bookings).
+  6. appointments_busy_gist: partial GiST index whose predicate the overlap checks of get_available_slots and
+     business_slot_problem imply (the busy rows of one employee in a time range).
+  One transaction. appointments and payments are locked first (the order live booking transactions use), so a
+  booking during the apply waits instead of deadlocking; a lock_timeout error means "apply again".
   The ledger, transfers and the money-dependent readers (customer list/detail, appointment extras, erase)
   follow in 20261129120100_business_ledger_and_payouts.sql.
 */
 
+BEGIN;
+
 SET lock_timeout = '5s';
+LOCK TABLE public.appointments, public.payments IN ACCESS EXCLUSIVE MODE;
 
 -- ===========================================================================
 -- 1. Helpers
@@ -61,13 +70,17 @@ REVOKE EXECUTE ON FUNCTION private.phone_key(text) FROM PUBLIC, anon, authentica
 
 -- Salon collections are recorded from this moment on. Earlier visits without a collection are "Kayıt yok"
 -- (not_tracked), never "Ödeme bekliyor".
+-- Rango -> business transfers are recorded from deposits_tracked_since on (the same moment). A real deposit paid
+-- earlier may have been settled outside the system: it is 'legacy' (an admin reconciles it), never "pending".
 CREATE TABLE IF NOT EXISTS private.ledger_settings (
   id int PRIMARY KEY CHECK (id = 1),
-  tracking_since timestamptz NOT NULL DEFAULT now()
+  tracking_since timestamptz NOT NULL DEFAULT now(),
+  deposits_tracked_since timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE private.ledger_settings ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON private.ledger_settings FROM PUBLIC, anon, authenticated;
-INSERT INTO private.ledger_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+INSERT INTO private.ledger_settings (id, tracking_since, deposits_tracked_since) VALUES (1, now(), now())
+ON CONFLICT (id) DO NOTHING;
 
 -- Exactly-once writes: one row per (scope = business, request key). Kept with the hash of the normalised
 -- parameters, so the same key with other parameters is refused instead of returning an unrelated result.
@@ -82,9 +95,12 @@ CREATE TABLE IF NOT EXISTS private.request_keys (
 );
 ALTER TABLE private.request_keys ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON private.request_keys FROM PUBLIC, anon, authenticated;
+CREATE INDEX IF NOT EXISTS request_keys_scope_created_idx ON private.request_keys (scope, created_at);
 
 -- Called only after the caller's right to p_scope was verified. Returns the earlier result, NULL for a new key.
 -- The advisory lock serialises concurrent requests with the same key until the first one commits.
+-- Keys only have to cover retries (minutes): this scope's keys older than 30 days are deleted here, a bounded
+-- batch per call, skipping rows another request is deleting (no waits, no deadlocks).
 CREATE OR REPLACE FUNCTION private.claim_request_key(p_scope uuid, p_key uuid, p_kind text, p_params_hash text)
 RETURNS uuid
 LANGUAGE plpgsql
@@ -96,6 +112,13 @@ DECLARE
 BEGIN
   IF p_scope IS NULL OR p_key IS NULL OR p_kind IS NULL OR p_params_hash IS NULL THEN RAISE EXCEPTION 'VEYRA_INVALID_INPUT'; END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('rango-req:' || p_scope::text || ':' || p_key::text, 0));
+  DELETE FROM private.request_keys r
+  WHERE r.scope = p_scope AND r.key IN (
+    SELECT o.key FROM private.request_keys o
+    WHERE o.scope = p_scope AND o.created_at < now() - interval '30 days'
+    ORDER BY o.created_at
+    LIMIT 200
+    FOR UPDATE SKIP LOCKED);
   SELECT * INTO v_row FROM private.request_keys r WHERE r.scope = p_scope AND r.key = p_key;
   IF NOT FOUND THEN RETURN NULL; END IF;
   IF v_row.kind = p_kind AND v_row.params_hash = p_params_hash THEN RETURN v_row.result_id; END IF;
@@ -168,6 +191,13 @@ ALTER TABLE public.appointments
     REFERENCES public.business_customers (id, business_id) ON DELETE SET NULL (business_customer_id),
   ADD CONSTRAINT appointments_source_customer_check CHECK ((source = 'business') = (customer_id IS NULL));
 CREATE INDEX IF NOT EXISTS appointments_business_customer_idx ON public.appointments (business_customer_id);
+-- Busy rows of an employee in a time range. Both overlap checks (get_available_slots: a completed appointment that
+-- has not ended counts; business_slot_problem: completed and live holds count) imply this predicate, so their
+-- cached generic plans use it instead of scanning the employee's whole history (no_double_booking leaves out
+-- 'completed').
+CREATE INDEX IF NOT EXISTS appointments_busy_gist ON public.appointments
+  USING gist (employee_id, tstzrange(starts_at, ends_at, '[)'))
+  WHERE status IN ('pending_payment', 'pending_approval', 'confirmed', 'completed');
 
 -- Target of the payout items' composite foreign key (migration 20261129120100).
 ALTER TABLE public.payments ADD CONSTRAINT payments_id_business_key UNIQUE (id, business_id);
@@ -258,8 +288,10 @@ CREATE TRIGGER appointment_messages_require_customer
   BEFORE INSERT ON public.appointment_messages
   FOR EACH ROW EXECUTE FUNCTION private.guard_message_needs_customer();
 
--- Account erasure: (a) what businesses wrote about the erased person; (b) an erased business owner's cards.
--- Redefined by 20261129120100 to also blank the owner's ledger descriptions.
+-- Account erasure: (a) what businesses wrote about the erased person (their card at every business and the
+-- salon's texts on the appointments it entered on that card); (b) an erased business owner's cards, the salon's
+-- texts on its own appointments and its request keys (they hash names, phones and notes).
+-- Redefined by 20261129120100 to also blank the ledger and transfer texts.
 CREATE OR REPLACE FUNCTION private.erase_business_customer_data()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -269,12 +301,20 @@ AS $$
 BEGIN
   UPDATE business_customers SET full_name = NULL, phone = NULL, phone_key = NULL, note = '', updated_at = now()
   WHERE profile_id = NEW.id;
+  UPDATE appointments a SET customer_note = '', cancellation_reason = NULL
+  FROM business_customers c
+  WHERE c.profile_id = NEW.id AND a.business_customer_id = c.id AND a.business_id = c.business_id
+    AND a.source = 'business' AND (a.customer_note <> '' OR a.cancellation_reason IS NOT NULL);
 
   UPDATE business_customers c SET
     full_name = CASE WHEN c.profile_id IS NULL THEN 'Silinmiş müşteri' ELSE NULL END,
     phone = NULL, phone_key = NULL, note = '',
     erased_at = coalesce(c.erased_at, now()), updated_at = now()
   WHERE c.business_id IN (SELECT b.id FROM businesses b WHERE b.owner_id = NEW.id);
+  UPDATE appointments a SET customer_note = '', cancellation_reason = NULL
+  WHERE a.business_id IN (SELECT b.id FROM businesses b WHERE b.owner_id = NEW.id)
+    AND a.source = 'business' AND (a.customer_note <> '' OR a.cancellation_reason IS NOT NULL);
+  DELETE FROM request_keys k WHERE k.scope IN (SELECT b.id FROM businesses b WHERE b.owner_id = NEW.id);
   RETURN NEW;
 END;
 $$;
@@ -933,7 +973,9 @@ $$;
 
 -- Free start times for the owner's time grid (p_step minutes from opening time). p_employee NULL: every active
 -- employee linked to the service. Past times only with p_include_past (back-dated entries, up to 30 days).
--- p_exclude: the appointment being moved ("Saati değiştir"), so its own time is offered too.
+-- p_exclude: the appointment being moved ("Saati değiştir"), so its own time is offered too. A move keeps the
+-- appointment's own service and duration (as business_reschedule_appointment does), even if the service was
+-- changed or deactivated since: p_service must be that appointment's service.
 CREATE OR REPLACE FUNCTION private.business_free_slots(p_business uuid, p_service uuid, p_employee uuid, p_date date,
   p_step int DEFAULT 15, p_include_past boolean DEFAULT false, p_exclude uuid DEFAULT NULL)
 RETURNS TABLE (slot_start timestamptz, employee_id uuid)
@@ -943,7 +985,8 @@ SECURITY DEFINER
 SET search_path = private, public
 AS $$
 DECLARE
-  v_service services%ROWTYPE;
+  v_duration int;
+  v_svc uuid;
   v_wh working_hours%ROWTYPE;
   v_past boolean := coalesce(p_include_past, false);
   v_open int; v_close int; v_t int;
@@ -954,8 +997,16 @@ BEGIN
   PERFORM private.assert_active_member();
   IF p_business IS NULL OR NOT private.owns_business(p_business) THEN RAISE EXCEPTION 'VEYRA_NOT_FOUND'; END IF;
   IF p_date IS NULL OR p_step IS NULL OR p_step NOT BETWEEN 5 AND 60 THEN RAISE EXCEPTION 'VEYRA_INVALID_INPUT'; END IF;
-  SELECT * INTO v_service FROM services s WHERE s.id = p_service AND s.business_id = p_business AND s.is_active;
-  IF NOT FOUND THEN RAISE EXCEPTION 'VEYRA_NOT_FOUND'; END IF;
+  IF p_exclude IS NOT NULL THEN
+    SELECT a.duration_minutes, a.service_id INTO v_duration, v_svc FROM appointments a
+    WHERE a.id = p_exclude AND a.business_id = p_business AND a.source = 'business' AND a.status = 'confirmed';
+    IF NOT FOUND THEN RAISE EXCEPTION 'VEYRA_NOT_FOUND'; END IF;
+    IF p_service IS DISTINCT FROM v_svc THEN RAISE EXCEPTION 'VEYRA_INVALID_INPUT'; END IF;
+  ELSE
+    SELECT s.duration_minutes, s.id INTO v_duration, v_svc FROM services s
+    WHERE s.id = p_service AND s.business_id = p_business AND s.is_active;
+    IF NOT FOUND THEN RAISE EXCEPTION 'VEYRA_NOT_FOUND'; END IF;
+  END IF;
   IF p_employee IS NOT NULL AND NOT EXISTS (SELECT 1 FROM employees e WHERE e.id = p_employee AND e.business_id = p_business) THEN
     RAISE EXCEPTION 'VEYRA_NOT_FOUND';
   END IF;
@@ -969,14 +1020,15 @@ BEGIN
     SELECT e.id FROM employees e
     WHERE e.business_id = p_business AND e.is_active
       AND (p_employee IS NULL OR e.id = p_employee)
-      AND EXISTS (SELECT 1 FROM employee_services es WHERE es.employee_id = e.id AND es.service_id = p_service)
+      -- A moved appointment whose service was deleted (service_id NULL) may go to any employee, as in the reschedule.
+      AND (v_svc IS NULL OR EXISTS (SELECT 1 FROM employee_services es WHERE es.employee_id = e.id AND es.service_id = v_svc))
     ORDER BY e.sort_order, e.full_name
   LOOP
     v_t := v_open;
-    WHILE v_t + v_service.duration_minutes <= v_close LOOP
+    WHILE v_t + v_duration <= v_close LOOP
       v_start := (p_date::timestamp + make_interval(mins => v_t)) AT TIME ZONE 'Europe/Istanbul';
       IF (v_past OR v_start >= now() - interval '15 minutes')
-         AND private.business_slot_problem(p_business, v_emp.id, v_service.duration_minutes, v_start, p_exclude, v_past) IS NULL THEN
+         AND private.business_slot_problem(p_business, v_emp.id, v_duration, v_start, p_exclude, v_past) IS NULL THEN
         slot_start := v_start;
         employee_id := v_emp.id;
         RETURN NEXT;
@@ -1062,6 +1114,64 @@ BEGIN
 END;
 $$;
 
+-- "Randevuları bu karta taşı": the appointments of a card the business entered itself (p_from) move onto another
+-- card of the same business (p_to, e.g. the person's Rango card created by a later booking). The owner confirms
+-- it first; nothing is ever merged automatically. p_from's note is kept on p_to (appended, at most 500
+-- characters) and, for a card the business entered itself without a phone, its phone; then p_from is deleted.
+-- The request key is scoped to p_to's business (p_to survives, so a retry still finds it).
+CREATE OR REPLACE FUNCTION private.business_move_customer_appointments(p_from uuid, p_to uuid, p_request_key uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = private, public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_business uuid;
+  v_hash text;
+  v_from business_customers%ROWTYPE;
+  v_to business_customers%ROWTYPE;
+BEGIN
+  IF v_uid IS NULL THEN RAISE EXCEPTION 'VEYRA_AUTH_REQUIRED'; END IF;
+  PERFORM private.assert_active_member();
+  IF p_from IS NULL OR p_to IS NULL OR p_request_key IS NULL OR p_from = p_to THEN RAISE EXCEPTION 'VEYRA_INVALID_INPUT'; END IF;
+  SELECT c.business_id INTO v_business FROM business_customers c WHERE c.id = p_to;
+  IF NOT FOUND OR NOT private.owns_business(v_business) THEN RAISE EXCEPTION 'VEYRA_NOT_FOUND'; END IF;
+
+  v_hash := md5(jsonb_build_array('move', p_from, p_to)::text);
+  IF private.claim_request_key(v_business, p_request_key, 'move', v_hash) IS NOT NULL THEN RETURN; END IF;
+
+  -- Both cards locked in id order: two moves between the same cards cannot deadlock.
+  PERFORM 1 FROM business_customers c WHERE c.id IN (p_from, p_to) ORDER BY c.id FOR UPDATE;
+  SELECT * INTO v_from FROM business_customers c WHERE c.id = p_from;
+  SELECT * INTO v_to FROM business_customers c WHERE c.id = p_to;
+  IF v_from.id IS NULL OR v_from.business_id <> v_business OR v_to.business_id <> v_business
+     OR NOT coalesce((SELECT d.listable FROM private.business_customer_display(v_from.id) d), false)
+     OR NOT coalesce((SELECT d.listable FROM private.business_customer_display(v_to.id) d), false) THEN
+    RAISE EXCEPTION 'VEYRA_NOT_FOUND';
+  END IF;
+  IF v_from.profile_id IS NOT NULL THEN RAISE EXCEPTION 'VEYRA_INVALID_INPUT'; END IF;  -- a Rango card is never moved away
+  IF v_from.erased_at IS NOT NULL OR v_to.erased_at IS NOT NULL THEN RAISE EXCEPTION 'VEYRA_INVALID_STATE'; END IF;
+
+  -- A card the business entered itself only holds business-source rows (customer_id NULL), so the card-link
+  -- trigger leaves them as they are; the composite foreign key keeps them in this business.
+  UPDATE appointments SET business_customer_id = v_to.id
+  WHERE business_customer_id = v_from.id AND business_id = v_business;
+
+  UPDATE business_customers SET
+    note = CASE WHEN v_from.note = '' THEN note
+                WHEN btrim(note) = '' THEN v_from.note
+                ELSE left(note || ' · ' || v_from.note, 500) END,
+    phone = CASE WHEN profile_id IS NULL AND phone IS NULL THEN v_from.phone ELSE phone END,
+    phone_key = CASE WHEN profile_id IS NULL AND phone IS NULL THEN v_from.phone_key ELSE phone_key END,
+    updated_at = now()
+  WHERE id = v_to.id;
+  DELETE FROM business_customers WHERE id = v_from.id;
+
+  PERFORM private.store_request_key(v_business, p_request_key, 'move', v_hash, v_to.id);
+END;
+$$;
+
 -- Public wrappers -----------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.business_create_appointment(p_business uuid, p_service uuid, p_employee uuid,
   p_starts_at timestamptz, p_request_key uuid, p_customer uuid DEFAULT NULL, p_customer_name text DEFAULT NULL,
@@ -1099,6 +1209,13 @@ SECURITY INVOKER
 SET search_path = ''
 AS $$ SELECT private.business_save_customer(p_business, p_request_key, p_customer, p_full_name, p_phone, p_note, p_confirm_new); $$;
 
+CREATE OR REPLACE FUNCTION public.business_move_customer_appointments(p_from uuid, p_to uuid, p_request_key uuid)
+RETURNS void
+LANGUAGE sql
+SECURITY INVOKER
+SET search_path = ''
+AS $$ SELECT private.business_move_customer_appointments(p_from, p_to, p_request_key); $$;
+
 REVOKE EXECUTE ON FUNCTION private.business_create_appointment(uuid, uuid, uuid, timestamptz, uuid, uuid, text, text, text, boolean, boolean) FROM PUBLIC, anon;
 REVOKE EXECUTE ON FUNCTION public.business_create_appointment(uuid, uuid, uuid, timestamptz, uuid, uuid, text, text, text, boolean, boolean) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION private.business_create_appointment(uuid, uuid, uuid, timestamptz, uuid, uuid, text, text, text, boolean, boolean) TO authenticated;
@@ -1119,6 +1236,13 @@ REVOKE EXECUTE ON FUNCTION public.business_save_customer(uuid, uuid, uuid, text,
 GRANT EXECUTE ON FUNCTION private.business_save_customer(uuid, uuid, uuid, text, text, text, boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.business_save_customer(uuid, uuid, uuid, text, text, text, boolean) TO authenticated, service_role;
 
+REVOKE EXECUTE ON FUNCTION private.business_move_customer_appointments(uuid, uuid, uuid) FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.business_move_customer_appointments(uuid, uuid, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.business_move_customer_appointments(uuid, uuid, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.business_move_customer_appointments(uuid, uuid, uuid) TO authenticated, service_role;
+
 RESET lock_timeout;
 
 NOTIFY pgrst, 'reload schema';
+
+COMMIT;

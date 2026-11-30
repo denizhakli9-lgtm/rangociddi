@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Ban, Banknote, CalendarClock, Check, CheckCircle2, Mail, Phone, RotateCcw, Trash2, Undo2, UserX, X } from 'lucide-react';
+import { Ban, Banknote, CalendarClock, Check, CheckCircle2, Mail, Phone, RotateCcw, Store, Trash2, Undo2, UserX, X } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Textarea, Toggle } from '@/components/ui/Field';
@@ -10,10 +10,10 @@ import { friendlyError } from '@/lib/errors';
 import { useToast } from '@/contexts/ToastContext';
 import type { Appointment, ApptExtra, CollectionEntry } from '@/lib/types';
 import { awaitsOwnerDecision, customerName, fetchOwnerAppointment, isTestPayment, ownerCancel, runOwnerAction, type OwnerAction } from './ownerApi';
-import { DEPOSIT_LABEL, newRequestKey, recordCollection, recordRefund, voidLedgerEntry } from './ledgerApi';
+import { DEPOSIT_LABEL, newRequestKey, recordCollection, recordRefund, retainCollection, voidLedgerEntry } from './ledgerApi';
 import { useOwnerBusiness } from './OwnerContext';
 import { NewAppointmentModal } from './NewAppointmentModal';
-import { CollectionText, MoneyFields, MoneyNotice, VoidConfirm, type MoneyDraft, type MoneyErrors } from './PaymentForms';
+import { CollectionText, MoneyFields, MoneyNotice, RetainConfirm, VoidConfirm, type MoneyDraft, type MoneyErrors } from './PaymentForms';
 import { parseTrNumber } from './number';
 import { AppointmentChat } from '@/components/AppointmentChat';
 import { canMessage, hasChat } from '@/lib/appointmentMessages';
@@ -41,9 +41,15 @@ type Mode =
   | { kind: 'cancel' }
   | { kind: 'pay'; afterComplete: boolean; allowOver: boolean }
   | { kind: 'refund'; collection: CollectionEntry }
-  | { kind: 'void'; collection: CollectionEntry };
+  | { kind: 'void'; collection: CollectionEntry }
+  | { kind: 'retain'; collection: CollectionEntry };
 
 const NONE: Mode = { kind: 'none' };
+
+type PayArgs = Omit<Parameters<typeof recordCollection>[0], 'requestKey'>;
+type RefundArgs = Omit<Parameters<typeof recordRefund>[0], 'requestKey'>;
+/** The exact request of the last money form submit, kept while its answer is unknown so a retry resends it as is. */
+type Sent = { kind: 'pay'; args: PayArgs } | { kind: 'refund'; args: RefundArgs };
 
 /** The VEYRA_* code of a server error, or null when the request may not have reached the server. */
 function serverCode(err: unknown): string | null {
@@ -69,6 +75,12 @@ function longDate(key: string): string {
   return keyLabel(key, { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
+/** One sentence on the real online deposit for the payment notices (its state always via DEPOSIT_LABEL), or ''. */
+function depositNote(x: ApptExtra | undefined): string {
+  if (!x || x.deposit_state === 'none' || x.deposit_state === 'test' || Number(x.deposit_amount_real) <= 0) return '';
+  return ` Online ödenen ${formatTRY(x.deposit_amount_real)} kapora buraya kaydedilmez (${DEPOSIT_LABEL[x.deposit_state]}).`;
+}
+
 function validateDraft(d: MoneyDraft, o: { kind: 'pay' | 'refund'; min?: string; max: string; maxAmount?: number }): { errors: MoneyErrors; amount: number | null } {
   const errors: MoneyErrors = {};
   const amount = parseTrNumber(d.amount);
@@ -88,6 +100,7 @@ export function AppointmentDetailModal({
   onDone,
   onMessagesRead,
   onChanged,
+  initialMode,
 }: {
   appt: Appointment | null;
   onClose: () => void;
@@ -97,6 +110,11 @@ export function AppointmentDetailModal({
   onMessagesRead?: () => void;
   /** Data changed (a payment, refund or deletion) but the sheet stays open: parents reload their list. */
   onChanged?: () => void;
+  /**
+   * Read when a new appointment opens. 'pay': a completed visit with something still due opens straight in the
+   * payment form ("Sonra" closes), e.g. right after it was entered as "Tamamlandı".
+   */
+  initialMode?: 'pay';
 }) {
   const { business } = useOwnerBusiness();
   const { toast } = useToast();
@@ -115,7 +133,10 @@ export function AppointmentDetailModal({
   const [overConfirm, setOverConfirm] = useState(false);
   const [overAccepted, setOverAccepted] = useState(false);
   const [voidReason, setVoidReason] = useState('');
+  const [retainNote, setRetainNote] = useState('');
   const keyRef = useRef(newRequestKey());
+  const sentRef = useRef<Sent | null>(null);
+  const initialModeRef = useRef(initialMode);
   const cancelRefundKeys = useRef(new Map<string, string>());
   const idRef = useRef<string | null>(appt?.id ?? null);
   const propRef = useRef<Appointment | null>(appt);
@@ -125,7 +146,8 @@ export function AppointmentDetailModal({
 
   useEffect(() => {
     propRef.current = appt;
-  }, [appt]);
+    initialModeRef.current = initialMode;
+  }, [appt, initialMode]);
 
   useEffect(() => {
     idRef.current = appt?.id ?? null;
@@ -139,8 +161,18 @@ export function AppointmentDetailModal({
     setOverConfirm(false);
     setOverAccepted(false);
     setVoidReason('');
+    setRetainNote('');
+    sentRef.current = null;
     dirtyRef.current = false;
     cancelRefundKeys.current = new Map();
+    // Opened for payment right away (see initialMode): only when there is something to collect.
+    const opened = propRef.current;
+    const openDue = opened?.extra ? Number(opened.extra.due_at_business) : 0;
+    if (initialModeRef.current === 'pay' && opened && opened.status === 'completed' && openDue > 0) {
+      keyRef.current = newRequestKey();
+      setDraft({ amount: amountText(openDue), method: null, date: dateKey(), closesDue: false });
+      setMode({ kind: 'pay', afterComplete: true, allowOver: false });
+    }
   }, [appt?.id]);
 
   // The cancel/decline reason box sits below the details: bring it into view when it opens.
@@ -188,17 +220,21 @@ export function AppointmentDetailModal({
     : ['pending_payment', 'pending_approval', 'confirmed'].includes(a.status) && !started && !canDecline;
   const canReschedule = isBusiness && a.status === 'confirmed';
   const moneyStatus = MONEY_STATUSES.includes(a.status);
+  const noShow = a.status === 'no_show';
   const due = x ? Number(x.due_at_business) : 0;
-  const canPay = !!x && moneyStatus && due > 0;
-  const canPayExtra = !!x && moneyStatus && due <= 0;
-  const payInFooter = canPay && (a.status === 'completed' || a.status === 'no_show');
+  // A no-show owes nothing at the salon: no "Kalan", no primary "Ödeme kaydet", only an optional fee.
+  const canPay = !!x && moneyStatus && !noShow && due > 0;
+  const canPayExtra = !!x && moneyStatus && !noShow && due <= 0;
+  const canNoShowFee = !!x && noShow;
+  const payInFooter = canPay && a.status === 'completed';
   const collections = x?.collections ?? [];
   const netCollected = x ? Number(x.collected_net) : 0;
   const name = customerName(a);
   const phone = x?.customer_phone ?? a.profiles?.phone ?? null;
   const email = x?.customer_email ?? a.profiles?.email ?? null;
   const locked = !!busy || uncertain;
-  const formCollection = mode.kind === 'refund' || mode.kind === 'void' ? (collections.find((c) => c.id === mode.collection.id) ?? mode.collection) : null;
+  const formCollection =
+    mode.kind === 'refund' || mode.kind === 'void' || mode.kind === 'retain' ? (collections.find((c) => c.id === mode.collection.id) ?? mode.collection) : null;
 
   // ---------------------------------------------------------------------------------------------
   // Data refresh after a change that keeps the sheet open.
@@ -232,7 +268,20 @@ export function AppointmentDetailModal({
   };
 
   // Without onChanged the parent list is only reloaded by onDone: use it when something changed here.
-  const handleClose = () => (dirtyRef.current && !onChanged ? onDone() : onClose());
+  // Not while a request runs. After a lost answer the payment may exist: the parent reloads before it is shown again.
+  const handleClose = () => {
+    if (busy) return;
+    if (uncertain) {
+      dirtyRef.current = true;
+      if (onChanged) {
+        onChanged();
+        onClose();
+      } else onDone();
+      return;
+    }
+    if (dirtyRef.current && !onChanged) onDone();
+    else onClose();
+  };
 
   // ---------------------------------------------------------------------------------------------
   // Status actions (existing behaviour).
@@ -240,7 +289,8 @@ export function AppointmentDetailModal({
   const openPay = (base: Appointment, opts: { afterComplete?: boolean; allowOver?: boolean } = {}) => {
     const d = base.extra ? Number(base.extra.due_at_business) : 0;
     keyRef.current = newRequestKey();
-    setDraft({ amount: d > 0 && !opts.allowOver ? amountText(d) : '', method: null, date: dateKey() });
+    sentRef.current = null;
+    setDraft({ amount: d > 0 && !opts.allowOver ? amountText(d) : '', method: null, date: dateKey(), closesDue: false });
     resetForm();
     setMode({ kind: 'pay', afterComplete: !!opts.afterComplete, allowOver: !!opts.allowOver });
   };
@@ -354,6 +404,7 @@ export function AppointmentDetailModal({
       if (idRef.current === id) {
         if (code) {
           keyRef.current = newRequestKey();
+          sentRef.current = null;
           setUncertain(false);
           setOverAccepted(false);
           if (!onCode?.(code)) toast(friendlyError(e), 'error');
@@ -366,6 +417,7 @@ export function AppointmentDetailModal({
       return;
     }
     keyRef.current = newRequestKey();
+    sentRef.current = null;
     toast(success, 'success');
     await finishMoney(id);
     setBusy(null);
@@ -373,6 +425,7 @@ export function AppointmentDetailModal({
 
   const openRefund = (c: CollectionEntry) => {
     keyRef.current = newRequestKey();
+    sentRef.current = null;
     setDraft({ amount: amountText(refundableOf(c)), method: c.method, date: today });
     resetForm();
     setMode({ kind: 'refund', collection: c });
@@ -384,14 +437,56 @@ export function AppointmentDetailModal({
     setMode({ kind: 'void', collection: c });
   };
 
+  const openRetain = (c: CollectionEntry) => {
+    setRetainNote('');
+    resetForm();
+    setMode({ kind: 'retain', collection: c });
+  };
+
   const payMinDate = (() => {
     const earliest = [dateKey(new Date(a.created_at)), dateKey(new Date(a.starts_at))].sort()[0];
     const floor = addDays(today, -370);
     return earliest > floor ? earliest : floor;
   })();
 
+  const onPayCode = (code: string) => {
+    if (code === 'VEYRA_AMOUNT_ABOVE_DUE') {
+      setOverConfirm(true);
+      void refresh(a.id);
+      return true;
+    }
+    if (code === 'VEYRA_INVALID_STATE' || code === 'VEYRA_NOT_FOUND') void refresh(a.id);
+    return false;
+  };
+
+  const onRefundCode = (code: string) => {
+    if (code === 'VEYRA_REFUND_TOO_MUCH' || code === 'VEYRA_NOT_FOUND' || code === 'VEYRA_INVALID_STATE') void refresh(a.id);
+    return false;
+  };
+
+  const sendPay = (args: PayArgs) => {
+    sentRef.current = { kind: 'pay', args };
+    void runKeyed('pay', (key) => recordCollection({ ...args, requestKey: key }), 'Ödeme kaydedildi.', onPayCode);
+  };
+
+  const sendRefund = (args: RefundArgs) => {
+    sentRef.current = { kind: 'refund', args };
+    void runKeyed('refund', (key) => recordRefund({ ...args, requestKey: key }), 'İade kaydedildi.', onRefundCode);
+  };
+
+  // "Tekrar dene" after a lost answer: the stored request again, with the same key. No new validation against
+  // the (possibly reloaded) appointment: the first attempt may have been saved, and the same key returns it.
+  const resendUncertain = (kind: Sent['kind']): boolean => {
+    const sent = sentRef.current;
+    if (!uncertain || !sent || sent.kind !== kind) return false;
+    if (sent.kind === 'pay') sendPay(sent.args);
+    else sendRefund(sent.args);
+    return true;
+  };
+
   const submitPay = (confirmedOver = false) => {
     if (mode.kind !== 'pay' || !x) return;
+    if (resendUncertain('pay')) return;
     const { errors: errs, amount } = validateDraft(draft, { kind: 'pay', min: payMinDate, max: today });
     setErrors(errs);
     if (Object.keys(errs).length || amount == null || !draft.method) return;
@@ -401,43 +496,42 @@ export function AppointmentDetailModal({
       setOverConfirm(false);
     }
     if (!allowOver && toKurus(amount) > toKurus(due)) {
-      keyRef.current = newRequestKey();
+      if (!uncertain) keyRef.current = newRequestKey();
       setOverConfirm(true);
       return;
     }
-    const method = draft.method;
-    void runKeyed(
-      'pay',
-      (key) => recordCollection({ appointmentId: a.id, amount, method, requestKey: key, date: draft.date, allowOver }),
-      'Ödeme kaydedildi.',
-      (code) => {
-        if (code === 'VEYRA_AMOUNT_ABOVE_DUE') {
-          setOverConfirm(true);
-          void refresh(a.id);
-          return true;
-        }
-        if (code === 'VEYRA_INVALID_STATE' || code === 'VEYRA_NOT_FOUND') void refresh(a.id);
-        return false;
-      },
-    );
+    // Less than due with "Kalan … indirim olarak kapatılsın": the rest is waived and nothing stays open.
+    const closesDue = !allowOver && !!draft.closesDue && toKurus(amount) < toKurus(due);
+    sendPay({ appointmentId: a.id, amount, method: draft.method, date: draft.date, allowOver, closesDue });
   };
 
   const submitRefund = () => {
     if (mode.kind !== 'refund' || !formCollection) return;
+    if (resendUncertain('refund')) return;
     const c = formCollection;
     const { errors: errs, amount } = validateDraft(draft, { kind: 'refund', min: c.entry_date, max: today, maxAmount: refundableOf(c) });
     setErrors(errs);
     if (Object.keys(errs).length || amount == null || !draft.method) return;
-    const method = draft.method;
-    void runKeyed(
-      'refund',
-      (key) => recordRefund({ collectionId: c.id, amount, method, requestKey: key, date: draft.date }),
-      'İade kaydedildi.',
-      (code) => {
-        if (code === 'VEYRA_REFUND_TOO_MUCH' || code === 'VEYRA_NOT_FOUND' || code === 'VEYRA_INVALID_STATE') void refresh(a.id);
-        return false;
-      },
-    );
+    sendRefund({ collectionId: c.id, amount, method: draft.method, date: draft.date });
+  };
+
+  const submitRetain = async () => {
+    if (mode.kind !== 'retain' || !formCollection) return;
+    const id = a.id;
+    setBusy('retain');
+    try {
+      // Marking the same payment as kept again changes nothing, so a retry after a lost answer is safe.
+      await retainCollection(formCollection.id, retainNote.trim());
+    } catch (e) {
+      toast(friendlyError(e), 'error');
+      // Definite or not: show what the server has now (a lost answer may have been saved).
+      void refresh(id);
+      setBusy(null);
+      return;
+    }
+    toast('Kaydedildi: ücret işletmede kaldı, iade beklenmiyor.', 'success');
+    await finishMoney(id);
+    setBusy(null);
   };
 
   const submitVoid = async () => {
@@ -481,7 +575,7 @@ export function AppointmentDetailModal({
   // ---------------------------------------------------------------------------------------------
   // Footer.
 
-  const moneyMode = mode.kind === 'pay' || mode.kind === 'refund' || mode.kind === 'void';
+  const moneyMode = mode.kind === 'pay' || mode.kind === 'refund' || mode.kind === 'void' || mode.kind === 'retain';
   let footer: ReactNode;
   if (mode.kind === 'decline') {
     footer = (
@@ -543,6 +637,17 @@ export function AppointmentDetailModal({
         </Button>
       </FooterBar>
     );
+  } else if (mode.kind === 'retain') {
+    footer = (
+      <FooterBar>
+        <Button variant="ghost" disabled={!!busy} onClick={exitForm}>
+          Vazgeç
+        </Button>
+        <Button loading={busy === 'retain'} disabled={!!formCollection?.retained} onClick={submitRetain} icon={<Store className="h-4 w-4" />}>
+          İşletmede kalsın
+        </Button>
+      </FooterBar>
+    );
   } else {
     const buttons: ReactNode[] = [];
     if (canCancel) {
@@ -589,7 +694,20 @@ export function AppointmentDetailModal({
   // ---------------------------------------------------------------------------------------------
   // Body.
 
-  const title = mode.kind === 'pay' ? (mode.allowOver ? 'Ek ödeme kaydet' : 'Ödeme kaydet') : mode.kind === 'refund' ? 'İade kaydet' : mode.kind === 'void' ? 'Tahsilatı sil' : a.service_name;
+  const title =
+    mode.kind === 'pay'
+      ? noShow
+        ? 'Gelmedi ücreti kaydet'
+        : mode.allowOver
+          ? 'Ek ödeme kaydet'
+          : 'Ödeme kaydet'
+      : mode.kind === 'refund'
+        ? 'İade kaydet'
+        : mode.kind === 'void'
+          ? 'Tahsilatı sil'
+          : mode.kind === 'retain'
+            ? 'Ücret işletmede kalsın'
+            : a.service_name;
   const subtitle = moneyMode ? `${name} · ${a.service_name}` : `Rezervasyon kodu ${a.booking_code}`;
 
   if (moneyMode) {
@@ -604,7 +722,7 @@ export function AppointmentDetailModal({
               <MiniStat label="Hizmet bedeli" value={formatTRY(a.total_price)} />
               {x && Number(x.deposit_amount_real) > 0 && <MiniStat label="Online kapora" value={formatTRY(x.deposit_amount_real)} />}
               {x && Number(x.collected_net) > 0 && <MiniStat label="Salonda alınan" value={formatTRY(x.collected_net)} />}
-              {mode.kind === 'pay' && <MiniStat label="Kalan" value={formatTRY(due)} strong />}
+              {mode.kind === 'pay' && !noShow && <MiniStat label="Kalan" value={formatTRY(due)} strong />}
             </dl>
           </div>
 
@@ -612,19 +730,22 @@ export function AppointmentDetailModal({
             {mode.kind === 'pay' && mode.afterComplete && (
               <MoneyNotice tone="success">Randevu tamamlandı. Müşteriden aldığınız ödemeyi şimdi kaydedin ya da &quot;Sonra&quot;ya dokunun.</MoneyNotice>
             )}
-            {mode.kind === 'pay' && mode.allowOver && (
+            {mode.kind === 'pay' && noShow && (
               <MoneyNotice tone="info">
-                Bu randevu için kalan tutar yok. Yalnızca salonda gerçekten alınan ek ödemeyi kaydedin; online kapora ödendiyse o tutarı Rango aktaracak.
+                Müşteri gelmedi; bu randevu için ödeme beklenmiyor. Yalnızca gerçekten aldığınız gelmeme ücretini kaydedin.{depositNote(x)}
               </MoneyNotice>
             )}
-            {mode.kind === 'pay' && overConfirm && (
-              <MoneyNotice>Tutar kalan tutardan fazla. Online kapora ödendiyse bu tutarı Rango aktaracak. Yine de kaydet?</MoneyNotice>
+            {mode.kind === 'pay' && mode.allowOver && !noShow && (
+              <MoneyNotice tone="info">Bu randevu için kalan tutar yok. Yalnızca salonda gerçekten alınan ek ödemeyi kaydedin.{depositNote(x)}</MoneyNotice>
             )}
+            {mode.kind === 'pay' && overConfirm && <MoneyNotice>Tutar kalan tutardan fazla.{depositNote(x)} Yine de kaydet?</MoneyNotice>}
             {uncertain && (
               <MoneyNotice>
-                Sunucudan yanıt alınamadı; kaydın alınıp alınmadığı belli değil. &quot;Tekrar dene&quot; aynı kaydı ikinci kez oluşturmaz, bu yüzden bilgiler kilitli.
+                Sunucudan yanıt alınamadı. {mode.kind === 'refund' ? 'İade' : 'Ödeme'} kaydedilmiş olabilir; &quot;Tekrar dene&quot; aynı kaydı yeniden gönderir ve
+                ikinci kez oluşturmaz. Bu yüzden bilgiler kilitli.
               </MoneyNotice>
             )}
+            {mode.kind === 'retain' && formCollection?.retained && <MoneyNotice tone="success">Bu ücret işletmede kaldı olarak kayıtlı.</MoneyNotice>}
           </div>
 
           {mode.kind === 'refund' && formCollection && (
@@ -656,15 +777,19 @@ export function AppointmentDetailModal({
                 amountHint={
                   mode.kind === 'refund' && formCollection
                     ? `En fazla ${formatTRY(refundableOf(formCollection))}`
-                    : due > 0
+                    : due > 0 && !noShow
                       ? `Kalan ${formatTRY(due)}`
                       : undefined
                 }
+                due={mode.kind === 'pay' && !mode.allowOver && !noShow ? due : undefined}
               />
             </form>
           )}
 
           {mode.kind === 'void' && formCollection && <VoidConfirm collection={formCollection} reason={voidReason} onReason={setVoidReason} disabled={!!busy} />}
+          {mode.kind === 'retain' && formCollection && (
+            <RetainConfirm collection={formCollection} note={retainNote} onNote={setRetainNote} disabled={!!busy || formCollection.retained} />
+          )}
         </div>
       </Modal>
     );
@@ -751,11 +876,13 @@ export function AppointmentDetailModal({
           isBusiness={isBusiness}
           canPay={canPay && !payInFooter && mode.kind === 'none'}
           canPayExtra={canPayExtra && mode.kind === 'none'}
+          canNoShowFee={canNoShowFee && mode.kind === 'none'}
           actionsDisabled={!!busy || mode.kind !== 'none'}
           onPay={() => openPay(a)}
           onPayExtra={() => openPay(a, { allowOver: true })}
           onRefund={openRefund}
           onVoid={openVoid}
+          onRetain={openRetain}
         />
 
         {testPayment && (
@@ -817,7 +944,7 @@ export function AppointmentDetailModal({
                 checked={refundOnCancel}
                 onChange={(v) => !busy && setRefundOnCancel(v)}
                 label="Ücreti müşteriye iade ettim"
-                description={`Salonda alınan ${formatTRY(netCollected)}, iptalden sonra bugünün tarihiyle iade olarak kaydedilir. Geri ödeme yapmadıysanız işaretlemeyin.`}
+                description={`Salonda alınan ${formatTRY(netCollected)}, iptalden sonra bugünün tarihiyle iade olarak kaydedilir. Geri ödeme yapmadıysanız işaretlemeyin; ücret işletmede kalacaksa iptalden sonra tahsilat satırında “Ücret işletmede kalsın”ı seçin.`}
               />
             )}
           </div>
@@ -883,24 +1010,29 @@ function MoneyBlock({
   isBusiness,
   canPay,
   canPayExtra,
+  canNoShowFee,
   actionsDisabled,
   onPay,
   onPayExtra,
   onRefund,
   onVoid,
+  onRetain,
 }: {
   a: Appointment;
   x: ApptExtra | undefined;
   isBusiness: boolean;
   canPay: boolean;
   canPayExtra: boolean;
+  canNoShowFee: boolean;
   actionsDisabled: boolean;
   onPay: () => void;
   onPayExtra: () => void;
   onRefund: (c: CollectionEntry) => void;
   onVoid: (c: CollectionEntry) => void;
+  onRetain: (c: CollectionEntry) => void;
 }) {
   const closed = a.status === 'cancelled' || a.status === 'rejected';
+  const noShow = a.status === 'no_show';
   if (!x) {
     // Money state could not be loaded: show what the appointment row itself knows, without actions.
     const payment = depositPayment(a.payments);
@@ -912,7 +1044,7 @@ function MoneyBlock({
           {!isBusiness && Number(a.deposit_amount) > 0 && (
             <MoneyRow label={isTestPayment(payment) ? 'Kapora (test ödemesi)' : 'Ödenen kapora'} value={formatTRY(payment?.status === 'paid' ? a.deposit_amount : 0)} />
           )}
-          {!closed && <MoneyRow label="İşletmede tahsil edilecek" value={formatTRY(a.remaining_amount)} strong />}
+          {!closed && !noShow && <MoneyRow label="İşletmede tahsil edilecek" value={formatTRY(a.remaining_amount)} strong />}
         </dl>
       </section>
     );
@@ -923,6 +1055,8 @@ function MoneyBlock({
   // Before the visit is confirmed nothing is due yet; show what will be due at the salon.
   const toCollect = moneyStatus ? Number(x.due_at_business) : Number(x.price_due);
   const collections = x.collections ?? [];
+  // Cancelled with salon money not refunded: each payment can be refunded or kept by the business.
+  const retainable = closed && x.collection_status === 'refund_open';
   return (
     <section className="rounded-2xl border border-line bg-ink/40 p-4" aria-label="Ödeme">
       <div className="mb-3 flex items-center justify-between gap-2">
@@ -935,14 +1069,20 @@ function MoneyBlock({
         {Number(x.collected_gross) > 0 && (
           <MoneyRow label="Salonda tahsil edilen" value={formatTRY(x.collected_net)} sub={Number(x.refunded) > 0 ? `${formatTRY(x.refunded)} iade edildi` : undefined} />
         )}
-        {!closed && <MoneyRow label="İşletmede tahsil edilecek" value={formatTRY(toCollect)} strong />}
+        {!closed && !noShow && <MoneyRow label="İşletmede tahsil edilecek" value={formatTRY(toCollect)} strong />}
       </dl>
 
-      {x.collection_status === 'covered_online' && <p className="mt-3 text-xs leading-relaxed text-mist-2">Online ödendi, tutarı Rango aktaracak.</p>}
+      {/* The deposit line above carries its state (DEPOSIT_LABEL); this note never claims a transfer is still to come. */}
+      {x.collection_status === 'covered_online' && <p className="mt-3 text-xs leading-relaxed text-mist-2">Tamamı online ödendi; salonda alınacak tutar yok.</p>}
+      {noShow && <p className="mt-3 text-xs leading-relaxed text-mist-2">Müşteri gelmedi; ödeme beklenmiyor. Gelmeme ücreti aldıysanız kaydedebilirsiniz.</p>}
       {x.collection_status === 'refund_open' && (
         <p className="mt-3 text-xs leading-relaxed text-error-300">
-          Randevu iptal edildi ama salonda alınan ücretin iadesi kaydedilmedi. Müşteriye geri ödeme yaptıysanız tahsilat satırından &quot;İade kaydet&quot;e dokunun.
+          Randevu iptal edildi ama salonda alınan ücretin iadesi kaydedilmedi. Müşteriye geri ödeme yaptıysanız tahsilat satırından &quot;İade kaydet&quot;e,
+          ücret işletmede kalacaksa (ör. iptal ücreti) &quot;Ücret işletmede kalsın&quot;a dokunun.
         </p>
+      )}
+      {x.collection_status === 'retained' && (
+        <p className="mt-3 text-xs leading-relaxed text-mist-2">Randevu iptal edildi; salonda alınan ücret işletmede kaldı, iade beklenmiyor.</p>
       )}
       {x.collection_status === 'not_tracked' && (
         <p className="mt-3 text-xs leading-relaxed text-mist-2">Bu randevu salon ödemelerinin kaydedilmeye başlandığı tarihten önce; ödeme kaydı yok.</p>
@@ -958,9 +1098,25 @@ function MoneyBlock({
                 <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-3 py-1">
                   <p className="min-w-0 text-sm tabular-nums">
                     <CollectionText c={c} />
+                    {c.retained && (
+                      <span className="ml-1.5 inline-flex align-middle">
+                        <Badge>İşletmede kaldı</Badge>
+                      </span>
+                    )}
                     {Number(c.refunded) > 0 && <span className="block text-[11px] text-mist-3">{formatTRY(c.refunded)} iade edildi</span>}
+                    {c.closes_due && <span className="block text-[11px] text-mist-3">Kalan tutar indirim olarak kapatıldı</span>}
                   </p>
-                  <span className="-mr-2 flex shrink-0 items-center">
+                  <span className="-mr-2 flex max-w-full flex-wrap items-center">
+                    {retainable && !c.retained && left > 0 && (
+                      <button
+                        type="button"
+                        disabled={actionsDisabled}
+                        onClick={() => onRetain(c)}
+                        className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-xs font-medium text-mist transition hover:bg-white/5 hover:text-white disabled:opacity-50"
+                      >
+                        <Store className="h-3.5 w-3.5" aria-hidden /> Ücret işletmede kalsın
+                      </button>
+                    )}
                     {left > 0 && (
                       <button
                         type="button"
@@ -989,7 +1145,7 @@ function MoneyBlock({
         </div>
       )}
 
-      {(canPay || canPayExtra) && (
+      {(canPay || canPayExtra || canNoShowFee) && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {canPay && (
             <Button variant="outline" disabled={actionsDisabled} onClick={onPay} icon={<Banknote className="h-4 w-4" />}>
@@ -1004,6 +1160,16 @@ function MoneyBlock({
               className="inline-flex min-h-10 items-center text-xs font-medium text-gold-400 underline-offset-2 transition hover:text-gold-300 hover:underline disabled:opacity-50"
             >
               Ek ödeme kaydet
+            </button>
+          )}
+          {canNoShowFee && (
+            <button
+              type="button"
+              disabled={actionsDisabled}
+              onClick={onPayExtra}
+              className="inline-flex min-h-10 items-center text-xs font-medium text-gold-400 underline-offset-2 transition hover:text-gold-300 hover:underline disabled:opacity-50"
+            >
+              Gelmedi ücreti kaydet
             </button>
           )}
         </div>

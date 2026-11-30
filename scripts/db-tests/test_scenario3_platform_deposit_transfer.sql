@@ -4,8 +4,8 @@
 --    aktarılacak" (after_appointment), then "Rango'dan aktarım bekleniyor" (eligible); it is in neither net nor
 --    rango_collected. An admin records the transfer with a commission deduction: one transfer row (gross) + one
 --    deduction row on transferred_on, counted once; same key -> same payout; the same payment again ->
---    VEYRA_ALREADY_TRANSFERRED; a payout dated last month is not in this month; voiding restores the balance and
---    the commission status.
+--    VEYRA_ALREADY_TRANSFERRED; a payout dated last month is not in this month (its deposit, paid last month, is a
+--    'legacy' one: transferable, backdated); voiding restores the balance and the commission status.
 SET client_min_messages = warning;
 BEGIN;
 SELECT dbt.settings('live', 'paytr', false);
@@ -127,6 +127,8 @@ SELECT dbt.move(dbt.id('b'), dbt.at(dbt.v('pm')::date + 2, '12:00'));
 UPDATE payments SET paid_at = dbt.at(dbt.v('pm')::date + 1, '09:00') WHERE id = dbt.id('payb');
 SELECT dbt.login(dbt.id('own'));
 SELECT public.business_update_appointment(dbt.id('b'), 'complete');
+SELECT dbt.eq(public.business_appointment_extras(dbt.id('biz'), ARRAY[dbt.id('b')]) -> dbt.v('b') ->> 'deposit_state', 'legacy',
+  'paid last month, before transfers were tracked: legacy (reconciled by the admin below)');
 SELECT dbt.login(dbt.id('adm'));
 SELECT dbt.expect_error(format('SELECT public.admin_record_business_payout(%L, ARRAY[%L]::uuid[], %L, %L)',
   dbt.id('biz'), dbt.id('payb'), dbt.v('pm'), gen_random_uuid()), 'VEYRA_INVALID_INPUT', 'transfer dated before the payment');

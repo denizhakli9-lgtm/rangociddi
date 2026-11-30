@@ -37,9 +37,13 @@ function serverCode(err: unknown): string | null {
   return message.match(/VEYRA_[A-Z0-9_]+/)?.[0] ?? null;
 }
 
-/** Name contains the text (Turkish lower-case), or the phone contains the typed digits in any common notation. */
-function matchesQuery(c: CustomerCard, text: string, digits: string): boolean {
+/**
+ * Name contains the text (Turkish lower-case), the e-mail contains it (any case), or the phone contains the typed
+ * digits in any common notation.
+ */
+function matchesQuery(c: CustomerCard, text: string, emailText: string, digits: string): boolean {
   if (text && trLower(c.name).includes(text)) return true;
+  if (emailText && c.email && c.email.toLowerCase().includes(emailText)) return true;
   if (digits.length < 3) return false;
   const raw = (c.phone ?? '').replace(/\D/g, '');
   if (raw.includes(digits)) return true;
@@ -72,11 +76,12 @@ export default function Customers() {
 
   const filtered = useMemo(() => {
     const q = query.trim();
-    const text = trLower(q);
+    const hasText = /[\p{L}@]/u.test(q);
+    const text = hasText ? trLower(q) : '';
+    // E-mail addresses are compared in plain lower case ("I" → "i", not the Turkish "ı").
+    const emailText = hasText ? q.toLowerCase() : '';
     const digits = q.replace(/\D/g, '');
-    return cards.filter(
-      (c) => (filter === 'all' || (filter === 'rango') === c.is_rango) && (!q || matchesQuery(c, /\p{L}/u.test(q) ? text : '', digits)),
-    );
+    return cards.filter((c) => (filter === 'all' || (filter === 'rango') === c.is_rango) && (!q || matchesQuery(c, text, emailText, digits)));
   }, [cards, filter, query]);
 
   const openNew = (seed = '') => {
@@ -111,7 +116,7 @@ export default function Customers() {
         <Input
           aria-label="Müşteri ara"
           type="search"
-          placeholder="Ad veya telefon ile ara"
+          placeholder="Ad, telefon veya e-posta ile ara"
           autoComplete="off"
           value={query}
           onChange={(e) => {
@@ -135,12 +140,12 @@ export default function Customers() {
                   setFilter(on && f.value !== 'all' ? 'all' : f.value);
                   setLimit(PAGE);
                 }}
-                className={`min-h-[60px] min-w-0 rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                className={`min-h-[60px] min-w-0 rounded-xl border px-2.5 py-2.5 text-left transition-colors sm:px-3 ${
                   on ? 'border-gold-500/60 bg-gold-500/10' : 'border-line bg-coal hover:border-white/30'
                 }`}
               >
                 <span className="block text-lg font-semibold leading-tight tabular-nums text-white">{f.count}</span>
-                <span className="block truncate text-[11px] text-mist-2">{f.label}</span>
+                <span className="mt-0.5 block text-[11px] leading-tight text-mist-2 [overflow-wrap:anywhere]">{f.label}</span>
               </button>
             );
           })}

@@ -137,6 +137,8 @@ export function websiteSchema(): Record<string, unknown> {
     '@type': 'WebSite',
     '@id': WEBSITE_ID,
     name: SITE_NAME,
+    // The name the business pages carry in their titles ("… | Rango Randevu"); helps Google pick the site name.
+    alternateName: 'Rango Randevu',
     url: `${SITE_URL}/`,
     inLanguage: 'tr-TR',
     publisher: { '@id': ORGANIZATION_ID },

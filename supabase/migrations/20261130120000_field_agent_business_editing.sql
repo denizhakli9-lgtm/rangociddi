@@ -13,15 +13,18 @@
        also remove the owner's calendar blocks for that employee).
      - Business profile: name, categories, city / district / address, phone, e-mail, description,
        gender focus, map pin, logo, cover and gallery, through `field_agent_update_business`
-       (allow-listed columns only). Pictures go to the business's folder in `business-media`.
+       (allow-listed columns only). Pictures are uploaded to the business's folder in
+       `business-media`; agents can add and read pictures there but not overwrite, move or delete
+       existing files (the owner's live logo, cover and gallery stay safe).
   2. What stays with the owner (and admins)
      - Deposit, free-cancellation window and auto-confirm (money and refund rules), the payout
        account, appointments, calendar blocks, customers, reviews and earnings. Agents get no direct
        UPDATE on `businesses`; `businesses_update_owner` is unchanged.
      - Read-only for the agent: suspended businesses, businesses without an owner, and businesses
        whose owner account is suspended or deleted (same rule as the owner's own write access).
-     - A row cannot be moved to another business by an agent (`business_id` is locked for them),
-       so an agent with two businesses cannot shift staff, services or hours between owners.
+     - A row cannot be moved to another business by an agent (`business_id` is locked unless the
+       caller owns both businesses, or is an admin), so an agent cannot shift staff, services or
+       hours between owners.
   3. The owner is told
      - An agent change notifies the owner ("Saha temsilciniz işletmenizi güncelledi") unless the
        owner was already notified about this agent in the last 6 hours. The throttle runs on the
@@ -37,7 +40,9 @@
      - The original text of every policy changed here is kept in `private.field_agent_policy_backup`
        (see YAYINLAMA-REHBERI.md for the restore snippet).
 
-  Locking: agent paths lock the business row before the referral row, like the admin functions.
+  Locking: every agent path locks the business row before the referral row, like
+  admin_set_business_agent. field_agent_set_business_status (an existing agent function that did
+  it the other way round) is re-created here with that order; its behaviour is otherwise unchanged.
 */
 
 ALTER TABLE public.business_referrals ADD COLUMN IF NOT EXISTS agent_edited_at timestamptz;
@@ -175,8 +180,9 @@ CREATE TRIGGER working_hours_field_agent_edit AFTER INSERT OR UPDATE OR DELETE O
 -- business_id is locked for agents
 -- ---------------------------------------------------------------------------
 -- RLS checks the old row (USING) and the new row (WITH CHECK) separately, so an agent referred to two
--- businesses could otherwise move a row from one owner to the other. Owners keep what they had
--- (moving between their own businesses), admins and server-side jobs (no auth.uid()) too.
+-- businesses could otherwise move a row from one owner to the other. Only a caller who owns both
+-- sides (an owner moving between their own businesses, as before), an admin, or a server-side job
+-- (no auth.uid()) may change business_id.
 CREATE OR REPLACE FUNCTION private.lock_business_id_for_agents()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -186,7 +192,7 @@ AS $$
 BEGIN
   IF NEW.business_id IS DISTINCT FROM OLD.business_id
      AND auth.uid() IS NOT NULL
-     AND NOT private.owns_business(OLD.business_id)
+     AND NOT (private.owns_business(OLD.business_id) AND private.owns_business(NEW.business_id))
      AND NOT private.is_admin() THEN
     RAISE EXCEPTION 'VEYRA_FORBIDDEN';
   END IF;
@@ -259,11 +265,11 @@ DECLARE
       'EXISTS (SELECT 1 FROM public.employees e JOIN public.services s ON s.business_id = e.business_id WHERE e.id = employee_services.employee_id AND s.id = employee_services.service_id AND e.business_id IN (SELECT private.field_agent_business_ids(true)))'],
     ARRAY['public', 'employee_services', 'employee_services_delete',
       'employee_id IN (SELECT e.id FROM public.employees e WHERE e.business_id IN (SELECT private.field_agent_business_ids(true)))'],
-    -- Pictures: same folder layout as the owner (`<business id>/<kind>-....jpg`).
+    -- Pictures: same folder layout as the owner (`<business id>/<kind>-....jpg`). Upload (new files
+    -- only; the app never overwrites) and read. No UPDATE/DELETE arm: an agent must not replace,
+    -- move or remove the owner's live pictures behind the profile, which would not notify anyone.
     ARRAY['storage', 'objects', 'business_media_read_owner', v_media_read],
-    ARRAY['storage', 'objects', 'business_media_insert_owner', v_media_write],
-    ARRAY['storage', 'objects', 'business_media_update_owner', v_media_write],
-    ARRAY['storage', 'objects', 'business_media_delete_owner', v_media_write]
+    ARRAY['storage', 'objects', 'business_media_insert_owner', v_media_write]
   ];
   t text[];
   r record;
@@ -286,6 +292,49 @@ BEGIN
       EXECUTE format('ALTER POLICY %I ON %I.%I WITH CHECK ((%s) OR %s)', t[3], t[1], t[2], r.with_check, v_cond);
     END IF;
   END LOOP;
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Existing agent approval: same behaviour, business row locked before the referral row
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION private.field_agent_set_business_status(p_business uuid, p_status text, p_reason text DEFAULT '')
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = private, public
+AS $$
+DECLARE
+  v_b businesses%ROWTYPE;
+  v_ref business_referrals%ROWTYPE;
+  v_reason text := nullif(btrim(coalesce(p_reason, '')), '');
+BEGIN
+  IF NOT private.is_field_agent() THEN RAISE EXCEPTION 'VEYRA_FORBIDDEN'; END IF;
+  IF p_status NOT IN ('approved', 'rejected') OR char_length(coalesce(v_reason, '')) > 500 THEN
+    RAISE EXCEPTION 'VEYRA_INVALID_INPUT';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM business_referrals WHERE business_id = p_business AND agent_id = auth.uid()) THEN
+    RAISE EXCEPTION 'VEYRA_NOT_FOUND';
+  END IF;
+  SELECT * INTO v_b FROM businesses WHERE id = p_business FOR UPDATE;
+  SELECT * INTO v_ref FROM business_referrals WHERE business_id = p_business AND agent_id = auth.uid() FOR UPDATE;
+  -- Moved to another agent while we waited for the lock.
+  IF NOT FOUND THEN RAISE EXCEPTION 'VEYRA_NOT_FOUND'; END IF;
+  IF v_b.owner_id IS NULL OR v_b.owner_id = auth.uid() THEN RAISE EXCEPTION 'VEYRA_FORBIDDEN'; END IF;
+  -- Pending applications only; a rejection can be reopened only by the agent who made it.
+  IF NOT (v_b.status = 'pending'
+          OR (v_b.status = 'rejected' AND p_status = 'approved' AND v_ref.agent_rejected_at IS NOT NULL)) THEN
+    RAISE EXCEPTION 'VEYRA_INVALID_STATE';
+  END IF;
+
+  UPDATE businesses SET status = p_status WHERE id = v_b.id;
+  UPDATE business_referrals SET agent_rejected_at = CASE WHEN p_status = 'rejected' THEN now() END
+  WHERE business_id = v_b.id;
+  PERFORM notify(v_b.owner_id, 'business_status',
+    CASE p_status WHEN 'approved' THEN 'İşletmeniz onaylandı' ELSE 'İşletme başvurunuz reddedildi' END,
+    CASE p_status WHEN 'approved' THEN v_b.name || ' artık Rango''da yayında ve randevu alabilir.'
+                  ELSE coalesce('Neden: ' || v_reason || '. ', '') || 'Bilgilerinizi güncelleyip tekrar başvurabilir veya destek ekibimizle iletişime geçebilirsiniz.' END,
+    '/isletme');
 END;
 $$;
 

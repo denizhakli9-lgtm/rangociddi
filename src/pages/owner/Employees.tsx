@@ -54,7 +54,7 @@ export default function Employees() {
     toast(`${removing.full_name} artık randevu almıyor.`, 'success');
     setRemoving(null);
     reload();
-    reloadBusiness();
+    if (actor === 'field') reloadBusiness();
   };
 
   const serviceName = (id: string) => data?.services.find((s) => s.id === id)?.name;
@@ -139,8 +139,8 @@ export default function Employees() {
           onSaved={() => {
             setDraft(null);
             reload();
-            // Setup progress (owner overview, field agent's list) counts employees.
-            reloadBusiness();
+            // The field agent's business list shows setup gaps (employees).
+            if (actor === 'field') reloadBusiness();
           }}
         />
       )}
@@ -168,7 +168,7 @@ export default function Employees() {
 }
 
 function EmployeeModal({ draft, services, sortOrder, onClose, onSaved }: { draft: Draft; services: Service[]; sortOrder: number; onClose: () => void; onSaved: () => void }) {
-  const { business } = useOwnerBusiness();
+  const { business, actor } = useOwnerBusiness();
   const { toast } = useToast();
   const { upload, uploading } = useImageUpload(business.id);
   const [form, setForm] = useState<Draft>(draft);
@@ -193,9 +193,18 @@ function EmployeeModal({ draft, services, sortOrder, onClose, onSaved }: { draft
       const payload = { full_name: form.full_name.trim(), title: form.title.trim(), bio: form.bio.trim(), avatar_url: form.avatar_url, is_active: form.is_active };
       let id = form.id;
       if (id) {
-        const { data: rows, error } = await supabase.from('employees').update(payload).eq('id', id).select('id');
-        if (error) throw error;
-        if (!rows?.length) throw NOT_SAVED;
+        // A field agent sends only what they changed, so the owner's newer edits (e.g. deactivating
+        // this employee) are not overwritten by values loaded earlier.
+        const original: typeof payload = { full_name: draft.full_name.trim(), title: draft.title.trim(), bio: draft.bio.trim(), avatar_url: draft.avatar_url, is_active: draft.is_active };
+        const changes =
+          actor === 'field' && draft.id
+            ? Object.fromEntries(Object.entries(payload).filter(([k, v]) => v !== original[k as keyof typeof payload]))
+            : payload;
+        if (Object.keys(changes).length) {
+          const { data: rows, error } = await supabase.from('employees').update(changes).eq('id', id).select('id');
+          if (error) throw error;
+          if (!rows?.length) throw NOT_SAVED;
+        }
       } else {
         const { data, error } = await supabase.from('employees').insert({ ...payload, business_id: business.id, sort_order: sortOrder }).select('id').maybeSingle();
         if (error) throw error;

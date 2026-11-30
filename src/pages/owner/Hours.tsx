@@ -41,6 +41,16 @@ function toRows(list: WorkingHours[]): Row[] {
   });
 }
 
+function payloadOf(r: Row) {
+  return {
+    is_closed: r.is_closed,
+    open_time: r.open_time,
+    close_time: r.close_time,
+    break_start: r.hasBreak && !r.is_closed ? r.break_start : null,
+    break_end: r.hasBreak && !r.is_closed ? r.break_end : null,
+  };
+}
+
 function rowError(r: Row): string | null {
   if (r.is_closed) return null;
   const o = timeToMinutes(r.open_time);
@@ -90,15 +100,15 @@ export default function Hours() {
       return;
     }
     setSaving(true);
+    const loaded = toRows(data ?? []);
     try {
       for (const r of rows) {
-        const payload = {
-          is_closed: r.is_closed,
-          open_time: r.open_time,
-          close_time: r.close_time,
-          break_start: r.hasBreak && !r.is_closed ? r.break_start : null,
-          break_end: r.hasBreak && !r.is_closed ? r.break_end : null,
-        };
+        const payload = payloadOf(r);
+        // A field agent writes only the days they changed, so the owner's newer edits to other days stay.
+        if (actor === 'field' && r.id) {
+          const before = loaded.find((x) => x.weekday === r.weekday);
+          if (before && JSON.stringify(payloadOf(before)) === JSON.stringify(payload)) continue;
+        }
         const { data: saved, error: err } = r.id
           ? await supabase.from('working_hours').update(payload).eq('id', r.id).select('id')
           : await supabase.from('working_hours').insert({ ...payload, business_id: business.id, weekday: r.weekday }).select('id');
@@ -108,8 +118,8 @@ export default function Hours() {
       toast('Çalışma saatleri kaydedildi. Müsait saatler buna göre güncellendi.', 'success');
       setTouched(false);
       reload();
-      // Setup progress (owner overview, field agent's list) counts open days.
-      reloadBusiness();
+      // The field agent's business list shows setup gaps (open days).
+      if (actor === 'field') reloadBusiness();
     } catch (e) {
       toast(friendlyError(e), 'error');
     } finally {

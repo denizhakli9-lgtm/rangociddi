@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink, ImagePlus, Save, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -29,6 +29,27 @@ import { newTabClick } from '@/lib/platform';
 import { fieldAgentUpdateBusiness } from '@/lib/fieldAgent';
 
 const MAX_GALLERY = 8;
+
+/** The profile columns as the form saves them (shared by the owner update and the agent function). */
+function toProfile(basics: BasicsForm, pin: Coords | null, media: { logo_url: string | null; cover_url: string | null; gallery: string[] }) {
+  const coords = pin ?? districtCoords(basics.city, basics.district);
+  return {
+    name: basics.name.trim(),
+    category_id: basics.category_id,
+    extra_category_ids: basics.extra_category_ids,
+    city: basics.city,
+    district: basics.district,
+    address: basics.address.trim(),
+    phone: basics.phone.trim(),
+    email: basics.email.trim() || null,
+    description: basics.description.trim(),
+    gender_focus: basics.gender_focus,
+    ...(coords ?? {}),
+    logo_url: media.logo_url,
+    cover_url: media.cover_url,
+    gallery: media.gallery,
+  };
+}
 
 export default function BusinessProfile() {
   const { business, reload, actor = 'owner' } = useOwnerBusiness();
@@ -62,6 +83,9 @@ export default function BusinessProfile() {
     auto_confirm: business.auto_confirm,
   });
   const [policyErr, setPolicyErr] = useState<{ deposit?: string; hours?: string }>({});
+  // What the form showed when it opened (or was last saved by an agent): the agent's save diffs against it.
+  const [initialProfile] = useState(() => toProfile(basics, pin, media));
+  const loadedProfile = useRef(initialProfile);
   const [saving, setSaving] = useState(false);
 
   const setBasic = <K extends keyof BasicsForm>(key: K, value: BasicsForm[K]) => {
@@ -84,28 +108,22 @@ export default function BusinessProfile() {
       toast('Lütfen işaretli alanları kontrol edin.', 'error');
       return;
     }
+    const profile = toProfile(basics, pin, media);
+    // A field agent sends only the fields changed in this form, so the owner's newer edits to other
+    // fields (made while this screen was open) are not overwritten with the values loaded earlier.
+    const changes = Object.fromEntries(
+      Object.entries(profile).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(loadedProfile.current[k as keyof typeof profile])),
+    );
+    if (isAgent && !Object.keys(changes).length) {
+      toast('Kaydedilecek bir değişiklik yok.', 'info');
+      return;
+    }
     setSaving(true);
-    const coords = pin ?? districtCoords(basics.city, basics.district);
-    const profile = {
-      name: basics.name.trim(),
-      category_id: basics.category_id,
-      extra_category_ids: basics.extra_category_ids,
-      city: basics.city,
-      district: basics.district,
-      address: basics.address.trim(),
-      phone: basics.phone.trim(),
-      email: basics.email.trim() || null,
-      description: basics.description.trim(),
-      gender_focus: basics.gender_focus,
-      ...(coords ?? {}),
-      logo_url: media.logo_url,
-      cover_url: media.cover_url,
-      gallery: media.gallery,
-    };
     let error: unknown = null;
     if (isAgent) {
       try {
-        await fieldAgentUpdateBusiness(business.id, profile);
+        await fieldAgentUpdateBusiness(business.id, changes);
+        loadedProfile.current = profile;
       } catch (e) {
         error = e;
       }

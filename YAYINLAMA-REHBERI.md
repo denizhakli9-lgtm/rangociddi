@@ -14,10 +14,11 @@ Saha ekibi, kendi referans koduyla gelen (veya yöneticinin kendisine atadığı
 - Saha elemanı bir işletmede değişiklik yaptığında işletme sahibine bildirim gider ("Saha temsilciniz işletmenizi güncelledi"). Aynı düzenleme oturumunda tek bildirim gider; 6 saat ara verilirse sonraki değişiklik yeniden bildirilir.
 - Yetki referansa bağlıdır: yönetici işletmeyi başka elemana aktarırsa, elemanı pasif yaparsa ya da hesabı askıya alınırsa erişim hemen biter.
 
-**Veritabanı (henüz uygulanmadı):** `supabase/migrations/20261130120000_field_agent_business_editing.sql`. Yeni site yayınlanmadan **önce** SQL Editor'de (ya da Supabase bağlantısıyla) uygulayın. Mevcut kurallara yalnızca ekleme yapar; işletme sahiplerinin ve müşterilerin gördüğü hiçbir şeyi değiştirmez, eski site etkilenmez. Uygulamadan sonra kontrol sorgusu `20` döndürmeli:
+**Veritabanı (henüz uygulanmadı):** `supabase/migrations/20261130120000_field_agent_business_editing.sql`. Yeni site yayınlanmadan **önce** SQL Editor'de (ya da Supabase bağlantısıyla) uygulayın. Mevcut erişim kurallarının her birine, kuralın kendisini aynen koruyarak "veya bu işletmeyi getiren aktif saha elemanı" koşulunu ekler (her tabloda işlem başına tek kural düzeni korunur). İşletme sahiplerinin, müşterilerin ve ziyaretçilerin yapabildikleri değişmez; eski site etkilenmez. Uygulamadan sonra kontrol sorgusu `20` döndürmeli:
 
 ```sql
-select count(*) from pg_policies where policyname like '%field_agent';
+select count(*) from pg_policies
+where coalesce(qual, '') || coalesce(with_check, '') like '%field_agent_business_ids%';
 ```
 
 ---

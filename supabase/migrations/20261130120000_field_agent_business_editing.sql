@@ -7,8 +7,9 @@
 
   1. What an agent can change
      - Services (name, description, price, duration, active), employees and the services each
-       employee does, weekly working hours: the same tables and screens the owner uses. New
-       permissive RLS policies (`*_field_agent`) sit next to the owner policies, which are unchanged.
+       employee does, weekly working hours: the same tables and screens the owner uses. The agent
+       condition is OR-ed to the existing policies; what owners, customers and visitors may do is
+       unchanged.
      - Business profile: name, categories, city / district / address, phone, e-mail, description,
        gender focus, map pin, logo, cover and gallery, through `field_agent_update_business`
        (allow-listed columns only). Pictures go to the business's folder in `business-media`.
@@ -48,8 +49,10 @@ AS $$
     AND private.is_field_agent()
     AND (NOT p_for_write OR (b.status <> 'suspended' AND b.owner_id IS NOT NULL));
 $$;
-REVOKE EXECUTE ON FUNCTION private.field_agent_business_ids(boolean) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION private.field_agent_business_ids(boolean) TO authenticated, service_role;
+REVOKE EXECUTE ON FUNCTION private.field_agent_business_ids(boolean) FROM PUBLIC;
+-- anon too: the public read policies (anon, authenticated) reference it, and Postgres checks EXECUTE
+-- even for visitors (see 20261106120215). For anon it returns nothing (no auth.uid()).
+GRANT EXECUTE ON FUNCTION private.field_agent_business_ids(boolean) TO anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- Owner notification
@@ -122,113 +125,73 @@ CREATE TRIGGER working_hours_field_agent_edit AFTER INSERT OR UPDATE OR DELETE O
   FOR EACH ROW EXECUTE FUNCTION private.field_agent_edit_trigger();
 
 -- ---------------------------------------------------------------------------
--- Row level security: agent policies next to the owner policies
+-- Row level security: the agent condition is added to the existing policies
 -- ---------------------------------------------------------------------------
+-- Each table keeps ONE permissive policy per role and command (the project has no
+-- multiple_permissive_policies lint and keeps it that way). The current expression of each policy
+-- is read from pg_policies and kept verbatim; the agent condition is OR-ed to it:
+--   (<owner/admin/public condition as it is>) OR (<not anonymous> AND <referred by this agent>)
+-- Idempotent: a policy that already mentions field_agent_business_ids is left alone.
+-- Re-run this file after re-running 20261114200000_rango_security_hardening.sql (that file
+-- recreates some of these policies without the agent condition).
+--
 -- Businesses: the agent reads their referred businesses whatever the status (pending ones are not
--- public). Writes go through field_agent_update_business below.
-DROP POLICY IF EXISTS "businesses_select_field_agent" ON public.businesses;
-CREATE POLICY "businesses_select_field_agent" ON public.businesses FOR SELECT TO authenticated
-  USING (
-    ((SELECT auth.jwt()) ->> 'is_anonymous')::boolean IS NOT TRUE
-    AND id IN (SELECT private.field_agent_business_ids(false))
-  );
-
+-- public). There is still no agent UPDATE on businesses: profile changes go through
+-- field_agent_update_business below.
 DO $$
 DECLARE
-  t text;
+  v_anon constant text := '((((SELECT auth.jwt()) ->> ''is_anonymous''))::boolean IS NOT TRUE)';
+  v_read constant text := 'business_id IN (SELECT private.field_agent_business_ids(false))';
+  v_write constant text := 'business_id IN (SELECT private.field_agent_business_ids(true))';
+  v_media_read constant text := '(bucket_id = ''business-media'' AND (storage.foldername(name))[1] IN (SELECT id::text FROM private.field_agent_business_ids(false) AS id))';
+  v_media_write constant text := '(bucket_id = ''business-media'' AND (storage.foldername(name))[1] IN (SELECT id::text FROM private.field_agent_business_ids(true) AS id))';
+  -- schema, table, policy, agent condition
+  v_targets constant text[][] := ARRAY[
+    ARRAY['public', 'businesses', 'businesses_select_auth', 'id IN (SELECT private.field_agent_business_ids(false))'],
+    ARRAY['public', 'services', 'services_select', v_read],
+    ARRAY['public', 'services', 'services_insert', v_write],
+    ARRAY['public', 'services', 'services_update', v_write],
+    ARRAY['public', 'services', 'services_delete', v_write],
+    ARRAY['public', 'employees', 'employees_select', v_read],
+    ARRAY['public', 'employees', 'employees_insert', v_write],
+    ARRAY['public', 'employees', 'employees_update', v_write],
+    ARRAY['public', 'employees', 'employees_delete', v_write],
+    ARRAY['public', 'working_hours', 'working_hours_select', v_read],
+    ARRAY['public', 'working_hours', 'working_hours_insert', v_write],
+    ARRAY['public', 'working_hours', 'working_hours_update', v_write],
+    ARRAY['public', 'working_hours', 'working_hours_delete', v_write],
+    ARRAY['public', 'employee_services', 'employee_services_select',
+      'employee_id IN (SELECT e.id FROM public.employees e WHERE e.business_id IN (SELECT private.field_agent_business_ids(false)))'],
+    -- Employee and service must belong to the same business the agent may change.
+    ARRAY['public', 'employee_services', 'employee_services_insert',
+      'EXISTS (SELECT 1 FROM public.employees e JOIN public.services s ON s.business_id = e.business_id WHERE e.id = employee_services.employee_id AND s.id = employee_services.service_id AND e.business_id IN (SELECT private.field_agent_business_ids(true)))'],
+    ARRAY['public', 'employee_services', 'employee_services_delete',
+      'employee_id IN (SELECT e.id FROM public.employees e WHERE e.business_id IN (SELECT private.field_agent_business_ids(true)))'],
+    -- Pictures: same folder layout as the owner (`<business id>/<kind>-....jpg`).
+    ARRAY['storage', 'objects', 'business_media_read_owner', v_media_read],
+    ARRAY['storage', 'objects', 'business_media_insert_owner', v_media_write],
+    ARRAY['storage', 'objects', 'business_media_update_owner', v_media_write],
+    ARRAY['storage', 'objects', 'business_media_delete_owner', v_media_write]
+  ];
+  t text[];
+  r record;
+  v_cond text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['services', 'employees', 'working_hours'] LOOP
-    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', t || '_select_field_agent', t);
-    EXECUTE format($p$CREATE POLICY %I ON public.%I FOR SELECT TO authenticated
-      USING (((SELECT auth.jwt()) ->> 'is_anonymous')::boolean IS NOT TRUE
-             AND business_id IN (SELECT private.field_agent_business_ids(false)))$p$, t || '_select_field_agent', t);
-
-    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', t || '_insert_field_agent', t);
-    EXECUTE format($p$CREATE POLICY %I ON public.%I FOR INSERT TO authenticated
-      WITH CHECK (((SELECT auth.jwt()) ->> 'is_anonymous')::boolean IS NOT TRUE
-                  AND business_id IN (SELECT private.field_agent_business_ids(true)))$p$, t || '_insert_field_agent', t);
-
-    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', t || '_update_field_agent', t);
-    EXECUTE format($p$CREATE POLICY %I ON public.%I FOR UPDATE TO authenticated
-      USING (((SELECT auth.jwt()) ->> 'is_anonymous')::boolean IS NOT TRUE
-             AND business_id IN (SELECT private.field_agent_business_ids(true)))
-      WITH CHECK (((SELECT auth.jwt()) ->> 'is_anonymous')::boolean IS NOT TRUE
-                  AND business_id IN (SELECT private.field_agent_business_ids(true)))$p$, t || '_update_field_agent', t);
-
-    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', t || '_delete_field_agent', t);
-    EXECUTE format($p$CREATE POLICY %I ON public.%I FOR DELETE TO authenticated
-      USING (((SELECT auth.jwt()) ->> 'is_anonymous')::boolean IS NOT TRUE
-             AND business_id IN (SELECT private.field_agent_business_ids(true)))$p$, t || '_delete_field_agent', t);
+  FOREACH t SLICE 1 IN ARRAY v_targets LOOP
+    SELECT qual, with_check INTO r FROM pg_policies WHERE schemaname = t[1] AND tablename = t[2] AND policyname = t[3];
+    -- A missing policy means the schema is not what this file was written for: stop rather than half-apply.
+    IF NOT FOUND THEN RAISE EXCEPTION 'policy %.%.% not found', t[1], t[2], t[3]; END IF;
+    IF coalesce(r.qual, '') || coalesce(r.with_check, '') LIKE '%field_agent_business_ids%' THEN CONTINUE; END IF;
+    v_cond := '(' || v_anon || ' AND ' || t[4] || ')';
+    IF r.qual IS NOT NULL THEN
+      EXECUTE format('ALTER POLICY %I ON %I.%I USING ((%s) OR %s)', t[3], t[1], t[2], r.qual, v_cond);
+    END IF;
+    IF r.with_check IS NOT NULL THEN
+      EXECUTE format('ALTER POLICY %I ON %I.%I WITH CHECK ((%s) OR %s)', t[3], t[1], t[2], r.with_check, v_cond);
+    END IF;
   END LOOP;
 END;
 $$;
-
-DROP POLICY IF EXISTS "employee_services_select_field_agent" ON public.employee_services;
-CREATE POLICY "employee_services_select_field_agent" ON public.employee_services FOR SELECT TO authenticated
-  USING (
-    ((SELECT auth.jwt()) ->> 'is_anonymous')::boolean IS NOT TRUE
-    AND EXISTS (SELECT 1 FROM public.employees e
-                WHERE e.id = employee_services.employee_id
-                  AND e.business_id IN (SELECT private.field_agent_business_ids(false)))
-  );
-
-DROP POLICY IF EXISTS "employee_services_insert_field_agent" ON public.employee_services;
-CREATE POLICY "employee_services_insert_field_agent" ON public.employee_services FOR INSERT TO authenticated
-  WITH CHECK (
-    ((SELECT auth.jwt()) ->> 'is_anonymous')::boolean IS NOT TRUE
-    AND EXISTS (SELECT 1 FROM public.employees e
-                JOIN public.services s ON s.business_id = e.business_id
-                WHERE e.id = employee_services.employee_id
-                  AND s.id = employee_services.service_id
-                  AND e.business_id IN (SELECT private.field_agent_business_ids(true)))
-  );
-
-DROP POLICY IF EXISTS "employee_services_delete_field_agent" ON public.employee_services;
-CREATE POLICY "employee_services_delete_field_agent" ON public.employee_services FOR DELETE TO authenticated
-  USING (
-    ((SELECT auth.jwt()) ->> 'is_anonymous')::boolean IS NOT TRUE
-    AND EXISTS (SELECT 1 FROM public.employees e
-                WHERE e.id = employee_services.employee_id
-                  AND e.business_id IN (SELECT private.field_agent_business_ids(true)))
-  );
-
--- Pictures: same folder layout as the owner (`<business id>/<kind>-....jpg`).
-DROP POLICY IF EXISTS "business_media_read_field_agent" ON storage.objects;
-CREATE POLICY "business_media_read_field_agent" ON storage.objects FOR SELECT TO authenticated
-  USING (
-    bucket_id = 'business-media'
-    AND ((SELECT auth.jwt()) ->> 'is_anonymous')::boolean IS NOT TRUE
-    AND (storage.foldername(name))[1] IN (SELECT id::text FROM private.field_agent_business_ids(false) AS id)
-  );
-
-DROP POLICY IF EXISTS "business_media_insert_field_agent" ON storage.objects;
-CREATE POLICY "business_media_insert_field_agent" ON storage.objects FOR INSERT TO authenticated
-  WITH CHECK (
-    bucket_id = 'business-media'
-    AND ((SELECT auth.jwt()) ->> 'is_anonymous')::boolean IS NOT TRUE
-    AND (storage.foldername(name))[1] IN (SELECT id::text FROM private.field_agent_business_ids(true) AS id)
-  );
-
-DROP POLICY IF EXISTS "business_media_update_field_agent" ON storage.objects;
-CREATE POLICY "business_media_update_field_agent" ON storage.objects FOR UPDATE TO authenticated
-  USING (
-    bucket_id = 'business-media'
-    AND ((SELECT auth.jwt()) ->> 'is_anonymous')::boolean IS NOT TRUE
-    AND (storage.foldername(name))[1] IN (SELECT id::text FROM private.field_agent_business_ids(true) AS id)
-  )
-  WITH CHECK (
-    bucket_id = 'business-media'
-    AND ((SELECT auth.jwt()) ->> 'is_anonymous')::boolean IS NOT TRUE
-    AND (storage.foldername(name))[1] IN (SELECT id::text FROM private.field_agent_business_ids(true) AS id)
-  );
-
-DROP POLICY IF EXISTS "business_media_delete_field_agent" ON storage.objects;
-CREATE POLICY "business_media_delete_field_agent" ON storage.objects FOR DELETE TO authenticated
-  USING (
-    bucket_id = 'business-media'
-    AND ((SELECT auth.jwt()) ->> 'is_anonymous')::boolean IS NOT TRUE
-    AND (storage.foldername(name))[1] IN (SELECT id::text FROM private.field_agent_business_ids(true) AS id)
-  );
 
 -- ---------------------------------------------------------------------------
 -- Business profile (allow-listed columns)

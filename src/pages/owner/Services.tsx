@@ -14,6 +14,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import type { Service } from '@/lib/types';
 import { useOwnerBusiness } from './OwnerContext';
 import { parseTrNumber } from './number';
+import { NOT_SAVED } from './notSaved';
 
 interface Draft {
   id?: string;
@@ -27,7 +28,7 @@ interface Draft {
 const EMPTY: Draft = { name: '', description: '', price: '', duration_minutes: '45', is_active: true };
 
 export default function Services() {
-  const { business, reload: reloadBusiness } = useOwnerBusiness();
+  const { business, reload: reloadBusiness, actor } = useOwnerBusiness();
   const { toast } = useToast();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [removing, setRemoving] = useState<Service | null>(null);
@@ -45,8 +46,8 @@ export default function Services() {
   };
 
   const toggleActive = async (s: Service) => {
-    const { error: err } = await supabase.from('services').update({ is_active: !s.is_active }).eq('id', s.id);
-    if (err) return toast(friendlyError(err), 'error');
+    const { data: rows, error: err } = await supabase.from('services').update({ is_active: !s.is_active }).eq('id', s.id).select('id');
+    if (err || !rows?.length) return toast(friendlyError(err ?? NOT_SAVED), 'error');
     toast(s.is_active ? 'Hizmet randevuya kapatıldı.' : 'Hizmet tekrar yayında.', 'success');
     afterChange();
   };
@@ -54,9 +55,9 @@ export default function Services() {
   const remove = async () => {
     if (!removing) return;
     setBusy(true);
-    const { error: err } = await supabase.from('services').delete().eq('id', removing.id);
+    const { data: rows, error: err } = await supabase.from('services').delete().eq('id', removing.id).select('id');
     setBusy(false);
-    if (err) return toast(friendlyError(err), 'error');
+    if (err || !rows?.length) return toast(friendlyError(err ?? NOT_SAVED), 'error');
     toast('Hizmet silindi.', 'success');
     setRemoving(null);
     afterChange();
@@ -66,8 +67,12 @@ export default function Services() {
     <div>
       <PageHeader
         eyebrow="Hizmetler"
-        title="Hizmet menünüz"
-        text="Fiyat ve süreler müşteri uygulamasında anında güncellenir. Kapora, işletme profilinizdeki ayara göre hesaplanır."
+        title={actor === 'field' ? 'Hizmetler ve fiyatlar' : 'Hizmet menünüz'}
+        text={
+          actor === 'field'
+            ? 'Fiyat ve süreler müşteri uygulamasında anında güncellenir. Kapora, işletme sahibinin belirlediği ayara göre hesaplanır.'
+            : 'Fiyat ve süreler müşteri uygulamasında anında güncellenir. Kapora, işletme profilinizdeki ayara göre hesaplanır.'
+        }
         action={
           <Button icon={<Plus className="h-4 w-4" />} onClick={() => setDraft({ ...EMPTY })}>
             Hizmet ekle
@@ -148,6 +153,7 @@ export default function Services() {
 }
 
 function ServiceModal({ draft, businessId, sortOrder, onClose, onSaved }: { draft: Draft; businessId: string; sortOrder: number; onClose: () => void; onSaved: () => void }) {
+  const { actor } = useOwnerBusiness();
   const { toast } = useToast();
   const [form, setForm] = useState<Draft>(draft);
   const [errors, setErrors] = useState<Partial<Record<keyof Draft, string>>>({});
@@ -164,13 +170,24 @@ function ServiceModal({ draft, businessId, sortOrder, onClose, onSaved }: { draf
     if (!(Number.isInteger(duration) && duration >= 5 && duration <= 600)) v.duration_minutes = '5 ile 600 dakika arasında bir süre girin.';
     setErrors(v);
     if (Object.keys(v).length) return;
-    setSaving(true);
     const payload = { name: form.name.trim(), description: form.description.trim(), price, duration_minutes: duration, is_active: form.is_active };
-    const { error } = form.id
-      ? await supabase.from('services').update(payload).eq('id', form.id)
-      : await supabase.from('services').insert({ ...payload, business_id: businessId, sort_order: sortOrder });
+    // A field agent sends only what they changed, so the owner's newer edits (e.g. switching the
+    // service off) are not overwritten by values loaded when the form opened.
+    const original = { name: draft.name.trim(), description: draft.description.trim(), price: parseTrNumber(draft.price), duration_minutes: Number(draft.duration_minutes), is_active: draft.is_active };
+    const changes =
+      actor === 'field' && form.id
+        ? Object.fromEntries(Object.entries(payload).filter(([k, v]) => v !== original[k as keyof typeof original]))
+        : payload;
+    if (form.id && !Object.keys(changes).length) {
+      onClose();
+      return;
+    }
+    setSaving(true);
+    const { data: rows, error } = form.id
+      ? await supabase.from('services').update(changes).eq('id', form.id).select('id')
+      : await supabase.from('services').insert({ ...payload, business_id: businessId, sort_order: sortOrder }).select('id');
     setSaving(false);
-    if (error) return toast(friendlyError(error), 'error');
+    if (error || !rows?.length) return toast(friendlyError(error ?? NOT_SAVED), 'error');
     toast(form.id ? 'Hizmet güncellendi.' : 'Hizmet eklendi.', 'success');
     onSaved();
   };

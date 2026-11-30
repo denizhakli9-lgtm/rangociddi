@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, ExternalLink, Mail, Phone, Search, Store, X } from 'lucide-react';
+import { Check, ExternalLink, Mail, Pencil, Phone, Search, Store, X } from 'lucide-react';
 import { Segmented } from '@/components/ui/Brand';
 import { Button } from '@/components/ui/Button';
 import { Badge, BusinessStatusBadge } from '@/components/ui/Badge';
@@ -11,7 +11,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { useToast } from '@/contexts/ToastContext';
 import { friendlyError } from '@/lib/errors';
 import { formatDate, formatTRY } from '@/lib/format';
-import { fieldAgentSetBusinessStatus, setupGaps, type FieldAgentBusiness } from '@/lib/fieldAgent';
+import { agentCanEdit, fieldAgentSetBusinessStatus, setupGaps, type FieldAgentBusiness } from '@/lib/fieldAgent';
 import { isReservedEmail } from '@/lib/phoneLogin';
 import { newTabClick } from '@/lib/platform';
 import type { BusinessStatus } from '@/lib/types';
@@ -57,7 +57,7 @@ export default function FieldBusinesses() {
 
   return (
     <div>
-      <PageHeader eyebrow="İşletmelerim" title="Getirdiğim işletmeler" text="Başvuruları kontrol edip onaylayın; eksik kurulumu olan işletmelere ulaşıp yardımcı olun." />
+      <PageHeader eyebrow="İşletmelerim" title="Getirdiğim işletmeler" text="Başvuruları kontrol edip onaylayın. Hizmet, fiyat, çalışan, saat ve profil bilgilerini işletme sahibi adına siz de girebilirsiniz." />
       <div className="mb-4 overflow-x-auto no-scrollbar">
         <Segmented<Tab>
           value={tab}
@@ -90,6 +90,7 @@ export default function FieldBusinesses() {
             const gaps = setupGaps(b);
             // A rejection can be reopened only by the agent who made it (an admin's rejection stays).
             const canDecide = b.status === 'pending' || (b.status === 'rejected' && !!b.rejected_by_me);
+            const canEdit = agentCanEdit(b);
             return (
               <article key={b.id} className="card overflow-hidden">
                 <div className="p-4 sm:p-5">
@@ -145,8 +146,13 @@ export default function FieldBusinesses() {
                   </p>
                 </div>
 
-                {(canDecide || b.status === 'approved') && (
+                {(canEdit || canDecide || b.status === 'approved') && (
                   <div className="flex flex-wrap gap-2 border-t border-line bg-ink/30 px-4 py-3 sm:px-5">
+                    {canEdit && (
+                      <Link to={`/saha/isletmeler/${b.id}`} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-gold-500/40 bg-gold-500/10 px-4 text-xs font-medium text-gold-300 transition hover:border-gold-400">
+                        <Pencil className="h-3.5 w-3.5" /> {gaps.length ? 'Eksikleri tamamla' : 'Bilgileri düzenle'}
+                      </Link>
+                    )}
                     {b.status === 'approved' && (
                       <Link to={`/i/${b.slug}`} target="_blank" onClick={newTabClick(`/i/${b.slug}`)} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-4 text-xs text-white transition hover:border-white/30">
                         <ExternalLink className="h-3.5 w-3.5 text-gold-400" /> Sayfayı gör

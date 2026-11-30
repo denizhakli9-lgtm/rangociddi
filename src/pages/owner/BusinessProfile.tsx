@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink, ImagePlus, Save, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -26,11 +26,35 @@ import { SectorCoverPicker } from './SectorCoverPicker';
 import { PayoutAccountCard } from './PayoutAccountCard';
 import { parseTrNumber } from './number';
 import { newTabClick } from '@/lib/platform';
+import { fieldAgentUpdateBusiness } from '@/lib/fieldAgent';
 
 const MAX_GALLERY = 8;
 
+/** The profile columns as the form saves them (shared by the owner update and the agent function). */
+function toProfile(basics: BasicsForm, pin: Coords | null, media: { logo_url: string | null; cover_url: string | null; gallery: string[] }) {
+  const coords = pin ?? districtCoords(basics.city, basics.district);
+  return {
+    name: basics.name.trim(),
+    category_id: basics.category_id,
+    extra_category_ids: basics.extra_category_ids,
+    city: basics.city,
+    district: basics.district,
+    address: basics.address.trim(),
+    phone: basics.phone.trim(),
+    email: basics.email.trim() || null,
+    description: basics.description.trim(),
+    gender_focus: basics.gender_focus,
+    ...(coords ?? {}),
+    logo_url: media.logo_url,
+    cover_url: media.cover_url,
+    gallery: media.gallery,
+  };
+}
+
 export default function BusinessProfile() {
-  const { business, reload } = useOwnerBusiness();
+  const { business, reload, actor = 'owner' } = useOwnerBusiness();
+  // A field agent fills in the shop window for the owner; deposit, cancellation and payout stay with the owner.
+  const isAgent = actor === 'field';
   const { toast } = useToast();
   const { upload, uploading } = useImageUpload(business.id);
   const { data: categories } = useAsync(() => fetchCategories(), []);
@@ -59,6 +83,9 @@ export default function BusinessProfile() {
     auto_confirm: business.auto_confirm,
   });
   const [policyErr, setPolicyErr] = useState<{ deposit?: string; hours?: string }>({});
+  // What the form showed when it opened (or was last saved by an agent): the agent's save diffs against it.
+  const [initialProfile] = useState(() => toProfile(basics, pin, media));
+  const loadedProfile = useRef(initialProfile);
   const [saving, setSaving] = useState(false);
 
   const setBasic = <K extends keyof BasicsForm>(key: K, value: BasicsForm[K]) => {
@@ -73,39 +100,45 @@ export default function BusinessProfile() {
     const depositValue = parseTrNumber(policy.deposit_value || '0') ?? NaN;
     const hours = Number(policy.cancellation_hours);
     const p: typeof policyErr = {};
-    if (!(depositValue >= 0) || (policy.deposit_type === 'percentage' && depositValue > 100)) p.deposit = policy.deposit_type === 'percentage' ? tr.validation.percentage : 'Geçerli bir tutar girin.';
-    if (!(Number.isInteger(hours) && hours >= 0 && hours <= 168)) p.hours = '0 ile 168 saat arasında bir değer girin.';
+    if (!isAgent && (!(depositValue >= 0) || (policy.deposit_type === 'percentage' && depositValue > 100))) p.deposit = policy.deposit_type === 'percentage' ? tr.validation.percentage : 'Geçerli bir tutar girin.';
+    if (!isAgent && !(Number.isInteger(hours) && hours >= 0 && hours <= 168)) p.hours = '0 ile 168 saat arasında bir değer girin.';
     setErrors(v);
     setPolicyErr(p);
     if (Object.keys(v).length || Object.keys(p).length) {
       toast('Lütfen işaretli alanları kontrol edin.', 'error');
       return;
     }
+    const profile = toProfile(basics, pin, media);
+    // A field agent sends only the fields changed in this form, so the owner's newer edits to other
+    // fields (made while this screen was open) are not overwritten with the values loaded earlier.
+    const changes = Object.fromEntries(
+      Object.entries(profile).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(loadedProfile.current[k as keyof typeof profile])),
+    );
+    if (isAgent && !Object.keys(changes).length) {
+      toast('Kaydedilecek bir değişiklik yok.', 'info');
+      return;
+    }
     setSaving(true);
-    const coords = pin ?? districtCoords(basics.city, basics.district);
-    const { error } = await supabase
-      .from('businesses')
-      .update({
-        name: basics.name.trim(),
-        category_id: basics.category_id,
-        extra_category_ids: basics.extra_category_ids,
-        city: basics.city,
-        district: basics.district,
-        address: basics.address.trim(),
-        phone: basics.phone.trim(),
-        email: basics.email.trim() || null,
-        description: basics.description.trim(),
-        gender_focus: basics.gender_focus,
-        ...(coords ?? {}),
-        logo_url: media.logo_url,
-        cover_url: media.cover_url,
-        gallery: media.gallery,
-        deposit_type: policy.deposit_type,
-        deposit_value: depositValue,
-        cancellation_hours: hours,
-        auto_confirm: policy.auto_confirm,
-      })
-      .eq('id', business.id);
+    let error: unknown = null;
+    if (isAgent) {
+      try {
+        await fieldAgentUpdateBusiness(business.id, changes);
+        loadedProfile.current = profile;
+      } catch (e) {
+        error = e;
+      }
+    } else {
+      ({ error } = await supabase
+        .from('businesses')
+        .update({
+          ...profile,
+          deposit_type: policy.deposit_type,
+          deposit_value: depositValue,
+          cancellation_hours: hours,
+          auto_confirm: policy.auto_confirm,
+        })
+        .eq('id', business.id));
+    }
     setSaving(false);
     if (error) return toast(friendlyError(error), 'error');
     toast('İşletme profili kaydedildi.', 'success');
@@ -128,8 +161,12 @@ export default function BusinessProfile() {
     <div className="pb-24">
       <PageHeader
         eyebrow="İşletme profili"
-        title="Vitrininiz"
-        text="Müşterilerin gördüğü bilgiler, görseller ve randevu politikanız."
+        title={isAgent ? 'İşletme profili' : 'Vitrininiz'}
+        text={
+          isAgent
+            ? 'Müşterilerin gördüğü bilgiler ve görseller. Kapora, iptal süresi ve ödeme hesabını yalnızca işletme sahibi değiştirebilir.'
+            : 'Müşterilerin gördüğü bilgiler, görseller ve randevu politikanız.'
+        }
         action={
           business.status === 'approved' ? (
             <Link to={`/i/${business.slug}`} target="_blank" onClick={newTabClick(`/i/${business.slug}`)} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line px-4 text-xs text-mist transition hover:border-white/30 hover:text-white">
@@ -166,7 +203,9 @@ export default function BusinessProfile() {
           {!coverSrc && (
             <div className="-mt-2 mb-5 rounded-xl border border-line bg-gold-500/5 p-4">
               <p className="mb-3 text-xs leading-relaxed text-mist">
-                Kendi kapak fotoğrafınızı yükleyene kadar sektörünüze özel hazır görsellerden biri gösterilir. Beğendiğinizi seçip kaydedin; “Kapak değiştir” ile dilediğiniz zaman işletmenizin kendi fotoğrafını yükleyebilirsiniz.
+                {isAgent
+                  ? 'İşletmenin kendi kapak fotoğrafı yüklenene kadar sektöre özel hazır görsellerden biri gösterilir. Uygun olanı seçip kaydedin ya da “Kapak değiştir” ile salonun kendi fotoğrafını yükleyin.'
+                  : 'Kendi kapak fotoğrafınızı yükleyene kadar sektörünüze özel hazır görsellerden biri gösterilir. Beğendiğinizi seçip kaydedin; “Kapak değiştir” ile dilediğiniz zaman işletmenizin kendi fotoğrafını yükleyebilirsiniz.'}
               </p>
               <SectorCoverPicker category={category} value={media.cover_url} onChange={(v) => setMedia((m) => ({ ...m, cover_url: v }))} />
             </div>
@@ -204,58 +243,64 @@ export default function BusinessProfile() {
 
         <section className="card p-6">
           <h2 className="mb-1 text-base font-semibold text-white">Mağaza konumu</h2>
-          <p className="mb-5 text-xs text-mist-2">Müşteriler profilinizdeki “Yol tarifi al” butonuyla doğrudan bu noktaya yönlendirilir.</p>
+          <p className="mb-5 text-xs text-mist-2">
+            {isAgent ? 'Müşteriler işletme sayfasındaki' : 'Müşteriler profilinizdeki'} “Yol tarifi al” butonuyla doğrudan bu noktaya yönlendirilir.
+          </p>
           <LocationField value={pin} city={basics.city} district={basics.district} onChange={setPin} />
         </section>
 
-        <section className="card p-6">
-          <h2 className="mb-1 text-base font-semibold text-white">Randevu politikası</h2>
-          <p className="mb-5 text-xs text-mist-2">Kapora randevu sırasında online alınır, kalan tutar işletmede ödenir.</p>
-          <div className="space-y-5">
-            <div>
-              <p className="mb-2 text-xs font-medium tracking-wide text-mist">Kapora türü</p>
-              <Segmented<'percentage' | 'fixed'>
-                value={policy.deposit_type}
-                onChange={(v) => setPolicy({ ...policy, deposit_type: v })}
-                options={[
-                  { value: 'percentage', label: 'Yüzde (%)' },
-                  { value: 'fixed', label: 'Sabit tutar (₺)' },
-                ]}
+        {!isAgent && (
+          <section className="card p-6">
+            <h2 className="mb-1 text-base font-semibold text-white">Randevu politikası</h2>
+            <p className="mb-5 text-xs text-mist-2">Kapora randevu sırasında online alınır, kalan tutar işletmede ödenir.</p>
+            <div className="space-y-5">
+              <div>
+                <p className="mb-2 text-xs font-medium tracking-wide text-mist">Kapora türü</p>
+                <Segmented<'percentage' | 'fixed'>
+                  value={policy.deposit_type}
+                  onChange={(v) => setPolicy({ ...policy, deposit_type: v })}
+                  options={[
+                    { value: 'percentage', label: 'Yüzde (%)' },
+                    { value: 'fixed', label: 'Sabit tutar (₺)' },
+                  ]}
+                />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Input
+                  label={policy.deposit_type === 'percentage' ? 'Kapora oranı (%)' : 'Kapora tutarı (₺)'}
+                  inputMode="decimal"
+                  value={policy.deposit_value}
+                  error={policyErr.deposit}
+                  hint={depositHint}
+                  onChange={(e) => setPolicy({ ...policy, deposit_value: e.target.value })}
+                />
+                <Input
+                  label="Ücretsiz iptal süresi (saat)"
+                  inputMode="numeric"
+                  value={policy.cancellation_hours}
+                  error={policyErr.hours}
+                  hint="Bu süreden daha geç yapılan müşteri iptallerinde kapora iade edilmez."
+                  onChange={(e) => setPolicy({ ...policy, cancellation_hours: e.target.value.replace(/\D/g, '') })}
+                />
+              </div>
+              <Toggle
+                checked={policy.auto_confirm}
+                onChange={(v) => setPolicy({ ...policy, auto_confirm: v })}
+                label="Randevuları otomatik onayla"
+                description="Kapalıyken her yeni randevu sizin onayınızı bekler; reddedilen randevularda kapora iade edilir."
               />
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Input
-                label={policy.deposit_type === 'percentage' ? 'Kapora oranı (%)' : 'Kapora tutarı (₺)'}
-                inputMode="decimal"
-                value={policy.deposit_value}
-                error={policyErr.deposit}
-                hint={depositHint}
-                onChange={(e) => setPolicy({ ...policy, deposit_value: e.target.value })}
-              />
-              <Input
-                label="Ücretsiz iptal süresi (saat)"
-                inputMode="numeric"
-                value={policy.cancellation_hours}
-                error={policyErr.hours}
-                hint="Bu süreden daha geç yapılan müşteri iptallerinde kapora iade edilmez."
-                onChange={(e) => setPolicy({ ...policy, cancellation_hours: e.target.value.replace(/\D/g, '') })}
-              />
-            </div>
-            <Toggle
-              checked={policy.auto_confirm}
-              onChange={(v) => setPolicy({ ...policy, auto_confirm: v })}
-              label="Randevuları otomatik onayla"
-              description="Kapalıyken her yeni randevu sizin onayınızı bekler; reddedilen randevularda kapora iade edilir."
-            />
-          </div>
-        </section>
+          </section>
+        )}
 
-        <PayoutAccountCard businessId={business.id} />
+        {!isAgent && <PayoutAccountCard businessId={business.id} />}
       </div>
 
       <div data-save-bar className="fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] z-30 border-t border-line bg-ink/90 p-4 backdrop-blur lg:bottom-0 lg:left-64 lg:pb-[calc(1rem+env(safe-area-inset-bottom))]">
         <div className="mx-auto flex max-w-5xl items-center justify-end gap-3">
-          <span className="hidden text-xs text-mist-2 sm:block">Değişiklikler kaydedildiğinde müşteri sayfanız güncellenir.</span>
+          <span className="hidden text-xs text-mist-2 sm:block">
+            {isAgent ? 'Kaydedilen değişiklikler işletmenin müşteri sayfasına yansır ve işletme sahibine bildirilir.' : 'Değişiklikler kaydedildiğinde müşteri sayfanız güncellenir.'}
+          </span>
           <Button loading={saving} onClick={save} icon={<Save className="h-4 w-4" />} disabled={!!uploading}>
             Kaydet
           </Button>

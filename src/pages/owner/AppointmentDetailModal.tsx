@@ -778,7 +778,11 @@ export function AppointmentDetailModal({
                   mode.kind === 'refund' && formCollection
                     ? `En fazla ${formatTRY(refundableOf(formCollection))}`
                     : due > 0 && !noShow
-                      ? `Kalan ${formatTRY(due)}`
+                      ? (() => {
+                          const typed = parseTrNumber(draft.amount);
+                          const after = typed != null && typed > 0 ? Math.max(toKurus(due) - toKurus(typed), 0) / 100 : due;
+                          return `Bu ödemeden sonra kalan ${formatTRY(after)}`;
+                        })()
                       : undefined
                 }
                 due={mode.kind === 'pay' && !mode.allowOver && !noShow ? due : undefined}

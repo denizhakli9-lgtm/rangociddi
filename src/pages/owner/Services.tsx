@@ -27,7 +27,7 @@ interface Draft {
 const EMPTY: Draft = { name: '', description: '', price: '', duration_minutes: '45', is_active: true };
 
 export default function Services() {
-  const { business, reload: reloadBusiness } = useOwnerBusiness();
+  const { business, reload: reloadBusiness, actor } = useOwnerBusiness();
   const { toast } = useToast();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [removing, setRemoving] = useState<Service | null>(null);
@@ -66,8 +66,12 @@ export default function Services() {
     <div>
       <PageHeader
         eyebrow="Hizmetler"
-        title="Hizmet menünüz"
-        text="Fiyat ve süreler müşteri uygulamasında anında güncellenir. Kapora, işletme profilinizdeki ayara göre hesaplanır."
+        title={actor === 'field' ? 'Hizmetler ve fiyatlar' : 'Hizmet menünüz'}
+        text={
+          actor === 'field'
+            ? 'Fiyat ve süreler müşteri uygulamasında anında güncellenir. Kapora, işletme sahibinin belirlediği ayara göre hesaplanır.'
+            : 'Fiyat ve süreler müşteri uygulamasında anında güncellenir. Kapora, işletme profilinizdeki ayara göre hesaplanır.'
+        }
         action={
           <Button icon={<Plus className="h-4 w-4" />} onClick={() => setDraft({ ...EMPTY })}>
             Hizmet ekle

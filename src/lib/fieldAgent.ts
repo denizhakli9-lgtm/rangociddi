@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import { publicOrigin } from '@/lib/platform';
-import type { BusinessStatus } from '@/lib/types';
+import { BUSINESS_LIST_COLUMNS } from '@/lib/api';
+import type { Business, BusinessStatus } from '@/lib/types';
 
 /** The signed-in person's field-agent record, or null when they are not an active field agent. */
 export interface FieldAgentMe {
@@ -66,6 +67,45 @@ export async function fetchFieldAgentBusinesses(): Promise<FieldAgentBusiness[]>
 export async function fieldAgentSetBusinessStatus(businessId: string, status: 'approved' | 'rejected', reason = ''): Promise<void> {
   const { error } = await supabase.rpc('field_agent_set_business_status', { p_business: businessId, p_status: status, p_reason: reason });
   if (error) throw error;
+}
+
+/** A business the agent brought in, as the owner panel loads it. Null when it is not (or no longer) the agent's. */
+export async function fetchFieldAgentBusiness(businessId: string): Promise<Business | null> {
+  const { data, error } = await supabase.from('businesses').select(BUSINESS_LIST_COLUMNS).eq('id', businessId).maybeSingle();
+  if (error) throw error;
+  return (data as unknown as Business | null) ?? null;
+}
+
+/** Profile fields an agent may change for the owner. Deposit, cancellation and auto-confirm stay with the owner. */
+export type FieldAgentBusinessPatch = Partial<
+  Pick<
+    Business,
+    | 'name'
+    | 'category_id'
+    | 'extra_category_ids'
+    | 'city'
+    | 'district'
+    | 'address'
+    | 'phone'
+    | 'email'
+    | 'description'
+    | 'gender_focus'
+    | 'latitude'
+    | 'longitude'
+    | 'logo_url'
+    | 'cover_url'
+    | 'gallery'
+  >
+>;
+
+export async function fieldAgentUpdateBusiness(businessId: string, patch: FieldAgentBusinessPatch): Promise<void> {
+  const { error } = await supabase.rpc('field_agent_update_business', { p_business: businessId, p_patch: patch });
+  if (error) throw error;
+}
+
+/** Suspended businesses stay with admins; the agent can only look at them. */
+export function agentCanEdit(b: Pick<FieldAgentBusiness, 'status'>): boolean {
+  return b.status !== 'suspended';
 }
 
 /** What a business still lacks before customers can book it (mirrors the owner's setup checklist). */

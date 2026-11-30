@@ -5,6 +5,23 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 ---
 
+## Saha ekibi işletme bilgilerini girebilir (30 Kasım 2026)
+
+Saha ekibi, kendi referans koduyla gelen (veya yöneticinin kendisine atadığı) işletmelerin bilgilerini işletme sahibi adına girebilir. Saha paneli → İşletmelerim → **Eksikleri tamamla / Bilgileri düzenle**:
+- **Hizmetler ve fiyatlar** (ekle, düzenle, pasif yap, sil), **çalışanlar** ve hangi hizmetleri verdikleri, **haftalık çalışma saatleri**.
+- **Profil ve görseller:** ad, kategoriler, şehir/ilçe/adres, telefon, e-posta, açıklama, hizmet verilen kitle, harita konumu, logo, kapak ve galeri.
+- **Yalnızca işletme sahibinde kalanlar:** kapora türü ve oranı, ücretsiz iptal süresi, otomatik onay, ödeme (IBAN) hesabı, randevular, takvim blokları, müşteriler, yorumlar, kazanç. Askıya alınmış işletmeleri saha ekibi yalnızca görür.
+- Saha elemanı bir işletmede değişiklik yaptığında işletme sahibine bildirim gider ("Saha temsilciniz işletmenizi güncelledi"). Aynı düzenleme oturumunda tek bildirim gider; 6 saat ara verilirse sonraki değişiklik yeniden bildirilir.
+- Yetki referansa bağlıdır: yönetici işletmeyi başka elemana aktarırsa, elemanı pasif yaparsa ya da hesabı askıya alınırsa erişim hemen biter.
+
+**Veritabanı (henüz uygulanmadı):** `supabase/migrations/20261130120000_field_agent_business_editing.sql`. Yeni site yayınlanmadan **önce** SQL Editor'de (ya da Supabase bağlantısıyla) uygulayın. Mevcut kurallara yalnızca ekleme yapar; işletme sahiplerinin ve müşterilerin gördüğü hiçbir şeyi değiştirmez, eski site etkilenmez. Uygulamadan sonra kontrol sorgusu `20` döndürmeli:
+
+```sql
+select count(*) from pg_policies where policyname like '%field_agent';
+```
+
+---
+
 ## Güvenlik denetimi ve arayüz yenilemesi (27 Kasım 2026)
 
 **Veritabanı (uygulandı):** `supabase/migrations/20261127013938_harden_public_grants.sql`. Sitenin gösterdiği hiçbir şeyi değiştirmez; yalnızca veritabanının kendisinin esirgemesi gereken yetkileri kaldırır:

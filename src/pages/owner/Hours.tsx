@@ -57,7 +57,7 @@ function rowError(r: Row): string | null {
 const timeCls = 'h-10 w-[104px] rounded-lg border border-line bg-ink/60 px-2 text-sm text-white focus:border-gold-500/70 focus:outline-none disabled:opacity-40';
 
 export default function Hours() {
-  const { business } = useOwnerBusiness();
+  const { business, actor } = useOwnerBusiness();
   const { toast } = useToast();
   const [rows, setRows] = useState<Row[]>([]);
   const [saving, setSaving] = useState(false);
@@ -118,7 +118,11 @@ export default function Hours() {
       <PageHeader
         eyebrow="Çalışma saatleri"
         title="Haftalık program"
-        text="Müşterilere sunulan saatler bu programa, molalara ve takvimdeki bloklara göre otomatik hesaplanır. Belirli bir günü kapatmak için takvimden zaman bloklayın."
+        text={
+          actor === 'field'
+            ? 'Müşterilere sunulan saatler bu programa ve molalara göre otomatik hesaplanır. Belirli bir günü kapatmayı (takvim blokları) işletme sahibi kendi panelinden yapar.'
+            : 'Müşterilere sunulan saatler bu programa, molalara ve takvimdeki bloklara göre otomatik hesaplanır. Belirli bir günü kapatmak için takvimden zaman bloklayın.'
+        }
         action={
           <>
             <Button variant="dark" size="sm" icon={<Copy className="h-3.5 w-3.5" />} onClick={copyMonday} disabled={!rows.length}>

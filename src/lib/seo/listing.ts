@@ -94,14 +94,14 @@ export function landingKind(scope: LandingScope): LandingKind {
 
 /**
  * How many bookable businesses a landing page needs before search engines may index it.
- * A list page with a single business only repeats that business's own page, so district
- * pages wait for a second one; until then they stay usable but carry "noindex".
+ * District pages ("Buca kuaför") are what people search for, so they are indexed from the first
+ * business on; the category guide text and the price table make them more than a copy of it.
  */
 export const INDEX_THRESHOLDS: Record<LandingKind, number> = {
   city: 1,
   cityCategory: 1,
-  district: 2,
-  districtCategory: 2,
+  district: 1,
+  districtCategory: 1,
 };
 
 export function isLandingIndexable(kind: LandingKind, bookableCount: number): boolean {

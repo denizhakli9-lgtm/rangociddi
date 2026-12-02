@@ -3,6 +3,7 @@
 //   node scripts/seo-refresh.mjs snapshot   dist/ içindeki derlemeden seo/published.json yazar ve
 //                                            arama motoruna gösterilen sayfalardan değişenleri
 //                                            seo-changed.txt dosyasına (her satıra bir adres) yazar.
+//   node scripts/seo-refresh.mjs ping-all   sitemap'teki bütün adresleri IndexNow ile bildirir (ilk kurulum).
 //   node scripts/seo-refresh.mjs ping       canlı sitenin yeni sitemap'i sunmasını bekler, sonra
 //                                            seo-changed.txt içindeki adresleri IndexNow ile bildirir.
 //
@@ -84,7 +85,11 @@ async function ping() {
 const command = process.argv[2];
 if (command === 'snapshot') snapshot();
 else if (command === 'ping') await ping();
+else if (command === 'ping-all') {
+  writeFileSync(CHANGED, sitemapPaths(readFileSync(resolve(DIST, 'sitemap.xml'), 'utf8')).map((path) => `${SITE}${path}`).join('\n'));
+  await ping();
+}
 else {
-  console.error('Kullanım: node scripts/seo-refresh.mjs snapshot|ping');
+  console.error('Kullanım: node scripts/seo-refresh.mjs snapshot|ping|ping-all');
   process.exitCode = 2;
 }

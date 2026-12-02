@@ -4,8 +4,15 @@ import { WhatsAppIcon } from '@/components/WhatsAppSupport';
 import { COMPANY, LEGAL_LINKS, PAYMENT_PROVIDER, isPlaceholder, legalPath } from '@/lib/legal';
 import { locale, tx } from '@/i18n/locale';
 import { BUSINESS_SIGNUP_PATH, siteLinks } from '@/lib/seo/pages/common';
-import { newTabClick } from '@/lib/platform';
+import { isNative, newTabClick } from '@/lib/platform';
 import { whatsAppLinkProps } from '@/lib/whatsapp';
+
+/**
+ * The app keeps no cookies (only the session and the user's choices in on-device storage, explained in
+ * the privacy notice), so it does not link the website's cookie policy: App Review read "cookies" as
+ * tracking (guideline 5.1.2(i)). The page itself stays reachable by its address.
+ */
+const FOOTER_LEGAL_LINKS = isNative ? LEGAL_LINKS.filter((l) => l.slug !== 'cerez-politikasi') : LEGAL_LINKS;
 
 function ownerName(): string {
   return isPlaceholder(COMPANY.legalName) ? COMPANY.brand : COMPANY.legalName;
@@ -35,7 +42,7 @@ export function LegalFooter({ className = '' }: { className?: string }) {
         ))}
       </nav>
       <nav aria-label={tx('Yasal bağlantılar', 'Legal links')} className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
-        {LEGAL_LINKS.map((l) => (
+        {FOOTER_LEGAL_LINKS.map((l) => (
           <Link key={l.slug} to={legalPath(l.slug)} className="transition-colors hover:text-white">
             {tx(l.label, l.labelEn)}
           </Link>
@@ -89,7 +96,7 @@ export function SiteFooter() {
           <nav aria-label={tx('Yasal bağlantılar', 'Legal links')}>
             <p className={columnTitle}>{tx('Yasal', 'Legal')}</p>
             <ul className="mt-4 space-y-2.5">
-              {LEGAL_LINKS.map((l) => (
+              {FOOTER_LEGAL_LINKS.map((l) => (
                 <li key={l.slug}>
                   <Link to={legalPath(l.slug)} className={columnLink}>{tx(l.label, l.labelEn)}</Link>
                 </li>

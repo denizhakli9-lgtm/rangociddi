@@ -317,7 +317,7 @@ Apple'ın mesajını (Resolution Center) olduğu gibi bana ilet. Sık görülenl
 | 1.2 UGC | Şikâyet/engelleme bulunamadı | Nerede olduklarını ekran görüntüsüyle yanıtla |
 | 5.1.1 | İzin metni belirsiz ya da üyelik zorunlu görünüyor | Metinler hazır; gerekirse birlikte değiştiririz |
 | 2.3 Metadata | Ekran görüntüsü/metin uygulamayla uyuşmuyor | Görüntüleri güncel derlemeden yeniden al |
-| 5.1.2(i) "çerez topluyorsunuz ama ATT kullanmıyorsunuz" | Uygulamada çerez bildirimi görüldü (1.0 (1), Aralık 2026) | Uygulamada çerez bildirimi ve "Çerez Politikası" bağlantısı artık gösterilmiyor (yalnızca sitede). App Privacy'de "tracking: No" kalmalı; ATT **eklenmez**. Yeni derleme yükle ve Resolution Center'a izleme yapılmadığını açıklayan yanıtı yaz |
+| 5.1.2(i) "çerez topluyorsunuz ama ATT kullanmıyorsunuz" | Uygulamada çerez bildirimi görüldü (1.0 (1), Aralık 2026) | Uygulamada çerez bildirimi ve "Çerez Politikası" bağlantısı artık gösterilmiyor (yalnızca sitede). Uygulamanın kendi tarayıcı penceresinde açtığı site sayfaları (sözleşmeler, işletme sayfası) `?app=1` ile açılır ve onlarda da gösterilmez. App Privacy'de "tracking: No" kalmalı; ATT **eklenmez**. Yeni derleme yükle ve Resolution Center'a izleme yapılmadığını açıklayan yanıtı yaz |
 
 ---
 

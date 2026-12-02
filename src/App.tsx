@@ -6,7 +6,7 @@ import { PageLoader } from '@/components/ui/Feedback';
 import { ScrollToTop } from '@/components/ScrollToTop';
 import { CookieNotice } from '@/components/legal/CookieNotice';
 import { maintenanceActive } from '@/lib/maintenance';
-import { isNative } from '@/lib/platform';
+import { isNative, openedFromApp } from '@/lib/platform';
 import { lazyPage } from '@/lib/lazyPage';
 import { homePathFor, useAuth } from '@/contexts/AuthContext';
 import { RouteSeo } from '@/lib/seo/useSeo';
@@ -149,10 +149,11 @@ export default function App() {
           <Route path="*" element={<Navigate to="/kesfet" replace />} />
         </Routes>
       </Suspense>
-      {/* Website only. The app stores nothing but the session and the user's choices on the device
-          (strictly necessary, no tracking), which the privacy notice and cookie policy pages explain.
-          A cookie banner in the app made App Review assume tracking (guideline 5.1.2(i), Dec 2026). */}
-      {!isNative && <CookieNotice />}
+      {/* Website only, and not on site pages the app opens in its in-app browser sheet. The app stores
+          nothing but the session and the user's choices on the device (strictly necessary, no tracking),
+          which the privacy notice and cookie policy pages explain. A cookie banner in the app made
+          App Review assume tracking (guideline 5.1.2(i), Dec 2026). */}
+      {!isNative && !openedFromApp && <CookieNotice />}
     </BrowserRouter>
   );
 }

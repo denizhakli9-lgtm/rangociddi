@@ -27,6 +27,51 @@ export function publicUrl(path: string): string {
 }
 
 /**
+ * Website pages the app opens in its in-app browser sheet (openExternal) carry `?app=1`.
+ * Such a page is the website, but the visitor is inside the app, so it shows no cookie
+ * notice and no cookie policy link: App Review read the notice as tracking (guideline
+ * 5.1.2(i), Dec 2026). The mark is kept for the rest of that sheet's visit (session
+ * storage), so pages reached by links inside the sheet count too, and is removed from
+ * the address so a link shared from the sheet stays clean.
+ */
+const APP_SHEET_PARAM = 'app';
+const APP_SHEET_KEY = 'rango.opened-from-app';
+
+export const openedFromApp: boolean = (() => {
+  if (isNative || typeof window === 'undefined') return false;
+  let marked = false;
+  try {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get(APP_SHEET_PARAM) === '1') {
+      marked = true;
+      url.searchParams.delete(APP_SHEET_PARAM);
+      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    }
+  } catch {
+    /* unparsable address: treat as a normal visit */
+  }
+  try {
+    if (marked) sessionStorage.setItem(APP_SHEET_KEY, '1');
+    else marked = sessionStorage.getItem(APP_SHEET_KEY) === '1';
+  } catch {
+    /* storage blocked: only the first page of the sheet knows it came from the app */
+  }
+  return marked;
+})();
+
+/** Adds the in-app-sheet mark to a URL on our own website; other sites' URLs are returned unchanged. */
+function markForAppSheet(url: string): string {
+  if (url !== SITE_URL && !url.startsWith(`${SITE_URL}/`) && !url.startsWith(`${SITE_URL}?`) && !url.startsWith(`${SITE_URL}#`)) return url;
+  try {
+    const u = new URL(url);
+    u.searchParams.set(APP_SHEET_PARAM, '1');
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
+
+/**
  * Opens a page "in a new tab". The app has no tabs, so there it opens in an
  * in-app browser sheet over the app, which keeps half-filled forms intact.
  * `pathOrUrl` may be an app path (`/yasal/...`) or a full https URL.
@@ -34,7 +79,7 @@ export function publicUrl(path: string): string {
 export async function openExternal(pathOrUrl: string): Promise<void> {
   const url = /^https?:\/\//i.test(pathOrUrl) ? pathOrUrl : publicUrl(pathOrUrl);
   if (isNative) {
-    await Browser.open({ url });
+    await Browser.open({ url: markForAppSheet(url) });
   } else {
     window.open(url, '_blank', 'noopener,noreferrer');
   }

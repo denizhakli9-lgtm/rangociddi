@@ -149,7 +149,10 @@ export default function App() {
           <Route path="*" element={<Navigate to="/kesfet" replace />} />
         </Routes>
       </Suspense>
-      <CookieNotice />
+      {/* Website only. The app stores nothing but the session and the user's choices on the device
+          (strictly necessary, no tracking), which the privacy notice and cookie policy pages explain.
+          A cookie banner in the app made App Review assume tracking (guideline 5.1.2(i), Dec 2026). */}
+      {!isNative && <CookieNotice />}
     </BrowserRouter>
   );
 }

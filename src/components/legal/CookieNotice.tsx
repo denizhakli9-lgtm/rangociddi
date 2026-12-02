@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LEGAL_VERSIONS, legalPath } from '@/lib/legal';
 import { tx } from '@/i18n/locale';
-import { isNative } from '@/lib/platform';
 
 const KEY = 'rango.cookie-notice';
 
@@ -19,8 +18,7 @@ function alreadySeen(): boolean {
  * user-requested preference storage, so no consent is collected (KVKK Çerez
  * Uygulamaları Rehberi). If analytics/marketing cookies are ever added, this
  * must become an opt-in consent banner that blocks them until accepted.
- * The app stores the same data in its own storage on the device, so there the notice says
- * "on this device / in the app" instead of "in your browser"; the duty to inform is the same.
+ * Shown on the website only (App.tsx): the iOS/Android app does not render it.
  */
 export function CookieNotice() {
   const [open, setOpen] = useState(() => !alreadySeen());
@@ -44,9 +42,7 @@ export function CookieNotice() {
     >
       <div className="flex items-end gap-4 md:flex-col md:items-start md:gap-3">
         <p className="flex-1 text-xs leading-relaxed text-mist">
-          {isNative
-            ? tx('Reklam veya analitik amaçlı çerez ya da benzeri bir teknoloji kullanmıyoruz. Uygulama, cihazınızda yalnızca oturumunuzu ve seçtiğiniz tema/konum/dil tercihlerini saklar.', 'We use no advertising or analytics cookies or similar technologies. The app only stores your session and your theme, location and language choices on this device.')
-            : tx('Reklam veya analitik çerezi kullanmıyoruz. Tarayıcınızda yalnızca oturumunuzu ve seçtiğiniz tema/konum/dil tercihlerini saklıyoruz.', 'We use no advertising or analytics cookies. We only store your session and your theme, location and language choices on this device.')}{' '}
+          {tx('Reklam veya analitik çerezi kullanmıyoruz. Tarayıcınızda yalnızca oturumunuzu ve seçtiğiniz tema/konum/dil tercihlerini saklıyoruz.', 'We use no advertising or analytics cookies. We only store your session and your theme, location and language choices on this device.')}{' '}
           <Link to={legalPath('cerez-politikasi')} className="font-medium text-white underline underline-offset-2">
             {tx('Çerez Politikası', 'Cookie Policy')}
           </Link>

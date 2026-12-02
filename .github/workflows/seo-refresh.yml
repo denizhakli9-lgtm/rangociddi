@@ -17,6 +17,11 @@ on:
     # Her 3 saatte bir (UTC). Daha sık isterseniz örneğin "*/30 * * * *".
     - cron: '17 */3 * * *'
   workflow_dispatch:
+    inputs:
+      notify_all:
+        description: 'Bütün sayfaları Bing ve Yandex’e yeniden bildir (değişiklik olmasa da)'
+        type: boolean
+        default: false
   # İleride Supabase'den anında tetiklemek için (bkz. YAYINLAMA-REHBERI.md bölüm 7).
   repository_dispatch:
     types: [seo-refresh]
@@ -77,3 +82,7 @@ jobs:
       - name: Arama motorlarına bildir (IndexNow)
         if: steps.diff.outputs.changed == 'true'
         run: node scripts/seo-refresh.mjs ping
+
+      - name: Bütün sayfaları bildir (elle seçilirse)
+        if: steps.diff.outputs.changed != 'true' && inputs.notify_all
+        run: node scripts/seo-refresh.mjs ping-all

@@ -12,6 +12,14 @@ Options -Indexes
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
   RewriteBase /
+
+  # Gizli klasör ve dosyalar (.git, .bolt, .env...) hiçbir zaman sunulmaz; yalnızca .well-known
+  # (security.txt, ileride uygulama bağlantı dosyaları) açıktır. Barındırma yöntemi değişse bile geçerli.
+  RewriteRule "(^|/)\.(?!well-known(/|$))" - [F,L]
+  # Sitede olmayan, tarayıcı botlarının yokladığı yollar (kaynak klasörleri, WordPress, phpinfo...):
+  # SPA kuralı bunlara 200 ile ana sayfayı veriyordu ve güvenlik taramaları "açık" sanıyordu.
+  RewriteRule "^(supabase|src|scripts|seo|ios|android|node_modules|wp-[a-z-]+|wordpress|phpmyadmin|server-status|server-info|phpinfo|cgi-bin|xmlrpc\.php)(/|$)" - [F,L]
+
   RewriteRule ^index\.html$ - [L]
 
   # SEO: derleme sırasında üretilen statik sayfalar (dist/_seo, bkz. seo/prerender.ts).
@@ -37,6 +45,13 @@ Options -Indexes
   RewriteRule . /index.html [L]
 </IfModule>
 
+# Doğru içerik türleri (nosniff açıkken önemli): bazı sunucular .js'i eski application/x-javascript,
+# manifest'i text/plain olarak gönderiyor.
+<IfModule mod_mime.c>
+  AddType application/javascript .js .mjs
+  AddType application/manifest+json .webmanifest
+</IfModule>
+
 <IfModule mod_headers.c>
   Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
   Header always set X-Content-Type-Options "nosniff"
@@ -44,6 +59,7 @@ Options -Indexes
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
   Header always set Permissions-Policy "geolocation=(self), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()"
   Header always set Cross-Origin-Opener-Policy "same-origin"
+  Header always set X-Permitted-Cross-Domain-Policies "none"
   Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://__SUPABASE_HOST__ https://images.pexels.com; font-src 'self' data:; connect-src 'self' https://__SUPABASE_HOST__ wss://__SUPABASE_HOST__; frame-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
   # HTML sayfaları (index.html ve _seo altındaki statik sayfalar) her zaman güncel gelsin
   <FilesMatch "\.html$">
@@ -67,6 +83,10 @@ Options -Indexes
   # yukarıdaki desene de uyar ve sondaki kural geçerli olur.
   <FilesMatch "^(sector-[a-z0-9-]+\.webp|og-image\.jpg|apple-touch-icon\.png|icon-(192|512)\.png|favicon\.svg)$">
     Header set Cache-Control "public, max-age=86400"
+  </FilesMatch>
+  # Adı sabit betikler (tema, PayTR dönüşü): değişiklik hemen yansısın (sunucu varsayılanı 7 gündü).
+  <FilesMatch "^(theme|odeme-sonuc)\.js$">
+    Header set Cache-Control "no-cache"
   </FilesMatch>
   <FilesMatch "^(robots\.txt|sitemap\.xml)$">
     Header set Cache-Control "public, max-age=3600"

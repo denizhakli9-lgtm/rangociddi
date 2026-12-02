@@ -1,11 +1,16 @@
+import { ExtraCategoriesField, MAX_EXTRA_CATEGORIES } from './ExtraCategoriesField';
 import { Input, Select, Textarea } from '@/components/ui/Field';
-import { IZMIR_DISTRICTS } from '@/lib/geo';
+import { REGISTRATION_CITIES, cityByName, cityOrDefault, findCityDistrict } from '@/lib/cities';
+import { useOpenCities } from '@/lib/useOpenCities';
 import { isEmail, isPhone } from '@/lib/validation';
 import type { Category, GenderFocus } from '@/lib/types';
 
 export interface BasicsForm {
   name: string;
   category_id: string;
+  /** Categories besides the primary one (ExtraCategoriesField). */
+  extra_category_ids: string[];
+  city: string;
   district: string;
   address: string;
   phone: string;
@@ -20,7 +25,9 @@ export function validateBasics(f: BasicsForm): BasicsErrors {
   const e: BasicsErrors = {};
   if (f.name.trim().length < 2) e.name = 'İşletme adı en az 2 karakter olmalıdır.';
   if (!f.category_id) e.category_id = 'Bir kategori seçin.';
-  if (!f.district) e.district = 'Bir ilçe seçin.';
+  if (f.extra_category_ids.length > MAX_EXTRA_CATEGORIES) e.extra_category_ids = `En fazla ${MAX_EXTRA_CATEGORIES} ek kategori seçebilirsiniz.`;
+  if (!f.city) e.city = 'Bir şehir seçin.';
+  if (!f.district || !findCityDistrict(f.city, f.district)) e.district = 'Bir ilçe seçin.';
   if (f.address.trim().length < 5) e.address = 'Açık adres girin.';
   if (!isPhone(f.phone)) e.phone = 'Geçerli bir telefon numarası girin.';
   if (f.email && !isEmail(f.email)) e.email = 'Geçerli bir e-posta adresi girin.';
@@ -28,8 +35,8 @@ export function validateBasics(f: BasicsForm): BasicsErrors {
   return e;
 }
 
-export function districtCoords(name: string): { latitude: number; longitude: number } | null {
-  const d = IZMIR_DISTRICTS.find((x) => x.name === name);
+export function districtCoords(city: string, name: string): { latitude: number; longitude: number } | null {
+  const d = findCityDistrict(city, name);
   return d ? { latitude: d.lat, longitude: d.lng } : null;
 }
 
@@ -46,7 +53,18 @@ export function BasicsFields({ form, errors, categories, onChange }: Props) {
       <div className="sm:col-span-2">
         <Input label="İşletme adı" name="name" value={form.name} error={errors.name} maxLength={80} onChange={(e) => onChange('name', e.target.value)} placeholder="ör. Atelier Nova Kuaför" />
       </div>
-      <Select label="Kategori" name="category_id" value={form.category_id} error={errors.category_id} onChange={(e) => onChange('category_id', e.target.value)}>
+      <Select
+        label="Ana kategori"
+        name="category_id"
+        value={form.category_id}
+        error={errors.category_id}
+        onChange={(e) => {
+          const primary = e.target.value;
+          onChange('category_id', primary);
+          // The primary category is never also an extra one.
+          if (form.extra_category_ids.includes(primary)) onChange('extra_category_ids', form.extra_category_ids.filter((id) => id !== primary));
+        }}
+      >
         <option value="">Seçin</option>
         {categories.map((c) => (
           <option key={c.id} value={c.id}>
@@ -59,9 +77,14 @@ export function BasicsFields({ form, errors, categories, onChange }: Props) {
         <option value="female">Kadın</option>
         <option value="male">Erkek</option>
       </Select>
-      <Select label="İlçe (İzmir)" name="district" value={form.district} error={errors.district} onChange={(e) => onChange('district', e.target.value)}>
+      <div className="sm:col-span-2">
+        <ExtraCategoriesField categories={categories} primaryId={form.category_id} value={form.extra_category_ids} onChange={(ids) => onChange('extra_category_ids', ids)} />
+        {errors.extra_category_ids && <p className="mt-1.5 text-xs text-error-300">{errors.extra_category_ids}</p>}
+      </div>
+      <CitySelect value={form.city} error={errors.city} onChange={(city) => { onChange('city', city); onChange('district', ''); }} />
+      <Select label={`İlçe / semt (${form.city || 'önce şehir seçin'})`} name="district" value={form.district} error={errors.district} disabled={!form.city} onChange={(e) => onChange('district', e.target.value)}>
         <option value="">Seçin</option>
-        {IZMIR_DISTRICTS.map((d) => (
+        {cityOrDefault(form.city).districts.map((d) => (
           <option key={d.name} value={d.name}>
             {d.name}
           </option>
@@ -87,5 +110,30 @@ export function BasicsFields({ form, errors, categories, onChange }: Props) {
         />
       </div>
     </div>
+  );
+}
+
+/**
+ * The cities that accept businesses, most populous first: the open ones and those opening soon
+ * (their first businesses are what opens them to customers). A business already saved in a city
+ * outside that list keeps it as an option, so editing its profile does not silently move it.
+ */
+export function CitySelect({ value, error, onChange }: { value: string; error?: string; onChange: (city: string) => void }) {
+  const current = cityByName(value);
+  const options = current && !REGISTRATION_CITIES.includes(current) ? [...REGISTRATION_CITIES, current] : REGISTRATION_CITIES;
+  const { isOpen } = useOpenCities();
+  const soon = REGISTRATION_CITIES.filter((c) => !isOpen(c)).map((c) => c.name);
+  const soonList = soon.length < 2 ? soon.join('') : `${soon.slice(0, -1).join(', ')} ve ${soon[soon.length - 1]}`;
+  const hint = soon.length ? `${soonList} müşterilere çok yakında açılıyor; şimdiden kaydolan işletmeler şehrin ilk işletmeleri olur.` : undefined;
+  return (
+    <Select label="Şehir" name="city" value={value} error={error} hint={hint} onChange={(e) => onChange(e.target.value)}>
+      <option value="">Seçin</option>
+      {options.map((c) => (
+        <option key={c.name} value={c.name}>
+          {c.name}
+          {isOpen(c) ? '' : ' (çok yakında)'}
+        </option>
+      ))}
+    </Select>
   );
 }

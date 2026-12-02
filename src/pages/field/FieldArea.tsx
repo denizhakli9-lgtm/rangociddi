@@ -10,6 +10,7 @@ import Notifications from '@/pages/Notifications';
 import FieldOverview from './FieldOverview';
 import FieldBusinesses from './FieldBusinesses';
 import FieldBonuses from './FieldBonuses';
+import FieldBusinessEdit from './FieldBusinessEdit';
 
 const ITEMS: DashNavItem[] = [
   { to: '/saha', label: 'Genel bakış', icon: LayoutDashboard, end: true, primary: true },
@@ -52,6 +53,7 @@ export default function FieldArea() {
         <Route element={<DashboardLayout title="Saha Paneli" items={ITEMS} notificationsPath="/saha/bildirimler" />}>
           <Route index element={<FieldOverview />} />
           <Route path="isletmeler" element={<FieldBusinesses />} />
+          <Route path="isletmeler/:id/*" element={<FieldBusinessEdit />} />
           <Route path="primler" element={<FieldBonuses />} />
           <Route path="bildirimler" element={<Notifications />} />
           <Route path="*" element={<Navigate to="/saha" replace />} />

@@ -29,6 +29,7 @@ const ICONS: Record<string, LucideIcon> = {
   appointment_message: MessageCircle,
   field_agent: Briefcase,
   field_referral: Store,
+  field_agent_edit: Briefcase,
 };
 
 export default function Notifications() {

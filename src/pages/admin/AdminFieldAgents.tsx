@@ -158,7 +158,7 @@ export default function AdminFieldAgents() {
       <PageHeader
         eyebrow="Saha ekibi"
         title="Saha tanıtım ekibi"
-        text="Saha elemanlarını e-postayla ekleyin, işletme başına primlerini belirleyin ve ödemeleri işaretleyin. Elemanlar /saha panelinden yalnızca kendi getirdikleri işletmeleri görür ve onaylayabilir."
+        text="Saha elemanlarını e-postayla ekleyin, işletme başına primlerini belirleyin ve ödemeleri işaretleyin. Elemanlar /saha panelinden yalnızca kendi getirdikleri işletmeleri görür, onaylayabilir ve hizmet, fiyat, çalışan, saat ve profil bilgilerini girebilir (kapora, iptal ve ödeme hesabı sahibinde kalır)."
       />
 
       <form onSubmit={add} className="card mb-8 grid gap-3 p-5 sm:grid-cols-[1fr_180px_auto] sm:items-end">

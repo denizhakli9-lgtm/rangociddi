@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { AlertTriangle, CheckCircle2, Crosshair, ExternalLink, Link2, MapPin, Settings, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { isInIzmir, parseLocationInput, viewUrl, type Coords } from '@/lib/maps';
+import { isInCity, parseLocationInput, viewUrl, type Coords } from '@/lib/maps';
 import { canOpenAppSettings, getDevicePosition, isIOS, isNative, openAppSettings, systemLinkClick } from '@/lib/platform';
 
 interface Props {
   value: Coords | null;
+  city: string;
   district: string;
   onChange: (value: Coords | null) => void;
 }
@@ -19,7 +20,7 @@ const MAX_PIN_ACCURACY_M = 150;
 
 const SHORT_LINK_MSG = 'Kısa linkler okunamıyor. Google Haritalar’da mağazanın üstüne basılı tutun, çıkan koordinatı (ör. 38.4375, 27.1435) kopyalayıp buraya yapıştırın.';
 
-export function LocationField({ value, district, onChange }: Props) {
+export function LocationField({ value, city, district, onChange }: Props) {
   const [link, setLink] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
@@ -27,8 +28,8 @@ export function LocationField({ value, district, onChange }: Props) {
   const [settingsHint, setSettingsHint] = useState(false);
 
   const accept = (c: Coords) => {
-    if (!isInIzmir(c)) {
-      setError('Bu konum İzmir dışında görünüyor. Mağazanın yerini tekrar kontrol edin.');
+    if (!isInCity(c, city)) {
+      setError(city ? `Bu konum ${city} dışında görünüyor. Mağazanın yerini ve seçtiğiniz şehri kontrol edin.` : 'Bu konum hizmet verdiğimiz şehirlerin dışında görünüyor. Mağazanın yerini tekrar kontrol edin.');
       return;
     }
     setError(null);

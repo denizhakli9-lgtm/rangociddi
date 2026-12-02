@@ -33,7 +33,7 @@ Apple incelemesi genelde 1–2 gün.
 2. iPhone'a App Store'dan **Apple Developer** uygulamasını kur → **Account → Enroll Now**.
 3. Kimlik doğrulaması (TC kimlik kartı olmazsa pasaport), açık adres, ödeme.
 4. 24 saatte "Welcome" e-postası gelmezse: https://developer.apple.com/contact/ (Enrollment ID ile).
-5. Onay gelince https://developer.apple.com/account adresinden **Team ID**'ni not et (10 karakter, ör. `AB12CD34EF`). Bu gizli bir bilgi değil.
+5. Onay gelince https://developer.apple.com/account adresinden **Team ID**'ni not et (10 karakter). Bu gizli bir bilgi değil. Rango'nunki `VYVFYV3996`; projeye işlendi.
 
 ---
 
@@ -59,13 +59,19 @@ Apple incelemesi genelde 1–2 gün.
 ## Adım 3 – Veritabanı ve sunucu (uygulamayı göndermeden ÖNCE)
 
 Yeni özellikler (şikâyet/engelleme, yapay zekâ onayı, hesap silme talebi) iki yeni migration ister. İkisi de **yalnızca ekleme** yapar; yayındaki site etkilenmez.
-`YAYINLAMA-REHBERİ`ndeki gibi **tek tek** SQL Editor'de (ya da Supabase bağlantısıyla) uygula; `supabase db push` kullanma:
 
-1. `supabase/migrations/20261127140000_content_reports_and_chat_blocks.sql`
-2. `supabase/migrations/20261127150000_support_ai_consent_and_deletion_requests.sql`
-3. **support-ai** Edge Function'ını yeniden deploy et (onay kontrolü eklendi).
-4. Supabase → Advisors → Security: yeni tablolar (`content_reports`, `user_blocks` …) için uyarı çıkmamalı.
-5. Bu dalı `main`'e alıp siteyi yayınla. Uygulama ile site aynı kodu kullanır; App Review site üzerinden de bakabilir.
+**28 Kasım 2026'da yapıldı** (Frankfurt projesi, Supabase bağlantısıyla):
+
+1. ✅ `supabase/migrations/20261127140000_content_reports_and_chat_blocks.sql`
+2. ✅ `supabase/migrations/20261127150000_support_ai_consent_and_deletion_requests.sql`
+3. ✅ **support-ai** Edge Function'ı yeniden yayınlandı (sürüm 3; yayındaki dosya depodakiyle bayt bayt aynı).
+4. ✅ Supabase → Advisors → Security: yeni tablolar için uyarı yok (yalnızca `private` şemasındaki PayTR tabloları için bilinen 3 bilgi notu).
+5. Bu dal `main`'e alınıp site yayınlanır. Uygulama ile site aynı kodu kullanır; App Review site üzerinden de bakabilir.
+
+Uygulamadan önce kontrol edildi: değiştirilen fonksiyonlar (`send_appointment_message`, `run_retention`,
+`support_claim_ai`, `support_action`) ve `appointment_messages` okuma kuralı canlıdaki hâlleriyle aynı temelden geliyor;
+eski sürümler (Play'deki Android 1.45 ve eski site) çalışmaya devam ediyor. Onları kullananların destek konuşmaları
+yapay zekâ yerine doğrudan bir kişiye gider.
 
 Sonra:
 - En az bir yönetici **Yönetim → Şikâyetler** sayfasına her gün baksın. Apple şikâyetlere **24 saat** içinde işlem yapılmasını bekliyor; Kullanım Koşulları artık bunu taahhüt ediyor.
@@ -80,17 +86,21 @@ Apple inceleme ekibi uygulamada **bir randevuyu baştan sona alabilmeli.** Şu a
 - Canlı veritabanında 24 işletmenin **19'u "Örnek işletme / randevu alınamaz"**, kategorilerin çoğu **"Yakında"**. İnceleme ekibi bunu yarım içerik (kural 2.1) sayabilir.
 - Ödeme **canlı modda** (PayTR). İnceleme ekibi gerçek kartla ödeme yapmaz; gerçek bir salona sahte randevu da düşmemeli.
 
-Yapılacaklar:
-1. **Demo işletme:** kendi hesabına bağlı "Rango Demo Kuaför" gibi bir işletme aç. Onaylı olsun; 3+ hizmet, 1–2 çalışan, çalışma saatleri ve kendi çektiğin fotoğraflar eklensin.
-   **Kaporayı 0 yap.** Böylece randevu ödeme ekranına gitmeden onaylanır.
-2. **İki demo hesap** (e-posta + şifre, e-postası onaylı, **süresi dolmayan**):
-   - Müşteri: ör. `appreview.musteri@rango.com.tr`. Bu hesapla demo işletmeden 1 randevu al ve işletmeyle birkaç mesaj yazış. İnceleyici sohbeti, şikâyeti ve engellemeyi böylece görebilir.
-   - İşletme sahibi: demo işletmenin sahibi.
-   Şifreleri yalnızca App Store Connect'e yaz.
-3. **Örnek işletmeler:** gönderimden önce ya gizle (durumu askıya al) ya da gerçek işletme sayısı onları geçsin.
-   Hizmeti olmayan gerçek işletmeleri hizmet eklenene kadar gizle. Boş kategorileri ("Yakında") listede alta al ya da gizle.
-4. **İletişim bilgisi:** `src/lib/legal.ts` → `COMPANY.address` yalnızca "Karabağlar / İzmir", `phone` boş.
-   Apple'ın **Support URL** kuralı açık adres, e-posta ve telefon istiyor. Tam adresi ve bir telefon numarasını yaz.
+**28 Kasım 2026'da yapıldı:**
+1. ✅ **Demo işletme "Rango Demo Kuaför"** (`rango-demo-kuafor`, Kuaför, Alsancak / İzmir): onaylı, **kapora 0**, otomatik onay;
+   4 hizmet (Saç Kesimi, Fön, Saç Boyama, Sakal Tıraşı), 2 çalışan, Pzt–Cmt 09:00–20:00. Açıklamasında gerçek bir salon
+   olmadığı yazıyor. `TEST_BUSINESS_SLUGS` içinde olduğu için ana sayfa listelerinde ve SEO sayfalarında görünmez;
+   **Ara** sekmesinde adıyla bulunur. Fotoğrafı yok (sektör görseli gösterilir); istersen işletme panelinden ekleyebilirsin.
+2. ✅ **İki demo hesap** (e-postası onaylı, süresi dolmayan): `appreview.musteri@rango.com.tr` (müşteri) ve
+   `appreview.isletme@rango.com.tr` (demo işletmenin sahibi). **Şifreler bu depoda yok**; yalnızca App Store Connect'e yazılır.
+   Müşteri hesabıyla 3 Aralık 2026 11:00 için onaylı bir Saç Kesimi randevusu alındı ve iki taraf birer mesaj yazdı
+   (inceleyici sohbeti, şikâyeti ve engellemeyi görebilsin).
+3. ✅ **19 örnek işletme gizlendi** (`owner_id IS NULL`, durum `suspended`). Geri açmak için:
+   `UPDATE businesses SET status = 'approved' WHERE owner_id IS NULL AND status = 'suspended';`
+   Hizmeti olmayan gerçek işletmeler (ör. hizmet eklenmemiş onaylı işletmeler) listede boş görünür; hizmet eklenene kadar
+   gizlemeyi düşün. Boş kategorileri ("Yakında") listede alta al ya da gizle.
+4. **İletişim bilgisi:** `src/lib/legal.ts` → `COMPANY.address` açık adresle dolduruldu (28 Kasım 2026); `phone` hâlâ boş.
+   Apple'ın **Support URL** kuralı açık adres, e-posta ve telefon istiyor. Bir telefon numarası da yaz.
    Bunlar https://rango.com.tr/yasal/kunye sayfasında görünür; o adres Support URL olarak kullanılacak.
 
 ---
@@ -101,11 +111,12 @@ Yapılacaklar:
 npm ci
 ```
 ```bash
-IOS_TEAM_ID=AB12CD34EF npm run ios
+npm run ios
 ```
-(`AB12CD34EF` yerine kendi Team ID'n.) Bu komut siteyi derler; `ios/` projesini hazırlar (simge, açılış ekranı, izin metinleri, gizlilik bildirimi, sürüm) ve Xcode'u açar.
-Team ID vermezsen Xcode'da elle seç: sol üstte **App** projesi → **App** hedefi → **Signing & Capabilities** →
-"Automatically manage signing" işaretli → **Team**: kendi hesabın. Bundle Identifier `tr.com.rango.app` olmalı, **değiştirme**.
+Bu komut siteyi derler; `ios/` projesini hazırlar (simge, açılış ekranı, izin metinleri, gizlilik bildirimi, sürüm) ve Xcode'u açar.
+Rango'nun Team ID'si (`VYVFYV3996`) projeye işlendi; ayrıca yazman gerekmez. Xcode'da **App** projesi → **App** hedefi →
+**Signing & Capabilities** altında "Automatically manage signing" işaretli ve **Team** Apple hesabın olmalı; Xcode bir kez
+Apple hesabınla giriş yapmanı isteyebilir (Xcode → Settings → Accounts). Bundle Identifier `tr.com.rango.app` olmalı, **değiştirme**.
 
 **Simülatörde dene:** Xcode üst çubuğunda cihaz olarak **iPhone 17 Pro Max**'i seç → ▶ (Run).
 **Kendi iPhone'unda dene (önerilir):** iPhone'u kabloyla bağla. iPhone'da Ayarlar → Gizlilik ve Güvenlik → **Geliştirici Modu**'nu aç. Xcode'da cihazı seç → ▶.
@@ -231,7 +242,7 @@ Kart numarası PayTR'nin sayfasında girilir; Rango toplamaz.
 
 1. Kodda değişiklik olduysa:
    ```bash
-   IOS_TEAM_ID=AB12CD34EF npm run ios
+   npm run ios
    ```
 2. Xcode üst çubuğunda cihaz: **Any iOS Device (arm64)**.
 3. **Product → Archive.** Bitince **Organizer** açılır.
@@ -241,7 +252,7 @@ Kart numarası PayTR'nin sayfasında girilir; Rango toplamaz.
 
 **Sonraki her yüklemede** derleme numarasını artır (aynı numara ikinci kez kabul edilmez):
 ```bash
-IOS_BUILD_NUMBER=2 IOS_TEAM_ID=AB12CD34EF npm run ios
+IOS_BUILD_NUMBER=2 npm run ios
 ```
 Yeni sürüm (ör. 1.0.1) için `IOS_VERSION=1.0.1 IOS_BUILD_NUMBER=3 …`.
 
@@ -268,8 +279,8 @@ Rango is a booking marketplace for hair, barber and beauty salons in İzmir, Tü
 The UI is Turkish by default; tap "EN" in the top bar to switch to English.
 
 Demo accounts (non-expiring):
-- Customer (Sign-in section above): browse, book "Rango Demo Kuaför", see bookings and chat.
-- Business owner: <e-posta> / <şifre> – manages the demo salon (services, staff, hours, calendar).
+- Customer (Sign-in section above): browse, book "Rango Demo Kuaför" (search for it in the "Ara" tab), see bookings and chat.
+- Business owner: appreview.isletme@rango.com.tr / <şifre> – manages the demo salon (services, staff, hours, calendar).
 Browsing salons works without an account (tap "Atla" / "Browse without an account").
 
 Booking: the demo salon takes no deposit, so a booking is confirmed without payment.

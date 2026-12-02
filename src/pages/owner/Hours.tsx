@@ -10,6 +10,7 @@ import { ErrorState, SkeletonList } from '@/components/ui/Feedback';
 import { PageHeader } from '@/components/layout/PageHeader';
 import type { WorkingHours } from '@/lib/types';
 import { useOwnerBusiness } from './OwnerContext';
+import { NOT_SAVED } from './notSaved';
 
 const DAYS = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
 
@@ -40,6 +41,16 @@ function toRows(list: WorkingHours[]): Row[] {
   });
 }
 
+function payloadOf(r: Row) {
+  return {
+    is_closed: r.is_closed,
+    open_time: r.open_time,
+    close_time: r.close_time,
+    break_start: r.hasBreak && !r.is_closed ? r.break_start : null,
+    break_end: r.hasBreak && !r.is_closed ? r.break_end : null,
+  };
+}
+
 function rowError(r: Row): string | null {
   if (r.is_closed) return null;
   const o = timeToMinutes(r.open_time);
@@ -57,7 +68,7 @@ function rowError(r: Row): string | null {
 const timeCls = 'h-10 w-[104px] rounded-lg border border-line bg-ink/60 px-2 text-sm text-white focus:border-gold-500/70 focus:outline-none disabled:opacity-40';
 
 export default function Hours() {
-  const { business } = useOwnerBusiness();
+  const { business, actor, reload: reloadBusiness } = useOwnerBusiness();
   const { toast } = useToast();
   const [rows, setRows] = useState<Row[]>([]);
   const [saving, setSaving] = useState(false);
@@ -89,23 +100,26 @@ export default function Hours() {
       return;
     }
     setSaving(true);
+    const loaded = toRows(data ?? []);
     try {
       for (const r of rows) {
-        const payload = {
-          is_closed: r.is_closed,
-          open_time: r.open_time,
-          close_time: r.close_time,
-          break_start: r.hasBreak && !r.is_closed ? r.break_start : null,
-          break_end: r.hasBreak && !r.is_closed ? r.break_end : null,
-        };
-        const { error: err } = r.id
-          ? await supabase.from('working_hours').update(payload).eq('id', r.id)
-          : await supabase.from('working_hours').insert({ ...payload, business_id: business.id, weekday: r.weekday });
+        const payload = payloadOf(r);
+        // A field agent writes only the days they changed, so the owner's newer edits to other days stay.
+        if (actor === 'field' && r.id) {
+          const before = loaded.find((x) => x.weekday === r.weekday);
+          if (before && JSON.stringify(payloadOf(before)) === JSON.stringify(payload)) continue;
+        }
+        const { data: saved, error: err } = r.id
+          ? await supabase.from('working_hours').update(payload).eq('id', r.id).select('id')
+          : await supabase.from('working_hours').insert({ ...payload, business_id: business.id, weekday: r.weekday }).select('id');
         if (err) throw err;
+        if (!saved?.length) throw NOT_SAVED;
       }
       toast('Çalışma saatleri kaydedildi. Müsait saatler buna göre güncellendi.', 'success');
       setTouched(false);
       reload();
+      // The field agent's business list shows setup gaps (open days).
+      if (actor === 'field') reloadBusiness();
     } catch (e) {
       toast(friendlyError(e), 'error');
     } finally {
@@ -118,7 +132,11 @@ export default function Hours() {
       <PageHeader
         eyebrow="Çalışma saatleri"
         title="Haftalık program"
-        text="Müşterilere sunulan saatler bu programa, molalara ve takvimdeki bloklara göre otomatik hesaplanır. Belirli bir günü kapatmak için takvimden zaman bloklayın."
+        text={
+          actor === 'field'
+            ? 'Müşterilere sunulan saatler bu programa ve molalara göre otomatik hesaplanır. Belirli bir günü kapatmayı (takvim blokları) işletme sahibi kendi panelinden yapar.'
+            : 'Müşterilere sunulan saatler bu programa, molalara ve takvimdeki bloklara göre otomatik hesaplanır. Belirli bir günü kapatmak için takvimden zaman bloklayın.'
+        }
         action={
           <>
             <Button variant="dark" size="sm" icon={<Copy className="h-3.5 w-3.5" />} onClick={copyMonday} disabled={!rows.length}>

@@ -4,15 +4,16 @@ import { WhatsAppIcon } from '@/components/WhatsAppSupport';
 import { COMPANY, LEGAL_LINKS, PAYMENT_PROVIDER, isPlaceholder, legalPath } from '@/lib/legal';
 import { locale, tx } from '@/i18n/locale';
 import { BUSINESS_SIGNUP_PATH, siteLinks } from '@/lib/seo/pages/common';
-import { isNative, newTabClick } from '@/lib/platform';
+import { isNative, newTabClick, openedFromApp } from '@/lib/platform';
 import { whatsAppLinkProps } from '@/lib/whatsapp';
 
 /**
  * The app keeps no cookies (only the session and the user's choices in on-device storage, explained in
  * the privacy notice), so it does not link the website's cookie policy: App Review read "cookies" as
- * tracking (guideline 5.1.2(i)). The page itself stays reachable by its address.
+ * tracking (guideline 5.1.2(i)). The same goes for site pages the app opens in its in-app browser
+ * sheet. The page itself stays reachable by its address.
  */
-const FOOTER_LEGAL_LINKS = isNative ? LEGAL_LINKS.filter((l) => l.slug !== 'cerez-politikasi') : LEGAL_LINKS;
+const FOOTER_LEGAL_LINKS = isNative || openedFromApp ? LEGAL_LINKS.filter((l) => l.slug !== 'cerez-politikasi') : LEGAL_LINKS;
 
 function ownerName(): string {
   return isPlaceholder(COMPANY.legalName) ? COMPANY.brand : COMPANY.legalName;

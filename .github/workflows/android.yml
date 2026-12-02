@@ -70,6 +70,12 @@ jobs:
             val="${!v}"; while [[ "$val" == *$'\n' || "$val" == *$'\r' ]]; do val="${val%?}"; done
             printf -v "$v" '%s' "$val"
           done
+          # Only main is signed with the Play upload key. Branch builds (e.g. claude/**) are public
+          # artifacts on a public repo, so they get an unsigned debug APK for testing instead.
+          if [ -n "$KEYSTORE_B64" ] && [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::notice::Dal derlemesi ($GITHUB_REF): imza yalnızca main'de; deneme (debug) APK üretilecek."
+            KEYSTORE_B64=""
+          fi
           if [ -n "$KEYSTORE_B64" ]; then
             # Half-configured signing must not silently fall back to an unsigned build.
             for v in STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
@@ -142,6 +148,11 @@ jobs:
           else
             ./gradlew --no-daemon assembleDebug
           fi
+
+      - name: İmza anahtarını sil
+        if: always()
+        # The keystore must not outlive the build step (the third-party Play upload action runs later).
+        run: rm -f "$RUNNER_TEMP/upload.jks" "$RUNNER_TEMP/cert.txt"
 
       - name: Dosyaları topla
         run: |

@@ -103,6 +103,7 @@ Supabase anahtarı derleme anında uygulamanın içine gömülür. Telefondaki b
 - `android/` klasörü artık git'te tutulmaz. Her derlemede `scripts/android-prepare.mjs` onu sıfırdan oluşturur. Bu betik simge ve açılış ekranını `assets/` klasöründen üretir, konum izinlerini ekler ve sürüm numarasını yazar. Bilgisayarında da aynısı `npm run android` ile olur.
 - **Sürüm kodu** `100000 + çalıştırma numarası` olur (ör. 100007). Böylece daha önce elle yüklediğin sürümlerin (1, 2, 3…) hep üstünde kalır. Bundan sonra elle derleyeceksen `build.gradle`'daki kodu Play'deki en büyük koddan büyük yap.
 - Derlenen dosyalar: GitHub → **Actions** → "Android uygulaması" → son çalıştırma → **Artifacts** (30 gün durur).
+- **Yalnızca `main` imzalanır.** Diğer dallardaki derlemeler (ör. `claude/...`) Play anahtarıyla imzalanmaz, yalnızca deneme APK'sı üretir; depo herkese açıkken bu dosyalar herkes tarafından indirilebilir. İmza anahtarı dosyası derlemeden hemen sonra silinir.
 
 **Bir kerelik: imza anahtarını GitHub'a tanıt.** Play'e yüklenen her sürüm, ilk sürümü imzaladığın anahtarla (keystore, `.jks`) imzalanmalı. Anahtar dosyasını metne çevir:
 

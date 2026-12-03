@@ -24,6 +24,8 @@ interface Readiness {
   services: number;
   /** Active employees who do at least one active service: without one no time can be booked. */
   staff: number;
+  /** Active services no active employee does: they show no free times (the slot search only uses linked staff). */
+  unstaffed: number;
   /** Weekdays that are not closed. */
   openDays: number;
 }
@@ -44,10 +46,16 @@ async function fetchReadiness(businessId: string): Promise<Readiness> {
   if (emp.error) throw emp.error;
   if (hrs.error) throw hrs.error;
   const active = new Set((svc.data ?? []).map((s) => s.id as string));
-  const staff = ((emp.data ?? []) as { employee_services: { service_id: string }[] | null }[]).filter((e) =>
-    (e.employee_services ?? []).some((l) => active.has(l.service_id)),
-  ).length;
-  return { services: active.size, staff, openDays: hrs.count ?? 0 };
+  const links = ((emp.data ?? []) as { employee_services: { service_id: string }[] | null }[]).map((e) =>
+    (e.employee_services ?? []).map((l) => l.service_id).filter((id) => active.has(id)),
+  );
+  const staffed = new Set(links.flat());
+  return {
+    services: active.size,
+    staff: links.filter((ids) => ids.length > 0).length,
+    unstaffed: [...active].filter((id) => !staffed.has(id)).length,
+    openDays: hrs.count ?? 0,
+  };
 }
 
 /**
@@ -158,10 +166,10 @@ function VisibilityCard({ business, readiness, loading, failed, onRetry }: { bus
   const live = business.status === 'approved' && !!business.owner_id;
   const listed = live && readiness.services > 0;
   const bookable = listed && readiness.staff > 0 && readiness.openDays > 0;
-  const summary = !business.owner_id
-    ? 'Örnek işletme: randevu alamaz; yalnızca web sitesinde örnek profil olarak görünür.'
-    : business.status !== 'approved'
-      ? 'İşletme onaylı olmadığı için müşterilere görünmüyor. Bilgileri şimdiden doldurabilirsiniz.'
+  const summary = business.status !== 'approved'
+    ? 'İşletme onaylı olmadığı için müşterilere görünmüyor. Bilgileri şimdiden doldurabilirsiniz.'
+    : !business.owner_id
+      ? 'Örnek işletme: randevu alamaz; yalnızca web sitesinde örnek profil olarak görünür.'
       : bookable
         ? 'Müşterilere görünüyor ve randevu alabiliyor.'
         : listed
@@ -198,6 +206,12 @@ function VisibilityCard({ business, readiness, loading, failed, onRetry }: { bus
           </li>
         ))}
       </ul>
+      {readiness.unstaffed > 0 && (
+        <p className="mt-3 flex items-start gap-2 text-xs text-warning-300">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-warning-500" />
+          {readiness.unstaffed} aktif hizmete hiçbir çalışan atanmamış; bu hizmetlerde müşterilere saat çıkmaz. Çalışanlar sekmesinde çalışanın verdiği hizmetleri işaretleyin.
+        </p>
+      )}
     </section>
   );
 }

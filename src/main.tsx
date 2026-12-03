@@ -14,6 +14,10 @@ import { Capacitor } from '@capacitor/core';
 import { initNative } from '@/lib/native';
 import { initKeyboardBars } from '@/lib/keyboard';
 import { captureReferralFromUrl } from '@/lib/fieldAgent';
+import { migrateLegacyStorage } from '@/lib/legacyNames';
+
+// Moves values older versions saved under old storage keys before anything reads them.
+migrateLegacyStorage();
 
 // iOS-app-only styles (16px form controls, no long-press callout) hang off this class, so the
 // website and the Android app keep their design.

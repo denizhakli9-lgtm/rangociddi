@@ -1,5 +1,5 @@
 /*
-# VEYRA administration functions
+# Rango administration functions
 
 1. `claim_first_admin` - bootstrap: the signed-in user becomes administrator ONLY while no administrator exists.
 2. `admin_set_business_status` - approve / reject / suspend businesses, set verified and featured flags; notifies owner.
@@ -51,8 +51,8 @@ BEGIN
                     WHEN 'rejected' THEN 'İşletme başvurunuz reddedildi'
                     WHEN 'suspended' THEN 'İşletmeniz askıya alındı'
                     ELSE 'İşletmeniz incelemeye alındı' END,
-      CASE p_status WHEN 'approved' THEN v_b.name || ' artık VEYRA''da yayında ve randevu alabilir.'
-                    ELSE 'Detaylar için VEYRA destek ekibiyle iletişime geçebilirsiniz.' END,
+      CASE p_status WHEN 'approved' THEN v_b.name || ' artık Rango''da yayında ve randevu alabilir.'
+                    ELSE 'Detaylar için Rango destek ekibiyle iletişime geçebilirsiniz.' END,
       '/isletme');
   END IF;
 END;

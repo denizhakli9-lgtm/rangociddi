@@ -36,7 +36,7 @@ export function useImageUpload(businessId: string) {
       if (e instanceof ImageProcessingError) {
         if (import.meta.env.DEV) console.error(e);
         // The file type was already accepted above, so a failure here means the image could not be read or encoded.
-        toast(e.reason === 'size' ? tr.errors.uploadSize : tr.errors.VEYRA_INVALID_IMAGE, 'error');
+        toast(e.reason === 'size' ? tr.errors.uploadSize : tr.errors.RANGO_INVALID_IMAGE, 'error');
         return null;
       }
       toast(friendlyError(e), 'error');

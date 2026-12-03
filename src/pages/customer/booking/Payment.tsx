@@ -6,7 +6,7 @@ import { AlertTriangle, CalendarClock, CreditCard, Loader2, Lock, MapPin, Timer,
 import { supabase } from '@/lib/supabase';
 import { fetchSettings } from '@/lib/api';
 import { useAsync } from '@/lib/useAsync';
-import { friendlyError } from '@/lib/errors';
+import { friendlyError, hasErrorCode } from '@/lib/errors';
 import { dateKey, formatDateTime, formatDuration, formatTRY } from '@/lib/format';
 import { fullAddress } from '@/lib/maps';
 import { businessCover } from '@/lib/placeholderImages';
@@ -65,7 +65,7 @@ async function startPaytrCheckout(appointmentId: string): Promise<{ url: string;
     platform: isNative ? 'app' : 'web',
     lang: locale(),
   });
-  if (!data || typeof data.url !== 'string' || !data.url.startsWith('https://www.paytr.com/')) throw new Error('VEYRA_PAYMENT_PROVIDER');
+  if (!data || typeof data.url !== 'string' || !data.url.startsWith('https://www.paytr.com/')) throw new Error('RANGO_PAYMENT_PROVIDER');
   return { url: data.url, test: data.test === true };
 }
 
@@ -76,12 +76,6 @@ async function reconcilePaytr(appointmentId: string): Promise<void> {
   } catch {
     /* PayTR's notification and the status polling still apply */
   }
-}
-
-/** Message of a thrown Error or of a Supabase error object (PostgrestError is not an Error instance). */
-function errorMessage(err: unknown): string {
-  if (err instanceof Error) return err.message;
-  return typeof err === 'object' && err && 'message' in err ? String((err as { message: unknown }).message) : '';
 }
 
 const linkCls = 'text-gold-400 underline-offset-2 hover:underline';
@@ -388,7 +382,7 @@ export default function Payment() {
     } catch (consentErr) {
       setPaying(false);
       toast(friendlyError(consentErr), 'error');
-      if (/VEYRA_(INVALID_STATE|NOT_FOUND)/.test(errorMessage(consentErr))) reload();
+      if (hasErrorCode(consentErr, 'RANGO_INVALID_STATE', 'RANGO_NOT_FOUND')) reload();
       return;
     }
     const { error: err } = await supabase.rpc('pay_deposit', {
@@ -399,7 +393,7 @@ export default function Payment() {
     setPaying(false);
     if (err) {
       toast(friendlyError(err), 'error');
-      if (/VEYRA_(PAYMENT_EXPIRED|INVALID_STATE|PROVIDER_REQUIRED)/.test(err.message ?? '')) reload();
+      if (hasErrorCode(err, 'RANGO_PAYMENT_EXPIRED', 'RANGO_INVALID_STATE', 'RANGO_PROVIDER_REQUIRED')) reload();
       return;
     }
     navigate(`/onay/${appt.id}`, { replace: true });
@@ -409,7 +403,7 @@ export default function Payment() {
   const releaseUnpaidHold = async (): Promise<boolean> => {
     const { error: err } = await supabase.rpc('release_pending_hold', { p_appointment: appt.id });
     if (!err) return true;
-    if (/VEYRA_ALREADY_PAID/.test(err.message ?? '')) {
+    if (hasErrorCode(err, 'RANGO_ALREADY_PAID')) {
       toast(tx('Ödemeniz alınmış, randevunuz kesinleşti.', 'Your payment went through and your booking is confirmed.'), 'success');
       void checkPaid();
     } else {
@@ -439,10 +433,9 @@ export default function Payment() {
       }
       setPhase('open');
     } catch (err) {
-      const code = errorMessage(err);
-      if (/VEYRA_ALREADY_PAID/.test(code)) {
+      if (hasErrorCode(err, 'RANGO_ALREADY_PAID')) {
         void checkPaid();
-      } else if (/VEYRA_PAYMENT_TOO_LATE/.test(code)) {
+      } else if (hasErrorCode(err, 'RANGO_PAYMENT_TOO_LATE')) {
         // Too little time left to pay: free the slot right away and let the customer pick a time again.
         if (await releaseUnpaidHold()) {
           toast(tx('Ödeme için ayrılan süre bitmek üzereydi; saat serbest bırakıldı. Lütfen yeniden saat seçin.', 'The time held for payment was almost up, so it was released. Please choose a time again.'), 'info');
@@ -450,7 +443,7 @@ export default function Payment() {
         }
       } else {
         toast(friendlyError(err), 'error');
-        if (/VEYRA_(PAYMENT_EXPIRED|INVALID_STATE|NOT_FOUND)/.test(code)) reload();
+        if (hasErrorCode(err, 'RANGO_PAYMENT_EXPIRED', 'RANGO_INVALID_STATE', 'RANGO_NOT_FOUND')) reload();
       }
     } finally {
       setStartingCheckout(false);

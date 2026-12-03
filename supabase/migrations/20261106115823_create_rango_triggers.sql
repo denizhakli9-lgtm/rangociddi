@@ -1,5 +1,5 @@
 /*
-# VEYRA triggers
+# Rango triggers
 
 1. Automatic profile creation on sign-up. Account type comes from sign-up data but can only be
    'customer' or 'business' - the admin role can never be self-assigned.

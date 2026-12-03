@@ -1,5 +1,5 @@
 /*
-# VEYRA booking engine
+# Rango booking engine
 
 1. `get_available_slots(service, employee, date, exclude_appointment)` - returns free start times
    (Europe/Istanbul) for one employee or for every employee who performs the service when employee is null.
@@ -426,7 +426,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM reviews WHERE appointment_id = v_appt.id) THEN RAISE EXCEPTION 'VEYRA_ALREADY_REVIEWED'; END IF;
 
   SELECT full_name INTO v_name FROM profiles WHERE id = v_uid;
-  v_name := CASE WHEN coalesce(v_name, '') = '' THEN 'VEYRA Üyesi'
+  v_name := CASE WHEN coalesce(v_name, '') = '' THEN 'Rango Üyesi'
     ELSE split_part(v_name, ' ', 1) || CASE WHEN split_part(v_name, ' ', 2) <> '' THEN ' ' || left(split_part(v_name, ' ', 2), 1) || '.' ELSE '' END END;
 
   INSERT INTO reviews (appointment_id, business_id, customer_id, employee_id, rating, comment, reviewer_name, service_name)

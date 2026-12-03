@@ -22,7 +22,7 @@ interface LocationValue {
   setLocation: (loc: UserLocation) => Promise<void>;
 }
 
-const STORAGE_KEY = 'veyra.location';
+const STORAGE_KEY = 'rango.location';
 const LocationContext = createContext<LocationValue | null>(null);
 
 function readStored(): UserLocation | null {

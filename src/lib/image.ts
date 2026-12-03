@@ -12,7 +12,7 @@ export type ImageKind = keyof typeof MAX_EDGE;
 export class ImageProcessingError extends Error {
   readonly reason: 'decode' | 'size';
   constructor(reason: 'decode' | 'size') {
-    super('VEYRA_INVALID_IMAGE');
+    super('RANGO_INVALID_IMAGE');
     this.name = 'ImageProcessingError';
     this.reason = reason;
   }

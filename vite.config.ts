@@ -100,7 +100,7 @@ interface SupabaseSettings {
 
 /**
  * Adres ve anahtar her zaman birlikte, şu sırayla alınır:
- * 1. .env dosyaları ya da ortam değişkenleri (Bolt, Hostinger paneli): VITE_SUPABASE_URL +
+ * 1. .env dosyaları ya da ortam değişkenleri (Hostinger paneli): VITE_SUPABASE_URL +
  *    VITE_SUPABASE_PUBLISHABLE_KEY. Eski ad VITE_SUPABASE_ANON_KEY de okunur; ikisi birden varsa yenisi kullanılır.
  * 2. Hostinger'ın "Veritabanı bağla → Supabase" sihirbazının yazdığı SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY
  *    (ya da eski ad SUPABASE_ANON_KEY),
@@ -163,7 +163,7 @@ function replaceRetiredProject(settings: SupabaseSettings): SupabaseSettings {
 }
 
 /**
- * .env'de, Bolt'ta ya da Hostinger panelinde Rango projesinin eski (legacy) anon anahtarı kalmışsa derleme durmaz:
+ * .env'de ya da Hostinger panelinde Rango projesinin eski (legacy) anon anahtarı kalmışsa derleme durmaz:
  * aynı projenin SUPABASE_DEFAULTS içindeki yayınlanabilir anahtarı kullanılır ve uyarı yazılır. Böylece panellerdeki
  * eski değer güncellenmeden de yayınlanan site ve uygulama yalnızca sb_publishable_ anahtarını taşır. Başka bir
  * projenin eski anahtarı bu kurala girmez; assertPublicSupabase onu reddeder.

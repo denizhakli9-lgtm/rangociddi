@@ -4,7 +4,7 @@ import { ArrowLeft, Check, Clock, Hourglass, Shuffle, Store } from 'lucide-react
 import { supabase } from '@/lib/supabase';
 import { fetchBusinessDetail, fetchSettings } from '@/lib/api';
 import { useAsync } from '@/lib/useAsync';
-import { friendlyError } from '@/lib/errors';
+import { friendlyError, hasErrorCode } from '@/lib/errors';
 import { dateKey, depositFor, formatDate, formatDuration, formatTime, formatTRY, toKurus } from '@/lib/format';
 import { fullAddress } from '@/lib/maps';
 import { isDemoBusiness } from '@/lib/demo';
@@ -86,7 +86,7 @@ export default function BookingWizard() {
     setSubmitting(false);
     if (err || !id) {
       toast(friendlyError(err), 'error');
-      if (err?.message?.includes('VEYRA_SLOT_TAKEN')) {
+      if (hasErrorCode(err, 'RANGO_SLOT_TAKEN')) {
         setSlot(null);
         setStep(2);
       }

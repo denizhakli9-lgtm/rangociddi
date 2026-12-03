@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { friendlyError } from '@/lib/errors';
+import { friendlyError, hasErrorCode } from '@/lib/errors';
 import { dateKey, formatDateTime, formatTRY } from '@/lib/format';
 import { isTestPayment } from '@/lib/demo';
 import { useToast } from '@/contexts/ToastContext';
@@ -48,7 +48,7 @@ export function CancelModal({ appt, onClose, onDone, settings }: ModalProps & { 
       : await supabase.rpc('cancel_appointment', { p_appointment: appt.id, p_reason: reason.trim() });
     setBusy(false);
     if (error) {
-      toast(/VEYRA_ALREADY_PAID/.test(error.message ?? '') ? tx('Ödemeniz alınmış ve randevunuz kesinleşmiş; sayfayı yenileyip yeniden deneyin.', 'Your payment went through and the booking is confirmed; refresh and try again.') : friendlyError(error), 'error');
+      toast(hasErrorCode(error, 'RANGO_ALREADY_PAID') ? tx('Ödemeniz alınmış ve randevunuz kesinleşmiş; sayfayı yenileyip yeniden deneyin.', 'Your payment went through and the booking is confirmed; refresh and try again.') : friendlyError(error), 'error');
       onDone();
       return;
     }

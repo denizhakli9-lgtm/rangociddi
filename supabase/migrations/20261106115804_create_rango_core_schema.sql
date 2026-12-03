@@ -1,7 +1,7 @@
 /*
-# VEYRA core schema
+# Rango core schema
 
-Creates every table of the VEYRA booking marketplace together with privacy rules.
+Creates every table of the Rango booking marketplace together with privacy rules.
 
 1. New Tables
 - `profiles` - one per account: role (customer / business / admin), name, phone, gender, location, suspension flag, push token.

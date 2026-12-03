@@ -5,6 +5,54 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 ---
 
+## Veyra adı kaldırıldı, Bolt bağlantısı kesildi (3 Aralık 2026)
+
+"Veyra", projenin Bolt'ta (bolt.new) oluşturulduğu dönemdeki çalışma adıydı. Bundan sonra tek ad **Rango**'dur. Bolt artık kullanılmıyor; depodaki Bolt'a ait dosyalar silindi.
+
+**Canlıda yapılan (veritabanı, 3 Aralık 2026, Supabase bağlantısıyla):** `supabase/migrations/20261203160000_rango_name_in_owner_notifications.sql`.
+- İşletme onay, ret ve askı bildirimleri artık "VEYRA'da yayında" / "VEYRA destek ekibiyle" yerine "Rango'da yayında" / "Rango destek ekibiyle" diyor. Fonksiyonun geri kalanı (kontroller, hata kodları, bildirim türü, başlık, bağlantı) aynı.
+- Daha önce eski adla gönderilmiş 13 bildirim düzeltildi.
+- Supabase'in migration listesindeki ilk dört kaydın adı `create_rango_*` oldu. `supabase/migrations/` içindeki dosyalar da aynı şekilde yeniden adlandırıldı; sürüm numaraları aynı.
+
+**Uygulama ve site (bu değişiklik `main`'e alınınca siteye kendiliğinden, mobil uygulamalara yeni derlemeyle gelir):**
+- Telefonda ya da tarayıcıda saklanan konum ve tanıtım ayarı, ilk açılışta yeni adlara (`rango.location`, `rango.onboarded`) taşınır. Kimse seçtiği konumu kaybetmez, tanıtım ekranları yeniden çıkmaz.
+- Çerez politikası sayfasındaki liste yeni adları gösteriyor.
+- Uygulama, sunucudan gelen hata kodlarını iki ön ekle de (`VEYRA_` ve `RANGO_`) anlar; kendi içinde yalnızca `RANGO_` adlarını kullanır. Eski adın kodda kaldığı tek yer `src/lib/legacyNames.ts` dosyasıdır.
+- Depo: Bolt'a ait `.bolt/config.json`, `.bolt/mcp.json` ve `.bolt/prompt` (Bolt'un yapay zekâ talimatları) silindi. `vite.config.ts` açıklamalarından Bolt çıkarıldı. Eski migration dosyalarının açıklamalarında ve metinlerinde geçen eski ad Rango yapıldı (hata kodları hariç, aşağıya bakın). Bu rehberde Bolt'ta çalışmayı ya da Bolt'tan yayınlamayı anlatan yerler güncellendi. `.bolt/prompt` içindeki kurallardan geçerli olanlar bu rehberde yazılı: satış onayı (6. ve 9. bölüm) ve Supabase anahtarları (0. bölüm).
+
+### Hata kodları: VEYRA_ → RANGO_ (iki adım)
+
+Veritabanı fonksiyonları ve üç PayTR Edge Function'ı (`paytr-token`, `paytr-refund`, `paytr-status`) hataları kısa kodlarla bildirir (ör. `VEYRA_SLOT_TAKEN`); uygulama bu kodu ekrandaki mesaja çevirir ve bazı kodlarda ayrıca bir şey yapar (ör. saat dolmuşsa uygun saatleri yeniler). Mağazalardaki sürümler (Play Store'daki Android 1.45 ve App Store incelemesindeki iOS derlemesi) yalnızca `VEYRA_` ön ekini tanıdığı için ön ek iki adımda değişir. Böylece hiçbir sürüm hata mesajlarını kaybetmez.
+
+**1. adım (bu değişiklik):** Veritabanı ve Edge Function'lar şimdilik `VEYRA_` göndermeye devam eder. Uygulama ve site ikisini de anlar. Eski sürümler etkilenmez.
+
+**2. adım (sonra):**
+- **Ne zaman:** Play Store'daki ve App Store'daki sürümler bu değişikliği içeren sürüm olduktan ve eski sürümler artık kullanılmadıktan sonra. Bunun için yeni Android ve iOS derlemesi, bu değişiklik `main`'e girdikten **sonra** alınmalıdır (bkz. `MOBIL-REHBERI.md`, `APP-STORE-REHBERI.md`). 2. adım erken yapılırsa eski sürümlerde hata mesajlarının yerine genel bir hata mesajı görünür ve koda bağlı davranışlar (ör. saat dolunca saatlerin yenilenmesi) çalışmaz.
+- **Nasıl:**
+  1. `supabase/functions/paytr-token`, `paytr-refund` ve `paytr-status` dosyalarındaki `CODE_PREFIX` sabitini `'RANGO_'` yapın ve üçünü yeniden yayınlayın (`supabase functions deploy paytr-token`, `supabase functions deploy paytr-refund`, `supabase functions deploy paytr-status`; ya da Claude'a Supabase bağlantısıyla yayınlatın). Bunu veritabanından **önce** ya da onunla aynı anda yapın.
+  2. `supabase/bekleyen/rango_error_codes_step2.sql` dosyasını SQL Editor'de çalıştırın (ya da Claude'a Supabase bağlantısıyla uygulatın). Veritabanındaki bütün fonksiyonlarda `VEYRA_` → `RANGO_` yapar. Dosyada doğrulama sorgusu ve geri alma adımları var.
+  3. Depoda kalan `VEYRA_` geçen yerleri `RANGO_` yapın: eski migration dosyaları, bu rehber, `supabase/bekleyen/` içindeki SQL dosyaları ve henüz uygulanmamışsa `supabase/migrations/20261203150000_service_price_ranges.sql`.
+  4. Bir süre sonra (eski kodlu bir sürüm kalmadığında) `src/lib/legacyNames.ts` içindeki uyumluluk kaldırılabilir.
+- **Bu arada yazılan migration'lar:** 2. adımdan **önce** canlıya uygulanan her migration `VEYRA_` kullanmalıdır (2. adım dosyası onları da çevirir). 2. adımdan **sonra** yazılanlar `RANGO_` kullanmalıdır.
+
+### Bolt bağlantısını kesmek için sizin yapmanız gerekenler
+
+Bunlar hesaplarınızda yapılır; buradan yapılamaz.
+1. **Bolt (bolt.new):** projede GitHub ve Supabase bağlantısını kaldırın, sonra projeyi silin. Böylece Bolt'taki eski kod kopyası ve `.env` içindeki anahtarlar orada kalmaz, Bolt'tan `main`'e yanlışlıkla eski kod gönderilemez.
+2. **GitHub:** Settings → Applications → **Installed GitHub Apps** ve **Authorized OAuth Apps** altında Bolt / StackBlitz'i kaldırın.
+3. **Supabase:** Organization settings → OAuth Apps / Authorized apps (ya da Integrations) altında Bolt'u kaldırın.
+4. **Netlify:** 20 Kasım'a kadar site Netlify'dan, Bolt'un yayınlama düğmesiyle sunuluyordu. Bolt'un yayınladığı eski Netlify sitesi hâlâ duruyorsa Netlify hesabından silin; eski adla ve eski kodla açık kalmış olabilir.
+5. **Eski ad kontrolü:** Supabase → Authentication → **Emails** (e-posta şablonları ve gönderen adı) ile, varsa Google giriş ekranındaki uygulama adında "Veyra" kalmadığını kontrol edin.
+
+**`.bolt` klasörü neden duruyor:** Hostinger'daki Node.js uygulamasının kök dizini (root directory) `.bolt` ve bu ayar panelde sonradan değiştirilemiyor. Hostinger siteyi bu klasördeki köprüyle derler (`.bolt/package.json`, `.bolt/hostinger-build.mjs`, `.bolt/package-lock.json`; bkz. 1. bölüm). Klasörün Bolt'la bir bağlantısı yoktur, yalnızca adı o dönemden kalmadır. Bu üç dosya silinirse site derlenemez. Klasörü tamamen kaldırmak için hPanel'de uygulamayı kök dizin boş (ya da `/`) olacak şekilde GitHub'dan yeniden içe aktarın. Yeni derleme başarılı olup site açıldıktan sonra Claude'a söyleyin; `.bolt` klasörü o zaman depodan silinir.
+
+**Eski adın hâlâ geçtiği yerler:**
+- **Git geçmişi:** GitHub'daki eski commit'lerde eski ad ve Bolt dosyaları durur. Geçmiş yeniden yazılmadan silinemez.
+- **`VEYRA_` hata kodları:** 2. adıma kadar veritabanında, üç PayTR Edge Function'ında, eski migration dosyalarında, `supabase/bekleyen/` dosyalarında ve bu rehberde.
+- `src/lib/legacyNames.ts` (uyumluluk için) ve `20261203160000_rango_name_in_owner_notifications.sql` (değiştirdiği eski metinleri anar).
+
+---
+
 ## Yöneticiler işletmelerin hizmet, fiyat, çalışan ve saatlerini düzenleyebilir (3 Aralık 2026) – ✅ YAYINDA
 
 Yönetim → İşletmeler → bir işletmeye dokunun → **Hizmet, fiyat, çalışan ve saatleri düzenle**. İşletme sahibinin kendi ekranları o işletme için açılır:
@@ -141,7 +189,7 @@ Aşağıdaki bölüm geçişten önceki planı ve kontrol listesini olduğu gibi
 6. **Authentication → Emails → Security** altındaki "Password changed" / "Email changed" bildirimleri kapalı (telefon hesaplarının teknik adreslerine posta gitmesin). CAPTCHA kapalı.
 7. **E-posta:** eski projede özel SMTP ya da Türkçe şablon tanımladıysanız aynısını girin. Rate limit, JWT süresi ve oturum ayarlarını da eski projedekiyle eşleyin. Bunlar MCP ile okunamıyor; eski projenin ilgili sayfalarına bakarak kopyalayın.
 8. **Edge Functions → Secrets:** `PAYTR_MERCHANT_ID`, `PAYTR_MERCHANT_KEY`, `PAYTR_MERCHANT_SALT` girilmiş görünüyor (fonksiyonlar anahtar eksik hatası vermiyor). `OPENAI_API_KEY` ile, eski projede varsa `OPENAI_SUPPORT_MODEL`, `SITE_URL`, `SUPPORT_AI_USER_HOURLY` ve `SUPPORT_AI_GLOBAL_DAILY` değerlerini de eski projenin Secrets sayfasından kopyalayın.
-9. **Hostinger:** hPanel → rango.com.tr → Node.js → ortam değişkenlerinde `VITE_SUPABASE_URL` / `SUPABASE_URL` ve anahtar değişkenleri varsa yeni adres ve anahtarla değiştirin ya da silin (silinirse `vite.config.ts` içindeki varsayılan kullanılır). Bolt'taki `.env` ve Bolt'un Supabase bağlantısı için de aynısı geçerli.
+9. **Hostinger:** hPanel → rango.com.tr → Node.js → ortam değişkenlerinde `VITE_SUPABASE_URL` / `SUPABASE_URL` ve anahtar değişkenleri varsa yeni adres ve anahtarla değiştirin ya da silin (silinirse `vite.config.ts` içindeki varsayılan kullanılır).
 
 **Geçiş sırası (yaklaşık 10–15 dakika kesinti):**
 1. Bakım modu `main`'e alınır (`MAINTENANCE_ENABLED = true`). Site yaklaşık 20 saniye içinde bakım ekranına geçer.
@@ -191,17 +239,17 @@ Fonksiyonlar gizli anahtarla veritabanına ulaştı: `paytr-status`, `paytr-toke
 
 ### Sizin yapmanız gerekenler (sırayla)
 
-**1. Site yayını: kendiliğinden.** `rango.com.tr` 22 Kasım 2026'dan beri Hostinger'dan sunuluyor (`platform: hostinger`). Hostinger, GitHub'da `main`'e gelen her değişiklikten sonra siteyi kendiliğinden derleyip yayınlıyor. Bu geçiş `main`'e alındığında site de yeni anahtarla yayınlandı. Bolt'tan ya da Netlify'dan ayrıca yayınlamanız gerekmez.
+**1. Site yayını: kendiliğinden.** `rango.com.tr` 22 Kasım 2026'dan beri Hostinger'dan sunuluyor (`platform: hostinger`). Hostinger, GitHub'da `main`'e gelen her değişiklikten sonra siteyi kendiliğinden derleyip yayınlıyor. Bu geçiş `main`'e alındığında site de yeni anahtarla yayınlandı. Ayrıca bir yerden yayınlamanız gerekmez.
 
 **2. Panellerde kalan eski anahtarı temizleyin (önerilir, zorunlu değil).** Derleme, bir panelde ya da `.env`'de Rango projesinin eski anahtarını görürse durmaz: yerine projenin `sb_publishable_` anahtarını kullanır ve derleme günlüğüne `[rango] UYARI: … eski (legacy) anon anahtarı var` yazar. Yine de karışıklık olmasın diye eski değeri değiştirin:
 - **Hostinger:** hPanel → Web Siteleri → rango.com.tr → Node.js uygulaması → ortam değişkenleri. `VITE_SUPABASE_ANON_KEY` ya da `SUPABASE_ANON_KEY` değeri `eyJ…` ile başlıyorsa yeni anahtarla değiştirin. Hiç tanımlı değilse bir şey yapmanıza gerek yok.
-- **Bolt** (`.env`) ve mobil uygulamayı derlediğiniz bilgisayardaki `.env`: aynı değişikliği yapın. Adres satırı aynı kalır; tırnak ve boşluk koymayın:
+- Mobil uygulamayı derlediğiniz bilgisayardaki `.env`: aynı değişikliği yapın. Adres satırı aynı kalır; tırnak ve boşluk koymayın:
   ```
   VITE_SUPABASE_URL=https://lvpmtvixzfhyndfnyyvn.supabase.co
   VITE_SUPABASE_ANON_KEY=sb_publishable_QYneF84_HqC8NdctqQ1mPA_496aY6Z5
   ```
 - Anahtar Supabase panelinde **Settings → API Keys → "Publishable and secret API keys"** sekmesindeki **Publishable key** değeridir ve gizli değildir; zaten sitenin koduna gömülür. **Secret key'i (`sb_secret_…`) hiçbir yere kopyalamayın.**
-- Bolt'tan Edge Function yayınlamadan önce Bolt'taki kodun son `main` olduğundan emin olun. Eski bir kopya yayınlanırsa fonksiyonlar eski anahtar değişkenlerine döner ve eski anahtarlar kapanınca çalışmaz.
+- Edge Function'ları her zaman GitHub'daki son `main`'den yayınlayın. Eski bir kopya yayınlanırsa fonksiyonlar eski anahtar değişkenlerine döner ve eski anahtarlar kapanınca çalışmaz.
 
 **3. Canlı siteyi doğrulayın.**
 - Paketteki anahtarı kontrol edin. Şu komut site dosyasının adını verir:
@@ -243,7 +291,7 @@ from logs where source = 'edge_logs' group by anahtar, kaynak order by istek des
 
 ## 1. Hostinger'a yükleme (site kodu)
 
-> **Not (23 Kasım 2026):** `rango.com.tr` artık **Hostinger**'dan sunuluyor (sunucu yanıtında `platform: hostinger`). GitHub'da `main`'e gelen her değişiklik birkaç saniye içinde kendiliğinden derlenip yayınlanıyor. 22 Kasım'da birleştirilen bir değişiklik yaklaşık 20 saniye sonra canlıdaydı. 20 Kasım'a kadar site Netlify'dan, Bolt'un yayınlama düğmesiyle sunuluyordu.
+> **Not (23 Kasım 2026):** `rango.com.tr` artık **Hostinger**'dan sunuluyor (sunucu yanıtında `platform: hostinger`). GitHub'da `main`'e gelen her değişiklik birkaç saniye içinde kendiliğinden derlenip yayınlanıyor. 22 Kasım'da birleştirilen bir değişiklik yaklaşık 20 saniye sonra canlıdaydı. 20 Kasım'a kadar site Netlify'dan, Bolt'un yayınlama düğmesiyle sunuluyordu; Bolt artık kullanılmıyor (bkz. en üstteki bölüm).
 
 1. hPanel → **Web Siteleri → rango.com.tr → Node.js** bölümüne girin.
 2. Bu zip dosyasını yükleyin ve **Ayarlar ve yeniden dağıtma** ile yeniden dağıtın.
@@ -254,7 +302,7 @@ from logs where source = 'edge_logs' group by anahtar, kaynak order by istek des
    - Node sürümü: **22.x** (en az 20.19)
    - Kök dizin (Root directory): **boş** ya da `/` (depo kökü). Bu alan yalnızca uygulama oluşturulurken (içe aktarılırken) seçilebilir.
 
-   > **Git ile dağıtım notu:** Kök dizin `.bolt` olarak kalırsa `.bolt/package.json` köprüsü devreye girer: Hostinger derlemeyi `.bolt` içinde başlattığında asıl projeyi depo kökünde kurup derler ve çıktıyı `.bolt/dist` klasörüne koyar. Kalıcı çözüm, uygulamayı kök dizin boş (ya da `/`) olacak şekilde GitHub'dan yeniden içe aktarmaktır.
+   > **Git ile dağıtım notu:** Kök dizin `.bolt` olarak kalırsa `.bolt/package.json` köprüsü devreye girer: Hostinger derlemeyi `.bolt` içinde başlattığında asıl projeyi depo kökünde kurup derler ve çıktıyı `.bolt/dist` klasörüne koyar. Klasörün adı Bolt döneminden kalmadır; içinde yalnızca bu köprünün dosyaları var. Kalıcı çözüm, uygulamayı kök dizin boş (ya da `/`) olacak şekilde GitHub'dan yeniden içe aktarmaktır.
    >
    > - Supabase ayarları şu sırayla okunur: `.env` dosyası ya da `VITE_SUPABASE_URL` + `VITE_SUPABASE_PUBLISHABLE_KEY` (eski adıyla `VITE_SUPABASE_ANON_KEY`) ortam değişkenleri → Hostinger'ın "Veritabanı bağla → Supabase" sihirbazının yazdığı `SUPABASE_URL` + `SUPABASE_PUBLISHABLE_KEY` (ya da `SUPABASE_ANON_KEY`) → `vite.config.ts` içindeki varsayılan (herkese açık) değerler. Adres ve anahtar her zaman birlikte verilmelidir.
    > - Anahtar projenin `sb_publishable_` ile başlayan yayınlanabilir anahtarı olmalıdır. Rango projesinin eski (legacy) anon anahtarı verilmişse derleme yerine `vite.config.ts` içindeki yayınlanabilir anahtarı kullanır ve uyarı yazar. Başka bir projenin eski anahtarı, gizli (`sb_secret_` / `service_role`) anahtar ya da tanınmayan bir değer verilirse derleme durur ve hangi değişkenin düzeltileceğini yazar. Hostinger sihirbazı eski anon anahtarını yazmışsa ortam değişkenini `sb_publishable_` anahtarıyla değiştirin (bkz. 0. bölüm).
@@ -305,7 +353,7 @@ Bu güncelleme şunları yaptı:
 
 Dosya: `supabase/functions/support-ai/index.ts`. Supabase bağlantısı üzerinden yayınlandı (giriş kontrolü `verify_jwt` açık). Son sürüm **v8**: 22 Kasım 2026'da yeni API anahtarlarına geçirildi (bkz. 0. bölüm).
 Yayındaki kodun bu dosyayla birebir aynı olduğu doğrulandı ve fonksiyonun çalıştığı test edildi. Tekrar yayınlamanıza gerek yok.
-İleride kodu değiştirirseniz `supabase functions deploy support-ai` ile (veya Bolt üzerinden, Bolt'taki kod son `main` ise) yeniden yayınlayın.
+İleride kodu değiştirirseniz son `main`'den `supabase functions deploy support-ai` ile (ya da Claude'a Supabase bağlantısıyla) yeniden yayınlayın.
 
 > **Açık sorun (26 Kasım 2026): destek asistanı yanıt veremiyor.** İki neden vardı:
 > 1. `OPENAI_SUPPORT_MODEL` gizli değişkeninde model adı yerine `key_` ile başlayan bir değer duruyordu, OpenAI de `404 model_not_found` döndürüyordu. Kod artık model adına benzemeyen değeri yok sayıp varsayılan `gpt-6-luna`'yı kullanıyor (support-ai v10). `gpt-4o-mini` 14 Ocak 2027'de kapanacağı için varsayılan değiştirildi. Supabase → Edge Functions → Secrets'ta `OPENAI_SUPPORT_MODEL`'i silin ya da bir model adı yazın. Oradaki `key_…` değerinin ne olduğunu da kontrol edin: yanlış yere yapıştırılmış bir anahtar ya da kimlikse ilgili yerde yenileyin.
@@ -412,7 +460,7 @@ Kaporalar **PayTR iFrame API** ile alınır. Müşteri kart bilgisini PayTR'nin 
 1. `supabase/migrations/…_record_sale_consent.sql` (onay tablosu ve kayıt fonksiyonu). Yeni site yayınlanmadan **önce** uygulanır ve eski siteyi etkilemez. Kontrol sorgusu `true` döndürmeli:
    `select to_regclass('public.sale_consents') is not null and to_regprocedure('public.record_sale_consent(uuid,text,text)') is not null;`
 2. `supabase/bekleyen/require_sale_consent_for_payment.sql` (onaysız ödemeyi reddetme). Aşağıdakilerin **hepsi** doğrulandıktan sonra uygulanır. Erken uygulanırsa eski kodla açılmış ödeme ekranlarında ödemeler "Bir sorun oluştu" hatasıyla durur.
-   - Site yeni kodla yayınlandı: Bolt'taki proje GitHub'daki son `main`'i içeriyor ve Bolt'tan yayınlandı (Netlify). Site Hostinger'dan sunuluyorsa hPanel → Node.js'teki son derleme başarılı olmalı. Yayın veya derleme hata verirse eski site yayında kalır; o durumda 2. adımı uygulamayın.
+   - Site yeni kodla yayınlandı: hPanel → Node.js'teki son derleme (GitHub'daki son `main`'den) başarılı olmalı. Derleme hata verirse eski site yayında kalır; o durumda 2. adımı uygulamayın.
    - Komut satırından kontrol: `curl -s https://rango.com.tr/ | grep -o 'assets/index-[A-Za-z0-9_-]*\.js'` komutunun verdiği dosyada (`curl -s https://rango.com.tr/assets/<dosya> | grep -c satis-sozlesmesi`) sonuç en az 1 olmalı (eski sitede 0).
    - Gizli pencerede `https://rango.com.tr/yasal/satis-sozlesmesi` açılmalı. Başlık "Mesafeli Hizmet Satış Sözleşmesi ve Satış Onayı" olmalı, özette "Sürüm: 2026-11-20" yazmalı. Eski site bu adresi KVKK Aydınlatma Metni'ne yönlendirir. Sayfanın altında PAYTR cümlesi ve www.paytr.com bağlantısı olmalı.
    - Deneme müşteri hesabıyla, kendi deneme işletmenizde bir test ödemesi yapın (gerçek bir işletmeye bildirim gitmesin). "Satış onayı" kutusu görünmeli ve ödeme tamamlanmalı. `select appointment_id, sale_terms_version, consent_locale, payment_mode, accepted_at from sale_consents order by accepted_at desc limit 1;` sorgusu bu randevuyu göstermeli. Ardından randevuyu iptal edin.
@@ -420,7 +468,7 @@ Kaporalar **PayTR iFrame API** ile alınır. Müşteri kart bilgisini PayTR'nin 
    - Dağıtılmış bir mobil uygulama varsa o da satış onayını içeren koddan derlenmiş olmalı. Uygulama site kodunu kendi içinde taşır (`capacitor.config.ts` → `webDir: 'dist'`); eski koddan derlenmiş bir uygulama 2. adımdan sonra ödeme yapamaz.
 
    Uyguladıktan sonra test ödemesini bir kez daha yapın; ödeme tamamlanmalı. Ardından dosyayı, Supabase'in kaydettiği sürüm numarasıyla `supabase/migrations/` klasörüne taşıyın.
-- **Geri alma:** 2. adım uygulandıktan sonra site satış onayı olmayan eski bir sürüme döndürülecekse önce 2. adımı geri alın. Bu durumlar: Netlify'da (veya Hostinger'da) eski bir dağıtımı yeniden yayınlamak, GitHub'da geri almak ya da Bolt'tan eski kodu yayınlamak. Geri alma adımları dosyanın başındaki "Rollback" notundadır. Geri alınmazsa bütün ödemeler durur.
+- **Geri alma:** 2. adım uygulandıktan sonra site satış onayı olmayan eski bir sürüme döndürülecekse önce 2. adımı geri alın. Bu durumlar: Hostinger'da eski bir dağıtımı yeniden yayınlamak ya da GitHub'da geri almak. Geri alma adımları dosyanın başındaki "Rollback" notundadır. Geri alınmazsa bütün ödemeler durur.
 - **Not:** `20261114200000_rango_security_hardening.sql` yeniden çalıştırılırsa `pay_deposit` satış onayı kontrolü olmadan eski haline döner. O durumda 2. adım dosyasını hemen ardından yeniden çalıştırın.
 
 **PayTR veya banka belge isterse (md. 6.4 ve 7.3: 2 iş günü içinde):** Supabase SQL Editor'de aşağıdaki sorguyu randevu koduyla çalıştırın. Sonucu, o sürümdeki sözleşme metniyle birlikte gönderin. O sürümün metni, GitHub'da `src/pages/legal/legalContent.ts` ve `src/lib/legal.ts` dosyalarının o tarihteki halidir.
@@ -558,12 +606,13 @@ Aşağıdakiler bilinmediği için sayfalarda **yazılmadı**; karar verirseniz 
 
 ---
 
-## 9. Bolt'ta çalışmaya devam edecekseniz
+## 9. Kodda değişiklik yaparken (Bolt artık kullanılmıyor)
 
-Bu zip'i Bolt projenize **içe aktarın**. Aksi halde Bolt'taki eski kod, bu düzeltmelerin üzerine yazılır.
+Bolt bağlantısı kesildi (bkz. en üstteki bölüm). Kod yalnızca GitHub'daki depoda değişir; `main`'e gelen her değişikliği Hostinger kendiliğinden yayınlar. Bolt'ta eski bir kopya kaldıysa ondan `main`'e kayıt göndermeyin ve ondan yayınlamayın: eski kod bu düzeltmelerin üzerine yazılır.
 
-Bolt'taki her kayıt ("update from bolt") doğrudan `main` dalına gider. Site ise Bolt'un yayınlama düğmesiyle (Netlify) güncellenir. Satış onayı `main`'e alındıktan sonra Bolt'ta değişiklik yapmadan ya da yayınlamadan önce projede şunların olduğunu kontrol edin:
-- `src/pages/customer/booking/Payment.tsx` içinde `record_sale_consent`
+Ödeme ekranında değişiklik yaparken şunların yerinde kaldığını kontrol edin:
+- `src/pages/customer/booking/Payment.tsx` içinde `record_sale_consent` (hem `pay_deposit`'ten hem PayTR ödeme sayfası açılmadan önce çağrılır)
 - `src/lib/legal.ts` içinde `PAYMENT_PROVIDER`
+- `src/components/legal/LegalFooter.tsx` içinde PAYTR cümlesi ve www.paytr.com bağlantısı (PayTR sözleşmesi md. 7.2 ve 10.3)
 
-Bunlar yoksa önce GitHub'daki son `main`'i Bolt'a alın. Veritabanının 2. adımı uygulandıktan sonra ödeme ekranındaki satış onayı kaldırılırsa bütün ödemeler durur.
+Veritabanının 2. adımı uygulandıktan sonra ödeme ekranındaki satış onayı kaldırılırsa bütün ödemeler durur.

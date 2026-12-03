@@ -5,7 +5,7 @@ import { useT } from '@/i18n/I18nProvider';
 import { BrandMark, WordMark } from '@/components/ui/Brand';
 import { ProfileLoadError } from '@/components/layout/RequireAuth';
 
-export const ONBOARDED_KEY = 'veyra.onboarded';
+export const ONBOARDED_KEY = 'rango.onboarded';
 
 // Storage can throw when site data is blocked (Safari Lockdown, strict
 // enterprise policies); the app must keep navigating either way.

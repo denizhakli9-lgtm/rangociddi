@@ -2,7 +2,7 @@
 # Exclude anonymous sign-in sessions from member policies
 
 1. Purpose
-- Supabase "anonymous sign-in" sessions run as the `authenticated` role. VEYRA does not
+- Supabase "anonymous sign-in" sessions run as the `authenticated` role. Rango does not
   use anonymous sign-ins, but the policies below did not explicitly reject such sessions.
 - Each listed policy's USING clause is now ANDed with a check that the session JWT is not
   anonymous, so only real registered accounts satisfy them.

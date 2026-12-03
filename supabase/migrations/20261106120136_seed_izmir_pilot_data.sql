@@ -1,7 +1,7 @@
 /*
 # İzmir pilot data
 
-1. The 10 VEYRA service categories with icons and images.
+1. The 10 Rango service categories with icons and images.
 2. 20 sample İzmir partner businesses (approved, platform-managed: no owner account yet),
    each with category-specific services and prices (TRY), 3 staff members who perform every service,
    and weekly working hours (Mon-Sat 09:00-20:00 with a 13:00-14:00 break; spa/massage also open Sunday).
@@ -66,7 +66,7 @@ BEGIN
       auto_confirm, status, is_verified, is_featured)
     VALUES (NULL, (SELECT id FROM categories WHERE slug = b.cat), b.name, b.slug, b.descr,
       '+90 232 ' || lpad((400 + v_idx)::text, 3, '0') || ' ' || lpad((v_idx * 37 % 100)::text, 2, '0') || ' ' || lpad((v_idx * 53 % 100)::text, 2, '0'),
-      b.slug || '@veyra.app', b.address, b.district, 'İzmir', b.lat, b.lng, v_imgs[1], v_imgs,
+      b.slug || '@rango.com.tr', b.address, b.district, 'İzmir', b.lat, b.lng, v_imgs[1], v_imgs,
       b.gender, b.dtype, b.dval, b.chours, b.auto, 'approved', true, b.featured)
     ON CONFLICT (slug) DO NOTHING;
 

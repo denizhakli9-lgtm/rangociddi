@@ -20,6 +20,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const encoder = new TextEncoder();
 
 /**
+ * Prefix of every error code this function sends.
+ * Step 2 of the error-code rename (YAYINLAMA-REHBERI.md): change to 'RANGO_' and redeploy.
+ */
+const CODE_PREFIX = 'VEYRA_';
+
+/**
  * The project's `default` publishable or secret API key. Supabase gives every Edge Function its API keys as JSON
  * objects keyed by key name (SUPABASE_PUBLISHABLE_KEYS, SUPABASE_SECRET_KEYS). The legacy JWT-based SUPABASE_ANON_KEY
  * and SUPABASE_SERVICE_ROLE_KEY are deliberately not used, not even as a fallback: they stop working once the legacy
@@ -54,29 +60,29 @@ Deno.serve(async (req: Request) => {
   const reply = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   if (req.method === 'OPTIONS') return new Response(null, { status: 200, headers: corsHeaders });
-  if (req.method !== 'POST') return reply({ error: 'VEYRA_INVALID_INPUT' }, 405);
+  if (req.method !== 'POST') return reply({ error: `${CODE_PREFIX}INVALID_INPUT` }, 405);
 
   try {
     const merchantId = Deno.env.get('PAYTR_MERCHANT_ID')?.trim();
     const merchantKey = Deno.env.get('PAYTR_MERCHANT_KEY')?.trim();
     const merchantSalt = Deno.env.get('PAYTR_MERCHANT_SALT')?.trim();
-    if (!merchantId || !merchantKey || !merchantSalt) return reply({ error: 'VEYRA_PROVIDER_REQUIRED' }, 503);
+    if (!merchantId || !merchantKey || !merchantSalt) return reply({ error: `${CODE_PREFIX}PROVIDER_REQUIRED` }, 503);
 
     const client = createClient(Deno.env.get('SUPABASE_URL')!, supabaseKey('SUPABASE_PUBLISHABLE_KEYS'), {
       global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
     });
     const { data: auth, error: authError } = await client.auth.getUser();
-    if (authError || !auth.user || auth.user.is_anonymous) return reply({ error: 'VEYRA_AUTH_REQUIRED' }, 401);
+    if (authError || !auth.user || auth.user.is_anonymous) return reply({ error: `${CODE_PREFIX}AUTH_REQUIRED` }, 401);
 
     const body = await req.json().catch(() => null) as { appointment?: unknown } | null;
     const appointment = typeof body?.appointment === 'string' ? body.appointment : '';
-    if (!UUID.test(appointment)) return reply({ error: 'VEYRA_INVALID_INPUT' }, 400);
+    if (!UUID.test(appointment)) return reply({ error: `${CODE_PREFIX}INVALID_INPUT` }, 400);
 
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, supabaseKey('SUPABASE_SECRET_KEYS'));
     const { data: orders, error: ordersError } = await admin.rpc('paytr_orders_to_check', { p_user: auth.user.id, p_appointment: appointment });
     if (ordersError) {
       console.error('paytr-status: orders_to_check failed', ordersError);
-      return reply({ error: 'VEYRA_PAYMENT_PROVIDER' }, 500);
+      return reply({ error: `${CODE_PREFIX}PAYMENT_PROVIDER` }, 500);
     }
 
     let result = 'pending';
@@ -118,6 +124,6 @@ Deno.serve(async (req: Request) => {
     return reply({ result });
   } catch (err) {
     console.error('paytr-status: unexpected error', err);
-    return reply({ error: 'VEYRA_PAYMENT_PROVIDER' }, 500);
+    return reply({ error: `${CODE_PREFIX}PAYMENT_PROVIDER` }, 500);
   }
 });

@@ -42,29 +42,39 @@ async function hmacBase64(key: string, message: string): Promise<string> {
   return btoa(String.fromCharCode(...signature));
 }
 
-const codeOf = (message: string | undefined) => message?.match(/VEYRA_[A-Z0-9_]+/)?.[0];
+/**
+ * Prefix of every error code this function sends.
+ * Step 2 of the error-code rename (YAYINLAMA-REHBERI.md): change to 'RANGO_' and redeploy.
+ */
+const CODE_PREFIX = 'VEYRA_';
+/**
+ * An error code in a database error message; it is forwarded as received. RANGO_ codes are accepted too, so in
+ * step 2 the database can switch first and this function after it.
+ */
+const DB_CODE = new RegExp(`(?:RANGO_|${CODE_PREFIX})[A-Z0-9_]+`);
+const codeOf = (message: string | undefined) => message?.match(DB_CODE)?.[0];
 
 Deno.serve(async (req: Request) => {
   const reply = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   if (req.method === 'OPTIONS') return new Response(null, { status: 200, headers: corsHeaders });
-  if (req.method !== 'POST') return reply({ error: 'VEYRA_INVALID_INPUT' }, 405);
+  if (req.method !== 'POST') return reply({ error: `${CODE_PREFIX}INVALID_INPUT` }, 405);
 
   try {
     const merchantId = Deno.env.get('PAYTR_MERCHANT_ID')?.trim();
     const merchantKey = Deno.env.get('PAYTR_MERCHANT_KEY')?.trim();
     const merchantSalt = Deno.env.get('PAYTR_MERCHANT_SALT')?.trim();
-    if (!merchantId || !merchantKey || !merchantSalt) return reply({ error: 'VEYRA_PROVIDER_REQUIRED' }, 503);
+    if (!merchantId || !merchantKey || !merchantSalt) return reply({ error: `${CODE_PREFIX}PROVIDER_REQUIRED` }, 503);
 
     const userClient = createClient(Deno.env.get('SUPABASE_URL')!, supabaseKey('SUPABASE_PUBLISHABLE_KEYS'), {
       global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
     });
     const { data: auth, error: authError } = await userClient.auth.getUser();
-    if (authError || !auth.user || auth.user.is_anonymous) return reply({ error: 'VEYRA_AUTH_REQUIRED' }, 401);
+    if (authError || !auth.user || auth.user.is_anonymous) return reply({ error: `${CODE_PREFIX}AUTH_REQUIRED` }, 401);
 
     const body = await req.json().catch(() => null) as { request?: unknown; note?: unknown } | null;
     const request = typeof body?.request === 'string' ? body.request : '';
-    if (!UUID.test(request)) return reply({ error: 'VEYRA_INVALID_INPUT' }, 400);
+    if (!UUID.test(request)) return reply({ error: `${CODE_PREFIX}INVALID_INPUT` }, 400);
     const note = typeof body?.note === 'string' ? body.note.slice(0, 500) : '';
 
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, supabaseKey('SUPABASE_SECRET_KEYS'));
@@ -73,7 +83,7 @@ Deno.serve(async (req: Request) => {
     if (beginError) {
       const code = codeOf(beginError.message);
       if (!code) console.error('paytr-refund: begin failed', beginError);
-      return reply({ error: code ?? 'VEYRA_REFUND_PROVIDER' }, code ? 400 : 500);
+      return reply({ error: code ?? `${CODE_PREFIX}REFUND_PROVIDER` }, code ? 400 : 500);
     }
 
     if (refund.status !== 'sent') {
@@ -89,7 +99,7 @@ Deno.serve(async (req: Request) => {
         }).catch(() => null);
         const status = await statusResponse?.json().catch(() => null) as { status?: string; returns?: unknown } | null;
         if (!status || (status.status !== 'success' && status.status !== 'error')) {
-          return reply({ error: 'VEYRA_REFUND_UNKNOWN' }, 502);
+          return reply({ error: `${CODE_PREFIX}REFUND_UNKNOWN` }, 502);
         }
         alreadyAccepted = Array.isArray(status.returns)
           && status.returns.some((r) => typeof r === 'object' && r !== null && (r as { reference_no?: unknown }).reference_no === refund.reference_no);
@@ -115,20 +125,20 @@ Deno.serve(async (req: Request) => {
         } catch (err) {
           // Unknown outcome (timeout / network): keep the attempt as "sending"; a retry checks PayTR first.
           console.error('paytr-refund: iade request failed', refund.merchant_oid, err);
-          return reply({ error: 'VEYRA_REFUND_UNKNOWN' }, 502);
+          return reply({ error: `${CODE_PREFIX}REFUND_UNKNOWN` }, 502);
         }
         if (result?.status !== 'success') {
           const detail = [result?.err_no, result?.err_msg].filter(Boolean).join(' - ') || 'PayTR iade isteğini kabul etmedi';
           console.error('paytr-refund: PayTR refused the refund', refund.merchant_oid, detail);
           await admin.rpc('paytr_refund_finish', { p_request: request, p_sent: false, p_error: detail });
-          return reply({ error: 'VEYRA_REFUND_PROVIDER', detail }, 502);
+          return reply({ error: `${CODE_PREFIX}REFUND_PROVIDER`, detail }, 502);
         }
       }
 
       const { error: finishError } = await admin.rpc('paytr_refund_finish', { p_request: request, p_sent: true, p_error: null });
       if (finishError) {
         console.error('paytr-refund: finish failed after PayTR accepted the refund', request, finishError);
-        return reply({ error: 'VEYRA_REFUND_UNKNOWN', refunded: true }, 500);
+        return reply({ error: `${CODE_PREFIX}REFUND_UNKNOWN`, refunded: true }, 500);
       }
     }
 
@@ -136,11 +146,11 @@ Deno.serve(async (req: Request) => {
     const { error: resolveError } = await userClient.rpc('admin_resolve_refund', { p_request: request, p_approve: true, p_note: note });
     if (resolveError) {
       console.error('paytr-refund: resolve failed after the PayTR refund', request, resolveError);
-      return reply({ error: codeOf(resolveError.message) ?? 'VEYRA_REFUND_UNKNOWN', refunded: true }, 500);
+      return reply({ error: codeOf(resolveError.message) ?? `${CODE_PREFIX}REFUND_UNKNOWN`, refunded: true }, 500);
     }
     return reply({ ok: true, test: refund.test_mode === true });
   } catch (err) {
     console.error('paytr-refund: unexpected error', err);
-    return reply({ error: 'VEYRA_REFUND_UNKNOWN' }, 500);
+    return reply({ error: `${CODE_PREFIX}REFUND_UNKNOWN` }, 500);
   }
 });

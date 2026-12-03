@@ -149,7 +149,7 @@ export default function Register() {
       }
       setLoading(false);
       // The database refuses a phone sign-up whose number and login address disagree (handle_new_user).
-      setFormError(usePhone && /database error saving new user/i.test(error.message) ? t.errors.VEYRA_PHONE_LOGIN_INVALID : friendlyError(error));
+      setFormError(usePhone && /database error saving new user/i.test(error.message) ? t.errors.RANGO_PHONE_LOGIN_INVALID : friendlyError(error));
       return;
     }
 

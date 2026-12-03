@@ -6,7 +6,7 @@ import { useAsync } from '@/lib/useAsync';
 import { BUSINESS_LIST_COLUMNS, fetchCategories } from '@/lib/api';
 import { claimBusinessReferral, clearStoredReferralCode, normalizeReferralCode, REFERRAL_CODE_PATTERN, storedReferralCode } from '@/lib/fieldAgent';
 import { slugify } from '@/lib/format';
-import { friendlyError } from '@/lib/errors';
+import { friendlyError, hasErrorCode } from '@/lib/errors';
 import { acceptsBusinesses, areaAt, cityByName, cityOrDefault, findCityDistrict } from '@/lib/cities';
 import { formatTrPhone, isPhone } from '@/lib/validation';
 import { isReservedEmail } from '@/lib/phoneLogin';
@@ -225,7 +225,7 @@ export default function CreateBusiness({ onCreated }: { onCreated: (b: Business)
           clearStoredReferralCode();
         } catch (refErr) {
           // A code the server does not know will not start working later: forget it.
-          if (/VEYRA_INVALID_CODE/.test(String((refErr as { message?: unknown })?.message ?? ''))) clearStoredReferralCode();
+          if (hasErrorCode(refErr, 'RANGO_INVALID_CODE')) clearStoredReferralCode();
           toast(`Referans kodu eklenemedi: ${friendlyError(refErr)}`, 'error');
         }
       }

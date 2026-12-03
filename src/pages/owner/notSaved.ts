@@ -4,4 +4,4 @@
  * Passed to friendlyError so it shows "Kayıt bulunamadı veya erişim yetkiniz yok." instead of a
  * success message.
  */
-export const NOT_SAVED = { message: 'VEYRA_NOT_FOUND' } as const;
+export const NOT_SAVED = { message: 'RANGO_NOT_FOUND' } as const;

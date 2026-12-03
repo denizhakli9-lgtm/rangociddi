@@ -16,6 +16,17 @@ const corsHeaders = {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SITE_URL = (Deno.env.get('SITE_URL') || 'https://rango.com.tr').replace(/\/+$/, '');
 
+/**
+ * Prefix of every error code this function sends.
+ * Step 2 of the error-code rename (YAYINLAMA-REHBERI.md): change to 'RANGO_' and redeploy.
+ */
+const CODE_PREFIX = 'VEYRA_';
+/**
+ * An error code in a database error message; it is forwarded as received. RANGO_ codes are accepted too, so in
+ * step 2 the database can switch first and this function after it.
+ */
+const DB_CODE = new RegExp(`(?:RANGO_|${CODE_PREFIX})[A-Z0-9_]+`);
+
 const encoder = new TextEncoder();
 
 /**
@@ -79,7 +90,7 @@ Deno.serve(async (req: Request) => {
   const reply = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   if (req.method === 'OPTIONS') return new Response(null, { status: 200, headers: corsHeaders });
-  if (req.method !== 'POST') return reply({ error: 'VEYRA_INVALID_INPUT' }, 405);
+  if (req.method !== 'POST') return reply({ error: `${CODE_PREFIX}INVALID_INPUT` }, 405);
 
   try {
     const merchantId = Deno.env.get('PAYTR_MERCHANT_ID')?.trim();
@@ -87,24 +98,24 @@ Deno.serve(async (req: Request) => {
     const merchantSalt = Deno.env.get('PAYTR_MERCHANT_SALT')?.trim();
     if (!merchantId || !merchantKey || !merchantSalt) {
       console.error('paytr-token: PayTR secrets are missing');
-      return reply({ error: 'VEYRA_PROVIDER_REQUIRED' }, 503);
+      return reply({ error: `${CODE_PREFIX}PROVIDER_REQUIRED` }, 503);
     }
 
     const client = createClient(Deno.env.get('SUPABASE_URL')!, supabaseKey('SUPABASE_PUBLISHABLE_KEYS'), {
       global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
     });
     const { data: auth, error: authError } = await client.auth.getUser();
-    if (authError || !auth.user || auth.user.is_anonymous) return reply({ error: 'VEYRA_AUTH_REQUIRED' }, 401);
+    if (authError || !auth.user || auth.user.is_anonymous) return reply({ error: `${CODE_PREFIX}AUTH_REQUIRED` }, 401);
 
     const body = await req.json().catch(() => null) as { appointment?: unknown; platform?: unknown; lang?: unknown } | null;
     const appointment = typeof body?.appointment === 'string' ? body.appointment : '';
-    if (!UUID.test(appointment)) return reply({ error: 'VEYRA_INVALID_INPUT' }, 400);
+    if (!UUID.test(appointment)) return reply({ error: `${CODE_PREFIX}INVALID_INPUT` }, 400);
     const native = body?.platform === 'app';
     // PayTR's payment and 3-D Secure pages exist in Turkish and English.
     const lang = body?.lang === 'en' ? 'en' : 'tr';
 
     const userIp = clientIp(req);
-    if (!userIp) return reply({ error: 'VEYRA_PAYMENT_PROVIDER' }, 400);
+    if (!userIp) return reply({ error: `${CODE_PREFIX}PAYMENT_PROVIDER` }, 400);
 
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, supabaseKey('SUPABASE_SECRET_KEYS'));
 
@@ -125,7 +136,7 @@ Deno.serve(async (req: Request) => {
         p_oid: prev.merchant_oid, p_success: true, p_amount_kurus: prev.amount_kurus, p_reason: 'durum-sorgu',
         p_test: String(status.test_mode ?? '') === '1',
       });
-      if (applied === 'paid' || applied === 'duplicate') return reply({ error: 'VEYRA_ALREADY_PAID' }, 409);
+      if (applied === 'paid' || applied === 'duplicate') return reply({ error: `${CODE_PREFIX}ALREADY_PAID` }, 409);
     }
 
     const merchantOid = newMerchantOid();
@@ -133,15 +144,15 @@ Deno.serve(async (req: Request) => {
       p_user: auth.user.id, p_appointment: appointment, p_oid: merchantOid,
     });
     if (orderError) {
-      const code = orderError.message?.match(/VEYRA_[A-Z0-9_]+/)?.[0];
+      const code = orderError.message?.match(DB_CODE)?.[0];
       if (!code) console.error('paytr-token: begin_order failed', orderError);
-      return reply({ error: code ?? 'VEYRA_PAYMENT_PROVIDER' }, code ? 400 : 500);
+      return reply({ error: code ?? `${CODE_PREFIX}PAYMENT_PROVIDER` }, code ? 400 : 500);
     }
 
     // PayTR needs the payer's real name and phone (fraud checks, disputes); nothing is invented.
     const userName = clean(order.full_name, 60);
     const userPhone = clean(order.phone, 20);
-    if (!userName || !userPhone) return reply({ error: 'VEYRA_PROFILE_INCOMPLETE' }, 400);
+    if (!userName || !userPhone) return reply({ error: `${CODE_PREFIX}PROFILE_INCOMPLETE` }, 400);
 
     const amount = String(order.amount_kurus);
     const testMode = order.test_mode ? '1' : '0';
@@ -198,12 +209,12 @@ Deno.serve(async (req: Request) => {
     const result = await response.json().catch(() => null) as { status?: string; token?: string; reason?: string } | null;
     if (!response.ok || result?.status !== 'success' || !result.token) {
       console.error('paytr-token: PayTR refused the token request', response.status, result?.reason ?? result);
-      return reply({ error: 'VEYRA_PAYMENT_PROVIDER' }, 502);
+      return reply({ error: `${CODE_PREFIX}PAYMENT_PROVIDER` }, 502);
     }
 
     return reply({ token: result.token, url: `https://www.paytr.com/odeme/guvenli/${result.token}`, test: order.test_mode === true });
   } catch (err) {
     console.error('paytr-token: unexpected error', err);
-    return reply({ error: 'VEYRA_PAYMENT_PROVIDER' }, 500);
+    return reply({ error: `${CODE_PREFIX}PAYMENT_PROVIDER` }, 500);
   }
 });

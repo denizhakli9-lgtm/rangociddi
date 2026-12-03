@@ -1208,7 +1208,7 @@ GRANT EXECUTE ON FUNCTION public.delete_my_account() TO authenticated;
 
 -- Erased accounts get no new notification rows (a later 'complete', refund resolution or
 -- expiry would otherwise rebuild booking context on the anonymised profile). Same signature
--- and behaviour as in 20261106115823_create_veyra_triggers.sql otherwise.
+-- and behaviour as in 20261106115823_create_rango_triggers.sql otherwise.
 CREATE OR REPLACE FUNCTION public.notify(p_user uuid, p_type text, p_title text, p_body text, p_link text)
 RETURNS void
 LANGUAGE plpgsql

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Clock, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { supportAction } from '@/lib/support';
-import { friendlyError } from '@/lib/errors';
+import { friendlyError, hasErrorCode } from '@/lib/errors';
 import { formatDate } from '@/lib/format';
 import { useAsync } from '@/lib/useAsync';
 import { useAuth } from '@/contexts/AuthContext';
@@ -18,7 +18,7 @@ function isMissingFunction(err: { code?: string; message?: string } | null): boo
   return err.code === 'PGRST202' || err.code === '42883' || /could not find the function|does not exist/i.test(err.message ?? '');
 }
 
-const ERROR_CODES = ['VEYRA_ACTIVE_APPOINTMENTS', 'VEYRA_OPEN_REFUND', 'VEYRA_FORBIDDEN'] as const;
+const ERROR_CODES = ['RANGO_ACTIVE_APPOINTMENTS', 'RANGO_OPEN_REFUND', 'RANGO_FORBIDDEN'] as const;
 
 /** Pending in-app deletion request of a business or admin account (account_deletion_requests). */
 interface DeletionRequest { id: string; created_at: string; due_at: string }
@@ -96,12 +96,12 @@ export function DeleteAccount({ profile }: { profile: Profile }) {
           navigate('/kesfet', { replace: true });
           return;
         }
-        const code = ERROR_CODES.find((k) => rpcError.message?.includes(k));
-        if (code && code !== 'VEYRA_FORBIDDEN') {
+        const code = ERROR_CODES.find((k) => hasErrorCode(rpcError, k));
+        if (code && code !== 'RANGO_FORBIDDEN') {
           setError(dict().errors[code]);
           return;
         }
-        if (!isMissingFunction(rpcError) && code !== 'VEYRA_FORBIDDEN') {
+        if (!isMissingFunction(rpcError) && code !== 'RANGO_FORBIDDEN') {
           setError(friendlyError(rpcError));
           return;
         }
@@ -112,7 +112,7 @@ export function DeleteAccount({ profile }: { profile: Profile }) {
         await finishRequest(typeof result.due_at === 'string' ? result.due_at : null, !!result.listing_hidden);
         return;
       }
-      if (requestError.message?.includes('VEYRA_LAST_ADMIN')) {
+      if (hasErrorCode(requestError, 'RANGO_LAST_ADMIN')) {
         setError(tx('Tek etkin yönetici sizsiniz. Silme talebinizi başka bir yöneticinin sonuçlandırabilmesi için önce yeni bir yönetici atayın.', 'You are the only active admin. Appoint another admin first so that they can complete your deletion request.'));
         return;
       }

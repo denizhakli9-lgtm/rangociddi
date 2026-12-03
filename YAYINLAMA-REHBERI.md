@@ -16,8 +16,8 @@ Net fiyatı olmayan hizmetler artık "₺500 – ₺1.000" gibi bir aralıkla li
 
 **Yayına alma sırası (önemli):**
 1. **Veritabanı:** `supabase/migrations/20261203190000_service_price_ranges.sql` Supabase'e uygulanır. Mevcut site ve mağazadaki uygulamalar bundan etkilenmez (henüz aralıklı hizmet yokken her şey eskisi gibi çalışır).
-2. **Site:** ekranlar `main`'e alınır. Bu sıra şart: yeni site kodu veritabanındaki yeni alanları ister; önce site yayına girerse ana sayfa, şehir/kategori sayfaları ve randevu alma bozulur, SEO derlemesi sayfaları düşürür.
-3. **Destek yapay zekâsı:** `supabase/functions/support-ai` yeniden yüklenir ("itiraz", "hizmet bedeli" gibi yazışmalar doğrudan insana düşer).
+2. **Site:** ekranlar `main`'e alınır. Bu sıra şart: yeni site kodu veritabanındaki yeni alanları ister. Önce site yayına girerse randevu alma ve ana sayfa/şehir/kategori listeleri bozulur; Hostinger'ın derlemesi de veriyi çekemediği için işletme ve şehir sayfalarını statik olarak üretmeden yayınlar (GitHub'daki zamanlanmış SEO derlemesi ise bu durumda hata verip durur, bir şey yayınlamaz).
+3. **Destek yapay zekâsı:** `supabase/functions/support-ai` yeniden yüklenir ("itiraz", "hizmet bedeli" gibi yazışmalar doğrudan insana düşer). Ayrıca **Destek Merkezi → Ayarlar**'daki bilgi metnine kısa bir paragraf ekleyin: fiyat aralığı ne demek, kapora en düşük fiyattan, kesin bedel tamamlarken girilir, üst sınırın üzerinde açıklama zorunlu, itirazlara ekip bakar. (Yapay zekâ yalnızca bu metinden cevap verir.)
 4. **Mobil:** yeni derlemeler mağazaya gönderilir.
 
 **Eski uygulama sürümleri (mağazadaki):** aralıklı hizmeti sabit fiyat gibi (en düşük fiyatla) gösterir ve o hizmete randevu alamaz ("sayfayı yenileyin / güncelleyin" mesajı); işletme sahibi eski uygulamadan aralıklı randevuyu tamamlayamaz ("Girilen bilgiler geçersiz"), web panelinden ya da güncel uygulamadan tamamlar. Sabit fiyatlı hizmetlerde hiçbir şey değişmez. Bu yüzden işletmelere aralıklı fiyatı, yeni mobil sürüm yayınlandıktan sonra duyurmak en iyisi.

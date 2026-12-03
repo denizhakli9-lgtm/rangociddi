@@ -44,6 +44,8 @@
   20261124150000): that would add the old signature beside the new one, and PostgREST would refuse every
   call as ambiguous (PGRST203). To go back, DROP the new signatures first.
 
+  The file can be re-run: the old signatures are dropped if present, the new ones are created or replaced.
+
   Function signatures change (new parameters with defaults), so the old functions are DROPPED and created
   again in this transaction: an overload would make PostgREST's named-argument calls ambiguous (PGRST203)
   for old and new clients alike. Calls that send only the old arguments keep working.
@@ -233,7 +235,7 @@ GRANT EXECUTE ON FUNCTION private.record_sale_consent(uuid, text, text) TO authe
 DROP FUNCTION IF EXISTS public.create_appointment(uuid, uuid, timestamptz, text);
 DROP FUNCTION IF EXISTS private.create_appointment(uuid, uuid, timestamptz, text);
 
-CREATE FUNCTION private.create_appointment(
+CREATE OR REPLACE FUNCTION private.create_appointment(
   p_service uuid, p_employee uuid, p_starts_at timestamp with time zone, p_note text DEFAULT ''::text,
   p_price numeric DEFAULT NULL, p_price_max numeric DEFAULT NULL
 )
@@ -353,7 +355,7 @@ BEGIN
 END;
 $function$;
 
-CREATE FUNCTION public.create_appointment(
+CREATE OR REPLACE FUNCTION public.create_appointment(
   p_service uuid, p_employee uuid, p_starts_at timestamp with time zone, p_note text DEFAULT ''::text,
   p_price numeric DEFAULT NULL, p_price_max numeric DEFAULT NULL
 )
@@ -396,7 +398,7 @@ REVOKE EXECUTE ON FUNCTION private.check_final_price(public.appointments, numeri
 DROP FUNCTION IF EXISTS public.business_update_appointment(uuid, text, text);
 DROP FUNCTION IF EXISTS private.business_update_appointment(uuid, text, text);
 
-CREATE FUNCTION private.business_update_appointment(
+CREATE OR REPLACE FUNCTION private.business_update_appointment(
   p_appointment uuid, p_action text, p_reason text DEFAULT ''::text,
   p_final_price numeric DEFAULT NULL, p_price_note text DEFAULT NULL
 )
@@ -501,7 +503,7 @@ BEGIN
 END;
 $function$;
 
-CREATE FUNCTION public.business_update_appointment(
+CREATE OR REPLACE FUNCTION public.business_update_appointment(
   p_appointment uuid, p_action text, p_reason text DEFAULT ''::text,
   p_final_price numeric DEFAULT NULL, p_price_note text DEFAULT NULL
 )

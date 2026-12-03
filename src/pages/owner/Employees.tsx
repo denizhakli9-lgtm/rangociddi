@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Spinner, EmptyState, ErrorState, SkeletonList } from '@/components/ui/Feedback';
 import { PageHeader } from '@/components/layout/PageHeader';
 import type { Employee, Service } from '@/lib/types';
-import { useOwnerBusiness } from './OwnerContext';
+import { editsOnBehalf, useOwnerBusiness } from './OwnerContext';
 import { useImageUpload } from './useImageUpload';
 import { NOT_SAVED } from './notSaved';
 
@@ -54,7 +54,7 @@ export default function Employees() {
     toast(`${removing.full_name} artık randevu almıyor.`, 'success');
     setRemoving(null);
     reload();
-    if (actor === 'field') reloadBusiness();
+    if (editsOnBehalf(actor)) reloadBusiness();
   };
 
   const serviceName = (id: string) => data?.services.find((s) => s.id === id)?.name;
@@ -65,7 +65,7 @@ export default function Employees() {
         eyebrow="Ekip"
         title="Çalışanlar"
         text={
-          actor === 'field'
+          editsOnBehalf(actor)
             ? 'Her uzmanın hangi hizmetleri verdiğini belirleyin. Müşteriler randevu alırken uzman seçebilir ya da seçimi işletmeye bırakabilir.'
             : 'Her uzmanın hangi hizmetleri verdiğini belirleyin. Müşteriler randevu alırken uzman seçebilir ya da size bırakabilir.'
         }
@@ -139,8 +139,8 @@ export default function Employees() {
           onSaved={() => {
             setDraft(null);
             reload();
-            // The field agent's business list shows setup gaps (employees).
-            if (actor === 'field') reloadBusiness();
+            // The field agent's list and the admin's edit page show setup gaps (employees).
+            if (editsOnBehalf(actor)) reloadBusiness();
           }}
         />
       )}
@@ -193,11 +193,11 @@ function EmployeeModal({ draft, services, sortOrder, onClose, onSaved }: { draft
       const payload = { full_name: form.full_name.trim(), title: form.title.trim(), bio: form.bio.trim(), avatar_url: form.avatar_url, is_active: form.is_active };
       let id = form.id;
       if (id) {
-        // A field agent sends only what they changed, so the owner's newer edits (e.g. deactivating
+        // A field agent or admin sends only what they changed, so the owner's newer edits (e.g. deactivating
         // this employee) are not overwritten by values loaded earlier.
         const original: typeof payload = { full_name: draft.full_name.trim(), title: draft.title.trim(), bio: draft.bio.trim(), avatar_url: draft.avatar_url, is_active: draft.is_active };
         const changes =
-          actor === 'field' && draft.id
+          editsOnBehalf(actor) && draft.id
             ? Object.fromEntries(Object.entries(payload).filter(([k, v]) => v !== original[k as keyof typeof payload]))
             : payload;
         if (Object.keys(changes).length) {

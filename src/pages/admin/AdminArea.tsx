@@ -4,6 +4,7 @@ import { DashboardLayout, type DashNavItem } from '@/components/layout/Dashboard
 import Notifications from '@/pages/Notifications';
 import AdminOverview from './AdminOverview';
 import AdminBusinesses from './AdminBusinesses';
+import AdminBusinessEdit from './AdminBusinessEdit';
 import AdminUsers from './AdminUsers';
 import AdminAppointments from './AdminAppointments';
 import AdminPayments from './AdminPayments';
@@ -42,6 +43,8 @@ export default function AdminArea() {
       <Route element={<DashboardLayout title="Yönetim" items={ITEMS} notificationsPath="/yonetim/bildirimler" />}>
         <Route index element={<AdminOverview />} />
         <Route path="isletmeler" element={<AdminBusinesses />} />
+        {/* Services and prices, staff, hours of one business: /yonetim/isletmeler/<id>[/calisanlar|/saatler] */}
+        <Route path="isletmeler/:id/*" element={<AdminBusinessEdit />} />
         <Route path="kullanicilar" element={<AdminUsers />} />
         <Route path="silme-talepleri" element={<AdminDeletionRequests />} />
         <Route path="saha-ekibi" element={<AdminFieldAgents />} />

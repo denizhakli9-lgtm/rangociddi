@@ -30,6 +30,7 @@ const ICONS: Record<string, LucideIcon> = {
   field_agent: Briefcase,
   field_referral: Store,
   field_agent_edit: Briefcase,
+  admin_catalog_edit: Store,
 };
 
 export default function Notifications() {

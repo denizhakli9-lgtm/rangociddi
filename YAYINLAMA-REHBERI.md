@@ -5,6 +5,49 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 ---
 
+## Yöneticiler işletmelerin hizmet, fiyat, çalışan ve saatlerini düzenleyebilir (3 Aralık 2026) – ✅ YAYINDA
+
+Yönetim → İşletmeler → bir işletmeye dokunun → **Hizmet, fiyat, çalışan ve saatleri düzenle**. İşletme sahibinin kendi ekranları o işletme için açılır:
+- **Hizmetler ve fiyatlar** (ekle, düzenle, pasif yap, sil), **çalışanlar** ve hangi hizmetleri verdikleri, **haftalık çalışma saatleri**. Her işletmede çalışır: bekleyen, onaylı, askıda, reddedilmiş ve örnek işletmeler.
+- Sayfanın üstündeki kutu işletmenin müşterilere görünüp görünmediğini gösterir: aktif hizmet yoksa ana sayfada ve kategori sayfalarında görünmez; hizmete atanmış aktif çalışan ya da açık gün yoksa randevu alınamaz.
+- İşletme listesinde aktif hizmeti olmayan işletmeler **Hizmet yok** etiketiyle görünür.
+- **Yalnızca işletme sahibinde kalanlar:** kapora, ücretsiz iptal süresi, otomatik onay, ödeme (IBAN) hesabı, randevular, takvim blokları, işletme profili. Çalışanlar kalıcı silinmez, pasif yapılır (kalıcı silme sahibin takvim bloklarını da siler).
+- Yönetici bir işletmede değişiklik yaptığında işletme sahibine bildirim gider ("Rango ekibi işletmenizi güncelledi"), işletme başına en fazla 6 saatte bir. Örnek işletmelerde ve yöneticinin kendi işletmesinde bildirim gitmez. Son değişikliği kimin yaptığı `private.admin_catalog_edits` tablosunda tutulur.
+- Ekranlar yalnızca yöneticinin değiştirdiği alanları kaydeder; ekran açıkken işletme sahibinin yaptığı başka değişiklikleri eski değerlerle ezmez (saha ekibiyle aynı).
+
+**Veritabanı (uygulandı, 3 Aralık 2026, Supabase bağlantısıyla; migration listesinde `admin_business_editing` ve `admin_business_editing_rls`):** `supabase/migrations/20261203130000_admin_business_editing.sql`. Uygulamadan sonra canlıda doğrulandı: 12 kural genişletildi ve yedeklendi, 17 saha ekibi koşulu yerinde; ziyaretçiler aynı veriyi görüyor (123 hizmet, 67 çalışan, 189 çalışma saati, 327 eşleşme); güvenlik taramasına yalnızca iki yeni private tablo için "kuralsız tablo" bilgi notu eklendi (istemci erişimi yok; saha ekibi yedek tablosu ve ödeme tablolarıyla aynı, kasıtlı). Hizmet, çalışan, çalışan-hizmet eşleşmesi ve çalışma saati tablolarının yazma kurallarına, kuralın kendisini aynen koruyarak "veya giriş yapmış, askıya alınmamış yönetici" koşulunu ekler (12 kural; `business-media` deposuna çalışan fotoğrafı yükleme ve okuma dahil). İşletme sahiplerinin, saha ekibinin, müşterilerin ve ziyaretçilerin yapabildikleri değişmez. Mobil uygulamanın yeni sürümüne gerek yoktur. Uygulamadan sonra kontrol sorgusu `12` döndürmeli:
+
+```sql
+select count(*) from pg_policies
+where policyname in ('services_insert','services_update','services_delete','employees_insert','employees_update',
+  'working_hours_insert','working_hours_update','working_hours_delete','employee_services_insert','employee_services_delete',
+  'business_media_insert_owner','business_media_read_owner')
+  and coalesce(qual, '') || coalesce(with_check, '') like '%is_admin%';
+```
+
+**Geri alma (gerekirse):** değiştirilen kuralların özgün hâli `private.admin_edit_policy_backup` tablosunda saklanır. Saha ekibi kuralları da geri alınacaksa **önce bu blok** çalıştırılmalıdır:
+
+```sql
+do $$
+declare r record;
+begin
+  for r in select * from private.admin_edit_policy_backup loop
+    if r.qual is not null then
+      execute format('alter policy %I on %I.%I using (%s)', r.policyname, r.schemaname, r.tablename, r.qual);
+    end if;
+    if r.with_check is not null then
+      execute format('alter policy %I on %I.%I with check (%s)', r.policyname, r.schemaname, r.tablename, r.with_check);
+    end if;
+  end loop;
+end $$;
+drop trigger if exists services_admin_edit on public.services;
+drop trigger if exists employees_admin_edit on public.employees;
+drop trigger if exists employee_services_admin_edit on public.employee_services;
+drop trigger if exists working_hours_admin_edit on public.working_hours;
+```
+
+---
+
 ## Saha ekibi işletme bilgilerini girebilir (30 Kasım 2026) – ✅ YAYINDA
 
 Saha ekibi, kendi referans koduyla gelen (veya yöneticinin kendisine atadığı) işletmelerin bilgilerini işletme sahibi adına girebilir. Saha paneli → İşletmelerim → **Eksikleri tamamla / Bilgileri düzenle**:

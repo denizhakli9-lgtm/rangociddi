@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/Badge';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ui/Feedback';
 import { PageHeader } from '@/components/layout/PageHeader';
 import type { Service } from '@/lib/types';
-import { useOwnerBusiness } from './OwnerContext';
+import { editsOnBehalf, useOwnerBusiness } from './OwnerContext';
 import { parseTrNumber } from './number';
 import { NOT_SAVED } from './notSaved';
 
@@ -67,9 +67,9 @@ export default function Services() {
     <div>
       <PageHeader
         eyebrow="Hizmetler"
-        title={actor === 'field' ? 'Hizmetler ve fiyatlar' : 'Hizmet menünüz'}
+        title={editsOnBehalf(actor) ? 'Hizmetler ve fiyatlar' : 'Hizmet menünüz'}
         text={
-          actor === 'field'
+          editsOnBehalf(actor)
             ? 'Fiyat ve süreler müşteri uygulamasında anında güncellenir. Kapora, işletme sahibinin belirlediği ayara göre hesaplanır.'
             : 'Fiyat ve süreler müşteri uygulamasında anında güncellenir. Kapora, işletme profilinizdeki ayara göre hesaplanır.'
         }
@@ -171,11 +171,11 @@ function ServiceModal({ draft, businessId, sortOrder, onClose, onSaved }: { draf
     setErrors(v);
     if (Object.keys(v).length) return;
     const payload = { name: form.name.trim(), description: form.description.trim(), price, duration_minutes: duration, is_active: form.is_active };
-    // A field agent sends only what they changed, so the owner's newer edits (e.g. switching the
+    // A field agent or admin sends only what they changed, so the owner's newer edits (e.g. switching the
     // service off) are not overwritten by values loaded when the form opened.
     const original = { name: draft.name.trim(), description: draft.description.trim(), price: parseTrNumber(draft.price), duration_minutes: Number(draft.duration_minutes), is_active: draft.is_active };
     const changes =
-      actor === 'field' && form.id
+      editsOnBehalf(actor) && form.id
         ? Object.fromEntries(Object.entries(payload).filter(([k, v]) => v !== original[k as keyof typeof original]))
         : payload;
     if (form.id && !Object.keys(changes).length) {

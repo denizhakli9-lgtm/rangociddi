@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { BadgeCheck, ExternalLink, Search, Sparkles, Store } from 'lucide-react';
+import { BadgeCheck, ExternalLink, Pencil, Search, Sparkles, Store } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useAsync } from '@/lib/useAsync';
@@ -40,7 +40,7 @@ export default function AdminBusinesses() {
 
   return (
     <div>
-      <PageHeader eyebrow="İşletmeler" title="İşletme doğrulama" text="Başvuruları inceleyin, onaylayın; doğrulanmış ve öne çıkan işletmeleri belirleyin." />
+      <PageHeader eyebrow="İşletmeler" title="İşletme doğrulama" text="Başvuruları inceleyin, onaylayın; doğrulanmış ve öne çıkan işletmeleri belirleyin. Bir işletmeye dokunup hizmet, fiyat, çalışan ve saatlerini düzenleyebilirsiniz." />
       <div className="mb-4 overflow-x-auto no-scrollbar">
         <Segmented<Tab>
           value={tab}
@@ -77,6 +77,8 @@ export default function AdminBusinesses() {
                     {b.is_verified && <BadgeCheck className="h-4 w-4 shrink-0 text-gold-400" />}
                     {b.is_featured && <Sparkles className="h-3.5 w-3.5 shrink-0 text-gold-300" />}
                     {!b.owner_id && <Badge>Örnek işletme</Badge>}
+                    {/* min_price is 0 while the business has no active service (trigger services_min_price). */}
+                    {b.owner_id && !(Number(b.min_price) > 0) && <Badge tone="warning">Hizmet yok</Badge>}
                   </p>
                   <p className="truncate text-xs text-mist-2">
                     {b.categories?.name} · {b.district} · {formatDate(b.created_at, { day: 'numeric', month: 'short', year: 'numeric' })}
@@ -166,6 +168,17 @@ function BusinessModal({ business, onClose, onSaved }: { business: Business; onC
           )}
         </div>
         {cover && <img src={cover} alt="" className="aspect-[16/6] w-full rounded-xl object-cover" />}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-coal-2 p-4">
+          <p className="min-w-0 text-sm">
+            <span className="block text-xs text-mist-2">Hizmetler</span>
+            <span className={Number(business.min_price) > 0 ? 'text-white' : 'text-warning-300'}>
+              {Number(business.min_price) > 0 ? `En düşük fiyat ${formatTRY(business.min_price)}` : 'Aktif hizmet yok: ana sayfada ve kategori sayfalarında görünmez'}
+            </span>
+          </p>
+          <Link to={`/yonetim/isletmeler/${business.id}`} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-gold-500/40 bg-gold-500/10 px-4 text-xs font-medium text-gold-300 transition hover:border-gold-400">
+            <Pencil className="h-3.5 w-3.5" /> Hizmet, fiyat, çalışan ve saatleri düzenle
+          </Link>
+        </div>
         <dl className="grid gap-4 text-sm sm:grid-cols-2">
           <Item label="İşletme sahibi" value={business.owner_id ? owner?.full_name || '—' : 'Örnek işletme (sahibi yok, randevuya kapalı)'} />
           <Item label="Sahip iletişim" value={(owner && [owner.email, owner.phone].filter(Boolean).join(' · ')) || '—'} />

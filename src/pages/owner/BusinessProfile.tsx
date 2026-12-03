@@ -1,37 +1,31 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ExternalLink, ImagePlus, Save, X } from 'lucide-react';
+import { ExternalLink, Images, Save } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { cityOrDefault } from '@/lib/cities';
 import { useAsync } from '@/lib/useAsync';
 import { fetchCategories } from '@/lib/api';
 import { depositFor, formatTRY } from '@/lib/format';
 import { friendlyError } from '@/lib/errors';
-import { safeImageUrl } from '@/lib/safeUrl';
-import { placeholderCover, sectorChoiceSrc } from '@/lib/placeholderImages';
-import { PlaceholderTag } from '@/components/ui/PlaceholderTag';
 import { tr } from '@/i18n/tr';
 import { useToast } from '@/contexts/ToastContext';
 import { Button } from '@/components/ui/Button';
 import { Input, Toggle } from '@/components/ui/Field';
 import { Segmented } from '@/components/ui/Brand';
-import { Spinner } from '@/components/ui/Feedback';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useOwnerBusiness } from './OwnerContext';
 import { useImageUpload } from './useImageUpload';
 import { hasExactPin, isInCity, type Coords } from '@/lib/maps';
 import { BasicsFields, districtCoords, validateBasics, type BasicsErrors, type BasicsForm } from './BusinessFields';
 import { LocationField } from './LocationField';
-import { SectorCoverPicker } from './SectorCoverPicker';
+import { BusinessMediaEditor, type BusinessMedia } from './BusinessMediaEditor';
 import { PayoutAccountCard } from './PayoutAccountCard';
 import { parseTrNumber } from './number';
 import { newTabClick } from '@/lib/platform';
 import { fieldAgentUpdateBusiness } from '@/lib/fieldAgent';
 
-const MAX_GALLERY = 8;
-
 /** The profile columns as the form saves them (shared by the owner update and the agent function). */
-function toProfile(basics: BasicsForm, pin: Coords | null, media: { logo_url: string | null; cover_url: string | null; gallery: string[] }) {
+function toProfile(basics: BasicsForm, pin: Coords | null, media: BusinessMedia) {
   const coords = pin ?? districtCoords(basics.city, basics.district);
   return {
     name: basics.name.trim(),
@@ -75,7 +69,7 @@ export default function BusinessProfile() {
     hasExactPin(business) ? { latitude: business.latitude, longitude: business.longitude } : null,
   );
   const [errors, setErrors] = useState<BasicsErrors>({});
-  const [media, setMedia] = useState({ logo_url: business.logo_url, cover_url: business.cover_url, gallery: business.gallery ?? [] });
+  const [media, setMedia] = useState<BusinessMedia>({ logo_url: business.logo_url, cover_url: business.cover_url, gallery: business.gallery ?? [] });
   const [policy, setPolicy] = useState({
     deposit_type: business.deposit_type,
     deposit_value: String(business.deposit_value),
@@ -145,12 +139,7 @@ export default function BusinessProfile() {
     reload();
   };
 
-  // Media URLs are writable through the REST API; only trusted storage/seed hosts are rendered.
-  const coverSrc = safeImageUrl(media.cover_url);
-  // Until the owner uploads a cover, customers see a labelled photo from the business's sector.
   const category = categories?.find((c) => c.id === basics.category_id);
-  const sectorCover = sectorChoiceSrc(media.cover_url) ?? placeholderCover(business.id, category);
-  const logoSrc = safeImageUrl(media.logo_url);
 
   const sample = 1000;
   const parsedDeposit = parseTrNumber(policy.deposit_value);
@@ -164,7 +153,7 @@ export default function BusinessProfile() {
         title={isAgent ? 'İşletme profili' : 'Vitrininiz'}
         text={
           isAgent
-            ? 'Müşterilerin gördüğü bilgiler ve görseller. Kapora, iptal süresi ve ödeme hesabını yalnızca işletme sahibi değiştirebilir.'
+            ? 'Müşterilerin gördüğü bilgiler. Kapora, iptal süresi ve ödeme hesabını yalnızca işletme sahibi değiştirebilir.'
             : 'Müşterilerin gördüğü bilgiler, görseller ve randevu politikanız.'
         }
         action={
@@ -177,64 +166,15 @@ export default function BusinessProfile() {
       />
 
       <div className="space-y-6">
-        <section className="card p-6">
-          <h2 className="mb-1 text-base font-semibold text-white">Görseller</h2>
-          <p className="mb-5 text-xs text-mist-2">JPG, PNG veya WebP · en fazla 5 MB</p>
-          <div className="relative mb-6 overflow-hidden rounded-2xl border border-line bg-ink/60">
-            <div className="relative aspect-[16/6] w-full">
-              {coverSrc ? (
-                <img src={coverSrc} alt="Kapak" className="h-full w-full object-cover" />
-              ) : (
-                <>
-                  <img src={sectorCover} alt="" className="h-full w-full object-cover" />
-                  <PlaceholderTag className="left-auto right-3 top-3" />
-                </>
-              )}
-            </div>
-            <label className="absolute bottom-3 right-3 inline-flex cursor-pointer items-center gap-2 rounded-xl bg-ink/80 px-3 py-2 text-xs text-white backdrop-blur transition hover:bg-ink">
-              {uploading === 'cover' ? <Spinner className="h-3.5 w-3.5" /> : <ImagePlus className="h-3.5 w-3.5" />} Kapak değiştir
-              <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={async (e) => { const url = await upload(e.target.files?.[0], 'cover'); if (url) setMedia((m) => ({ ...m, cover_url: url })); e.target.value = ''; }} />
-            </label>
-            <label className="absolute -bottom-0 left-4 mb-3 grid h-20 w-20 cursor-pointer place-items-center overflow-hidden rounded-2xl border-2 border-gold-500/50 bg-coal shadow-xl">
-              {uploading === 'logo' ? <Spinner className="h-5 w-5" /> : logoSrc ? <img src={logoSrc} alt="Logo" className="h-full w-full object-cover" /> : <span className="text-center text-[10px] text-mist-2">Logo ekle</span>}
-              <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={async (e) => { const url = await upload(e.target.files?.[0], 'logo'); if (url) setMedia((m) => ({ ...m, logo_url: url })); e.target.value = ''; }} />
-            </label>
-          </div>
-          {!coverSrc && (
-            <div className="-mt-2 mb-5 rounded-xl border border-line bg-gold-500/5 p-4">
-              <p className="mb-3 text-xs leading-relaxed text-mist">
-                {isAgent
-                  ? 'İşletmenin kendi kapak fotoğrafı yüklenene kadar sektöre özel hazır görsellerden biri gösterilir. Uygun olanı seçip kaydedin ya da “Kapak değiştir” ile salonun kendi fotoğrafını yükleyin.'
-                  : 'Kendi kapak fotoğrafınızı yükleyene kadar sektörünüze özel hazır görsellerden biri gösterilir. Beğendiğinizi seçip kaydedin; “Kapak değiştir” ile dilediğiniz zaman işletmenizin kendi fotoğrafını yükleyebilirsiniz.'}
-              </p>
-              <SectorCoverPicker category={category} value={media.cover_url} onChange={(v) => setMedia((m) => ({ ...m, cover_url: v }))} />
-            </div>
-          )}
-          <p className="mb-3 text-xs font-medium tracking-wide text-mist">Galeri ({media.gallery.length}/{MAX_GALLERY})</p>
-          <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-            {media.gallery.map((url) => {
-              const src = safeImageUrl(url);
-              return (
-                <div key={url} className="group relative aspect-square overflow-hidden rounded-xl border border-line">
-                  {src ? (
-                    <img src={src} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
-                  ) : (
-                    <div className="grid h-full place-items-center bg-coal-3 p-2 text-center text-[10px] text-mist-3">Görsel gösterilemiyor</div>
-                  )}
-                  <button type="button" aria-label="Görseli kaldır" onClick={() => setMedia((m) => ({ ...m, gallery: m.gallery.filter((g) => g !== url) }))} className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-ink/80 text-white opacity-100 transition focus-visible:opacity-100 can-hover:opacity-0 group-hover:opacity-100">
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              );
-            })}
-            {media.gallery.length < MAX_GALLERY && (
-              <label className="grid aspect-square cursor-pointer place-items-center rounded-xl border border-dashed border-line text-mist-2 transition hover:border-white/30 hover:text-gold-300">
-                {uploading === 'gallery' ? <Spinner className="h-5 w-5" /> : <ImagePlus className="h-5 w-5" />}
-                <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={async (e) => { const url = await upload(e.target.files?.[0], 'gallery'); if (url) setMedia((m) => ({ ...m, gallery: [...m.gallery, url].slice(0, MAX_GALLERY) })); e.target.value = ''; }} />
-              </label>
-            )}
-          </div>
-        </section>
+        {isAgent ? (
+          // A field agent changes pictures on their own tab (Fotoğraflar), which saves only the pictures.
+          <Link to="../fotograflar" relative="path" className="card flex items-center gap-3 p-4 text-sm text-mist transition hover:border-white/30 hover:text-white">
+            <Images className="h-4 w-4 shrink-0 text-gold-400" />
+            <span>Logo, kapak ve galeri fotoğrafları <span className="font-medium text-white">Fotoğraflar</span> sekmesinde.</span>
+          </Link>
+        ) : (
+          <BusinessMediaEditor businessId={business.id} category={category} media={media} onChange={setMedia} upload={upload} uploading={uploading} />
+        )}
 
         <section className="card p-6">
           <h2 className="mb-5 text-base font-semibold text-white">Temel bilgiler</h2>

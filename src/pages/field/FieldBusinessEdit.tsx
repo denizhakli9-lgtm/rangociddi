@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useParams } from 'react-router-dom';
-import { ArrowLeft, Clock, ExternalLink, Info, Scissors, Store, Users } from 'lucide-react';
+import { ArrowLeft, Clock, ExternalLink, Images, Info, Scissors, Store, Users } from 'lucide-react';
 import { BusinessStatusBadge } from '@/components/ui/Badge';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ui/Feedback';
 import { useAsync } from '@/lib/useAsync';
@@ -12,18 +12,21 @@ import Services from '@/pages/owner/Services';
 import Employees from '@/pages/owner/Employees';
 import Hours from '@/pages/owner/Hours';
 import BusinessProfile from '@/pages/owner/BusinessProfile';
+import BusinessPhotos from '@/pages/owner/BusinessPhotos';
 import { useField } from './FieldContext';
 
 const TABS = [
   { to: '', label: 'Hizmetler ve fiyatlar', icon: Scissors, end: true },
   { to: 'calisanlar', label: 'Çalışanlar', icon: Users },
   { to: 'saatler', label: 'Çalışma saatleri', icon: Clock },
-  { to: 'profil', label: 'Profil ve görseller', icon: Store },
+  { to: 'profil', label: 'Profil', icon: Store },
+  { to: 'fotograflar', label: 'Fotoğraflar', icon: Images },
 ];
 
 /**
  * A field agent fills in a business they brought in: the owner's own service, staff, hours and
- * profile screens, run for that business. The database decides what the agent may change.
+ * profile screens, run for that business, and the Fotoğraflar tab (logo, cover, gallery). The
+ * database decides what the agent may change.
  */
 export default function FieldBusinessEdit() {
   const { id = '' } = useParams();
@@ -95,7 +98,7 @@ export default function FieldBusinessEdit() {
           <div className="mb-6 flex gap-3 rounded-2xl border border-gold-500/25 bg-gold-500/5 p-4 text-xs leading-relaxed text-mist">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-gold-400" />
             <p>
-              Bu işletmenin hizmet, fiyat, çalışan, çalışma saati ve profil bilgilerini sahibi adına giriyorsunuz. Değişiklikler hemen yayına yansır ve işletme sahibine bildirim gider.
+              Bu işletmenin hizmet, fiyat, çalışan, çalışma saati, profil bilgilerini ve fotoğraflarını sahibi adına giriyorsunuz. Değişiklikler hemen yayına yansır ve işletme sahibine bildirim gider.
               Kapora, iptal süresi, ödeme hesabı ve randevular yalnızca işletme sahibindedir.
             </p>
           </div>
@@ -122,6 +125,7 @@ export default function FieldBusinessEdit() {
               <Route path="calisanlar" element={<Employees />} />
               <Route path="saatler" element={<Hours />} />
               <Route path="profil" element={<BusinessProfile />} />
+              <Route path="fotograflar" element={<BusinessPhotos />} />
               <Route path="*" element={<Navigate to={base} replace />} />
             </Routes>
           </OwnerContext.Provider>

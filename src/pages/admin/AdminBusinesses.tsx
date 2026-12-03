@@ -40,7 +40,7 @@ export default function AdminBusinesses() {
 
   return (
     <div>
-      <PageHeader eyebrow="İşletmeler" title="İşletme doğrulama" text="Başvuruları inceleyin, onaylayın; doğrulanmış ve öne çıkan işletmeleri belirleyin. Bir işletmeye dokunup hizmet, fiyat, çalışan ve saatlerini düzenleyebilirsiniz." />
+      <PageHeader eyebrow="İşletmeler" title="İşletme doğrulama" text="Başvuruları inceleyin, onaylayın; doğrulanmış ve öne çıkan işletmeleri belirleyin. Bir işletmeye dokunup hizmet, fiyat, çalışan, saat ve fotoğraflarını düzenleyebilirsiniz." />
       <div className="mb-4 overflow-x-auto no-scrollbar">
         <Segmented<Tab>
           value={tab}
@@ -176,7 +176,7 @@ function BusinessModal({ business, onClose, onSaved }: { business: Business; onC
             </span>
           </p>
           <Link to={`/yonetim/isletmeler/${business.id}`} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-gold-500/40 bg-gold-500/10 px-4 text-xs font-medium text-gold-300 transition hover:border-gold-400">
-            <Pencil className="h-3.5 w-3.5" /> Hizmet, fiyat, çalışan ve saatleri düzenle
+            <Pencil className="h-3.5 w-3.5" /> Hizmet, fiyat, çalışan, saat ve fotoğrafları düzenle
           </Link>
         </div>
         <dl className="grid gap-4 text-sm sm:grid-cols-2">

@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, CheckCircle2, Clock, ExternalLink, Info, Scissors, Store, Users } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, Clock, ExternalLink, Images, Info, Scissors, Store, Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { BUSINESS_LIST_COLUMNS } from '@/lib/api';
 import { useAsync } from '@/lib/useAsync';
@@ -12,11 +12,13 @@ import { OwnerContext } from '@/pages/owner/OwnerContext';
 import Services from '@/pages/owner/Services';
 import Employees from '@/pages/owner/Employees';
 import Hours from '@/pages/owner/Hours';
+import BusinessPhotos from '@/pages/owner/BusinessPhotos';
 
 const TABS = [
   { to: '', label: 'Hizmetler ve fiyatlar', icon: Scissors, end: true },
   { to: 'calisanlar', label: 'Çalışanlar', icon: Users },
   { to: 'saatler', label: 'Çalışma saatleri', icon: Clock },
+  { to: 'fotograflar', label: 'Fotoğraflar', icon: Images },
 ];
 
 interface Readiness {
@@ -59,9 +61,10 @@ async function fetchReadiness(businessId: string): Promise<Readiness> {
 }
 
 /**
- * An admin fills in or corrects any business's catalogue: the owner's own service, staff and hours
- * screens, run for that business. The database decides what an admin may change
- * (20261203130000_admin_business_editing.sql) and tells the owner.
+ * An admin fills in or corrects any business's catalogue and pictures: the owner's own service, staff
+ * and hours screens, run for that business, and the Fotoğraflar tab (logo, cover, gallery). The
+ * database decides what an admin may change (20261203130000_admin_business_editing.sql,
+ * 20261203170000_admin_business_photos.sql) and tells the owner.
  */
 export default function AdminBusinessEdit() {
   const { id = '' } = useParams();
@@ -119,7 +122,7 @@ export default function AdminBusinessEdit() {
       <div className="mb-4 flex gap-3 rounded-2xl border border-gold-500/25 bg-gold-500/5 p-4 text-xs leading-relaxed text-mist">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-gold-400" />
         <p>
-          Bu işletmenin hizmet, fiyat, çalışan ve çalışma saati bilgilerini yönetici olarak düzenliyorsunuz. Değişiklikler hemen yayına yansır.
+          Bu işletmenin hizmet, fiyat, çalışan, çalışma saati ve fotoğraflarını yönetici olarak düzenliyorsunuz. Değişiklikler hemen yayına yansır.
           {business.owner_id ? ' İşletme sahibine bildirim gider (6 saatte en fazla bir kez).' : ''} Kapora, iptal süresi, otomatik onay, ödeme hesabı, randevular ve takvim blokları işletme sahibinde kalır.
         </p>
       </div>
@@ -147,6 +150,7 @@ export default function AdminBusinessEdit() {
           <Route index element={<Services />} />
           <Route path="calisanlar" element={<Employees />} />
           <Route path="saatler" element={<Hours />} />
+          <Route path="fotograflar" element={<BusinessPhotos />} />
           <Route path="*" element={<Navigate to={base} replace />} />
         </Routes>
       </OwnerContext.Provider>

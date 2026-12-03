@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { ErrorState, SkeletonList } from '@/components/ui/Feedback';
 import { PageHeader } from '@/components/layout/PageHeader';
 import type { WorkingHours } from '@/lib/types';
-import { useOwnerBusiness } from './OwnerContext';
+import { editsOnBehalf, useOwnerBusiness } from './OwnerContext';
 import { NOT_SAVED } from './notSaved';
 
 const DAYS = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
@@ -104,8 +104,8 @@ export default function Hours() {
     try {
       for (const r of rows) {
         const payload = payloadOf(r);
-        // A field agent writes only the days they changed, so the owner's newer edits to other days stay.
-        if (actor === 'field' && r.id) {
+        // A field agent or admin writes only the days they changed, so the owner's newer edits to other days stay.
+        if (editsOnBehalf(actor) && r.id) {
           const before = loaded.find((x) => x.weekday === r.weekday);
           if (before && JSON.stringify(payloadOf(before)) === JSON.stringify(payload)) continue;
         }
@@ -118,8 +118,8 @@ export default function Hours() {
       toast('Çalışma saatleri kaydedildi. Müsait saatler buna göre güncellendi.', 'success');
       setTouched(false);
       reload();
-      // The field agent's business list shows setup gaps (open days).
-      if (actor === 'field') reloadBusiness();
+      // The field agent's list and the admin's edit page show setup gaps (open days).
+      if (editsOnBehalf(actor)) reloadBusiness();
     } catch (e) {
       toast(friendlyError(e), 'error');
     } finally {
@@ -133,7 +133,7 @@ export default function Hours() {
         eyebrow="Çalışma saatleri"
         title="Haftalık program"
         text={
-          actor === 'field'
+          editsOnBehalf(actor)
             ? 'Müşterilere sunulan saatler bu programa ve molalara göre otomatik hesaplanır. Belirli bir günü kapatmayı (takvim blokları) işletme sahibi kendi panelinden yapar.'
             : 'Müşterilere sunulan saatler bu programa, molalara ve takvimdeki bloklara göre otomatik hesaplanır. Belirli bir günü kapatmak için takvimden zaman bloklayın.'
         }

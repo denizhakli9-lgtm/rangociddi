@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS private.admin_catalog_edits (
   notified_at timestamptz
 );
 REVOKE ALL ON private.admin_catalog_edits FROM PUBLIC, anon, authenticated;
+ALTER TABLE private.admin_catalog_edits ENABLE ROW LEVEL SECURITY;
 
 CREATE OR REPLACE FUNCTION private.note_admin_catalog_edit(p_business uuid)
 RETURNS void
@@ -137,6 +138,7 @@ CREATE TABLE IF NOT EXISTS private.admin_edit_policy_backup (
   PRIMARY KEY (schemaname, tablename, policyname)
 );
 REVOKE ALL ON private.admin_edit_policy_backup FROM PUBLIC, anon, authenticated;
+ALTER TABLE private.admin_edit_policy_backup ENABLE ROW LEVEL SECURITY;
 
 DO $$
 DECLARE

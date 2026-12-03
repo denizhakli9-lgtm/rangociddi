@@ -5,7 +5,7 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 ---
 
-## Yöneticiler işletmelerin hizmet, fiyat, çalışan ve saatlerini düzenleyebilir (3 Aralık 2026)
+## Yöneticiler işletmelerin hizmet, fiyat, çalışan ve saatlerini düzenleyebilir (3 Aralık 2026) – ✅ YAYINDA
 
 Yönetim → İşletmeler → bir işletmeye dokunun → **Hizmet, fiyat, çalışan ve saatleri düzenle**. İşletme sahibinin kendi ekranları o işletme için açılır:
 - **Hizmetler ve fiyatlar** (ekle, düzenle, pasif yap, sil), **çalışanlar** ve hangi hizmetleri verdikleri, **haftalık çalışma saatleri**. Her işletmede çalışır: bekleyen, onaylı, askıda, reddedilmiş ve örnek işletmeler.
@@ -15,7 +15,7 @@ Yönetim → İşletmeler → bir işletmeye dokunun → **Hizmet, fiyat, çalı
 - Yönetici bir işletmede değişiklik yaptığında işletme sahibine bildirim gider ("Rango ekibi işletmenizi güncelledi"), işletme başına en fazla 6 saatte bir. Örnek işletmelerde ve yöneticinin kendi işletmesinde bildirim gitmez. Son değişikliği kimin yaptığı `private.admin_catalog_edits` tablosunda tutulur.
 - Ekranlar yalnızca yöneticinin değiştirdiği alanları kaydeder; ekran açıkken işletme sahibinin yaptığı başka değişiklikleri eski değerlerle ezmez (saha ekibiyle aynı).
 
-**Veritabanı:** `supabase/migrations/20261203130000_admin_business_editing.sql`. Hizmet, çalışan, çalışan-hizmet eşleşmesi ve çalışma saati tablolarının yazma kurallarına, kuralın kendisini aynen koruyarak "veya giriş yapmış, askıya alınmamış yönetici" koşulunu ekler (12 kural; `business-media` deposuna çalışan fotoğrafı yükleme ve okuma dahil). İşletme sahiplerinin, saha ekibinin, müşterilerin ve ziyaretçilerin yapabildikleri değişmez. Mobil uygulamanın yeni sürümüne gerek yoktur. Uygulamadan sonra kontrol sorgusu `12` döndürmeli:
+**Veritabanı (uygulandı, 3 Aralık 2026, Supabase bağlantısıyla; migration listesinde `admin_business_editing` ve `admin_business_editing_rls`):** `supabase/migrations/20261203130000_admin_business_editing.sql`. Uygulamadan sonra canlıda doğrulandı: 12 kural genişletildi ve yedeklendi, 17 saha ekibi koşulu yerinde; ziyaretçiler aynı veriyi görüyor (123 hizmet, 67 çalışan, 189 çalışma saati, 327 eşleşme); güvenlik taramasına yeni uyarı eklenmedi. Hizmet, çalışan, çalışan-hizmet eşleşmesi ve çalışma saati tablolarının yazma kurallarına, kuralın kendisini aynen koruyarak "veya giriş yapmış, askıya alınmamış yönetici" koşulunu ekler (12 kural; `business-media` deposuna çalışan fotoğrafı yükleme ve okuma dahil). İşletme sahiplerinin, saha ekibinin, müşterilerin ve ziyaretçilerin yapabildikleri değişmez. Mobil uygulamanın yeni sürümüne gerek yoktur. Uygulamadan sonra kontrol sorgusu `12` döndürmeli:
 
 ```sql
 select count(*) from pg_policies

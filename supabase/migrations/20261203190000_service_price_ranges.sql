@@ -34,8 +34,15 @@
        send a final price): VEYRA_INVALID_INPUT_FINAL_PRICE.
   5. Corrections (admin_set_final_price)
      - After a customer objection a Rango admin can correct the final price of a completed range booking
-       while its commission is still pending; the commission is recalculated, customer and owner are told.
+       while its commission is still pending (an invoiced or paid one is first set back to pending with
+       admin_set_commission_status); the commission is recalculated, customer and owner are told.
+     - p_note NULL keeps the business's explanation the customer already saw ('' clears it); final_price_at
+       keeps the completion time. A call that changes nothing writes nothing and notifies nobody.
      - Every final price (entered or corrected) is logged in `private.final_price_changes`.
+
+  Do not re-run older definitions of these functions after this file (e.g. 20261114200000 or
+  20261124150000): that would add the old signature beside the new one, and PostgREST would refuse every
+  call as ambiguous (PGRST203). To go back, DROP the new signatures first.
 
   Function signatures change (new parameters with defaults), so the old functions are DROPPED and created
   again in this transaction: an overload would make PostgREST's named-argument calls ambiguous (PGRST203)
@@ -533,7 +540,10 @@ BEGIN
   SELECT * INTO v_appt FROM appointments WHERE id = p_appointment FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'VEYRA_NOT_FOUND'; END IF;
   IF v_appt.status <> 'completed' OR v_appt.price_max IS NULL THEN RAISE EXCEPTION 'VEYRA_INVALID_STATE'; END IF;
-  v_note := private.check_final_price(v_appt, p_final_price, p_note);
+  -- p_note NULL keeps the business's explanation the customer already saw; '' clears it.
+  v_note := private.check_final_price(v_appt, p_final_price, coalesce(p_note, v_appt.final_price_note));
+  -- Nothing to correct: no write, no notification.
+  IF p_final_price = v_appt.total_price AND v_note IS NOT DISTINCT FROM v_appt.final_price_note THEN RETURN; END IF;
 
   -- An invoiced or paid commission is settled outside the platform: it is not rewritten here.
   SELECT status INTO v_status FROM commission_records WHERE appointment_id = v_appt.id FOR UPDATE;
@@ -542,7 +552,7 @@ BEGIN
 
   UPDATE appointments
   SET total_price = p_final_price, remaining_amount = p_final_price - deposit_amount,
-      final_price_at = now(), final_price_note = v_note
+      final_price_at = coalesce(final_price_at, now()), final_price_note = v_note
   WHERE id = v_appt.id;
   INSERT INTO final_price_changes (appointment_id, changed_by, source, old_total, new_total, new_note)
   VALUES (v_appt.id, v_uid, 'admin', v_appt.total_price, p_final_price, v_note);

@@ -83,10 +83,24 @@ export function awaitsOwnerDecision(a: Pick<Appointment, 'status' | 'approved_at
 
 export type OwnerAction = 'approve' | 'reject' | 'complete' | 'no_show';
 
-export async function runOwnerAction(appointmentId: string, action: OwnerAction, reason = ''): Promise<void> {
+/** The final price of a price range booking, entered when it is completed. */
+export interface FinalPrice {
+  price: number;
+  /** Shown to the customer; required above the range's upper bound (3–300 characters). */
+  note?: string;
+}
+
+export async function runOwnerAction(appointmentId: string, action: OwnerAction, reason = '', final?: FinalPrice): Promise<void> {
   // p_reason is only sent when there is one, so the call also works against the older two-argument function.
-  const args: Record<string, string> = { p_appointment: appointmentId, p_action: action };
+  const args: Record<string, string | number> = { p_appointment: appointmentId, p_action: action };
   if (reason) args.p_reason = reason;
+  // Only for completing a price range booking: the server refuses a final price (or an empty note) on any
+  // other action and on fixed-price bookings (20261203190000_service_price_ranges.sql).
+  if (final && action === 'complete') {
+    args.p_final_price = final.price;
+    const note = final.note?.trim();
+    if (note) args.p_price_note = note;
+  }
   const { error } = await supabase.rpc('business_update_appointment', args);
   if (error) throw error;
 }

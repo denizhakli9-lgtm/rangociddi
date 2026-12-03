@@ -85,7 +85,13 @@ export interface Service {
   business_id: string;
   name: string;
   description: string;
+  /** The price, or the lower bound of a price range (deposits and "from" prices use it). */
   price: number;
+  /**
+   * Upper bound of a price range (aralıklı fiyat); null = fixed price. Undefined on rows read before
+   * the 20261203190000 migration (and in pages prerendered before it): treat as a fixed price.
+   */
+  price_max?: number | null;
   duration_minutes: number;
   is_active: boolean;
   sort_order: number;
@@ -156,6 +162,17 @@ export interface Appointment {
    * Undefined before the 20261124150000 migration runs.
    */
   approved_at?: string | null;
+  /**
+   * Price range bookings (20261203190000): the service's range when booked; null for fixed prices.
+   * total_price is the lower bound (remaining_amount = lower bound - deposit) until the business
+   * enters the final price at completion (final_price_at set); both then hold the final amounts.
+   * Undefined before that migration runs.
+   */
+  price_min?: number | null;
+  price_max?: number | null;
+  final_price_at?: string | null;
+  /** The business's explanation of the final price (required above price_max); shown to the customer. */
+  final_price_note?: string | null;
   created_at: string;
   businesses?: Pick<Business, 'id' | 'name' | 'slug' | 'cover_url' | 'address' | 'district' | 'city' | 'latitude' | 'longitude' | 'cancellation_hours'> & Partial<Pick<Business, 'owner_id' | 'phone' | 'auto_confirm'>> | null;
   profiles?: Pick<Profile, 'full_name' | 'phone' | 'email' | 'gender'> | null;

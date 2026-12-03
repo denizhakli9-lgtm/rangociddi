@@ -29,6 +29,45 @@ export function fromPrice(value: number | string | null | undefined): string {
   return tx(`${amount}’${ablativeSuffixTr(Math.abs(kurus / 100))}`, `from ${amount}`);
 }
 
+/** A price or a price range: ₺500, or ₺500 – ₺1.000 when there is an upper bound. */
+export function formatPriceRange(min: number | string | null | undefined, max?: number | string | null): string {
+  return max == null ? formatTRY(min) : `${formatTRY(min)} – ${formatTRY(max)}`;
+}
+
+/** A service's price as shown to customers and owners: fixed, or its range (price_max set). */
+export function servicePrice(s: { price: number | string; price_max?: number | string | null }): string {
+  return formatPriceRange(s.price, s.price_max);
+}
+
+type PricedAppointment = {
+  total_price: number;
+  deposit_amount: number;
+  remaining_amount: number;
+  price_min?: number | null;
+  price_max?: number | null;
+  final_price_at?: string | null;
+};
+
+/** A price range booking whose final price the business has not entered yet. */
+export function isOpenRange(a: Pick<PricedAppointment, 'price_max' | 'final_price_at'>): boolean {
+  return a.price_max != null && !a.final_price_at;
+}
+
+/** A booking's service fee: the fixed or final amount, or the range while the final price is open. */
+export function appointmentPrice(a: PricedAppointment): string {
+  return isOpenRange(a) ? formatPriceRange(a.price_min ?? a.total_price, a.price_max) : formatTRY(a.total_price);
+}
+
+/**
+ * What is paid at the business: the remaining amount, or its range while the final price is open.
+ * `testDeposit`: the deposit was a test payment (no money moved), so the whole fee is paid there.
+ */
+export function atBusinessPrice(a: PricedAppointment, testDeposit = false): string {
+  const less = testDeposit ? 0 : Number(a.deposit_amount);
+  if (isOpenRange(a)) return formatPriceRange(Number(a.price_min ?? a.total_price) - less, Number(a.price_max) - less);
+  return formatTRY(testDeposit ? a.total_price : a.remaining_amount);
+}
+
 /** Converts a lira amount to integer kuruş (avoids floating-point drift in money maths). */
 export function toKurus(value: number | string | null | undefined): number {
   const n = Number(value ?? 0);
@@ -127,7 +166,8 @@ export function slugify(text: string): string {
 
 /**
  * Deposit preview with the same result as the server (create_appointment):
- * percentage → round(price * value / 100, 2), fixed → least(value, price).
+ * percentage → round(price * value / 100, 2), fixed → least(value, price). For a price range, pass the
+ * lower bound (service.price): the server takes the deposit from it.
  * Integer kuruş and basis points keep half-up rounding identical to Postgres numeric.
  */
 export function depositFor(price: number, type: 'percentage' | 'fixed', value: number): number {

@@ -39,7 +39,7 @@ export const COMPANY = {
   verbis: '',
 } as const;
 
-export const LEGAL_UPDATED_AT = '26 Kasım 2026';
+export const LEGAL_UPDATED_AT = '3 Aralık 2026';
 
 /**
  * Sürüm biçimi `YYYY-AA-GG` (yayın tarihi; ileri bir tarih yazmayın). Aynı gün ikinci bir değişiklik için
@@ -49,15 +49,16 @@ export const LEGAL_UPDATED_AT = '26 Kasım 2026';
 type LegalVersion = `${number}-${number}-${number}`;
 
 export const LEGAL_VERSIONS = {
-  terms: '2026-11-26',
-  privacy: '2026-11-26',
+  terms: '2026-12-03',
+  privacy: '2026-12-03',
   cookies: '2026-11-20',
   /**
    * Ödeme ekranında birlikte kabul edilen metinlerin ortak sürümü: Mesafeli Hizmet Satış Sözleşmesi,
    * İptal ve İade Koşulları, ön bilgilendirme ve satış onayı cümleleri (`SALE_CONSENT_TEXT*`). Bunlardan
    * biri esaslı şekilde değişirse bu sürüm de değişmelidir; her satış onayı bu sürümle birlikte saklanır.
+   * Fiyat aralıklı randevularda veritabanı 2026-12-03 veya sonraki bir sürüm ister (aralığı anlatan metin).
    */
-  sale: '2026-11-20',
+  sale: '2026-12-03',
 } as const satisfies Record<string, LegalVersion>;
 
 /**

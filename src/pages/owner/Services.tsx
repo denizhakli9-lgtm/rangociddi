@@ -196,7 +196,7 @@ function ServiceModal({ draft, businessId, sortOrder, onClose, onSaved }: { draf
     // Mirrors the DB check: the upper bound is above the lower bound and at most 1.000.000.
     if (max !== null) {
       if (!(max > 0)) v.price_max = 'Geçerli bir en yüksek fiyat girin.';
-      else if (max > MAX_PRICE) v.price_max = 'En yüksek fiyat en fazla 1.000.000 ₺ olabilir.';
+      else if (max > MAX_PRICE) v.price_max = `En yüksek fiyat en fazla ${formatTRY(MAX_PRICE)} olabilir.`;
       else if (max < price) v.price_max = 'En yüksek fiyat en düşük fiyattan büyük olmalı.';
     }
     if (!(Number.isInteger(duration) && duration >= 5 && duration <= 600)) v.duration_minutes = '5 ile 600 dakika arasında bir süre girin.';
@@ -277,7 +277,11 @@ function ServiceModal({ draft, businessId, sortOrder, onClose, onSaved }: { draf
               value={form.price}
               error={errors.price}
               hint={parsedPrice != null ? `Kaydedilecek: ${formatTRY(parsedPrice)}` : 'ör. 500'}
-              onChange={(e) => setForm({ ...form, price: e.target.value })}
+              // Either bound can fix a "max below min" error, so a new value clears both; the live hint takes over.
+              onChange={(e) => {
+                setForm({ ...form, price: e.target.value });
+                setErrors({ ...errors, price: undefined, price_max: undefined });
+              }}
               placeholder="500"
             />
             <Input
@@ -291,12 +295,15 @@ function ServiceModal({ draft, businessId, sortOrder, onClose, onSaved }: { draf
                   : parsedPrice != null && parsedMax < parsedPrice
                     ? 'En yüksek fiyat en düşük fiyattan büyük olmalı.'
                     : parsedMax > MAX_PRICE
-                      ? 'En yüksek fiyat en fazla 1.000.000 ₺ olabilir.'
+                      ? `En yüksek fiyat en fazla ${formatTRY(MAX_PRICE)} olabilir.`
                       : parsedMax === parsedPrice
                         ? 'Alt ve üst sınır aynı: sabit fiyat olarak kaydedilir.'
                         : `Kaydedilecek: ${formatTRY(parsedMax)}`
               }
-              onChange={(e) => setForm({ ...form, price_max: e.target.value })}
+              onChange={(e) => {
+                setForm({ ...form, price_max: e.target.value });
+                setErrors({ ...errors, price: undefined, price_max: undefined });
+              }}
               placeholder="1.000"
             />
             <p className="text-xs leading-relaxed text-mist-2 sm:col-span-2">

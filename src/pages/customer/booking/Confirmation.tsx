@@ -223,7 +223,7 @@ export default function Confirmation() {
                 <span>{tx('Kesinleşen hizmet bedeli', 'Final service fee')}</span>
                 <span className="text-right">
                   <span className="block text-white">{formatTRY(appt.total_price)}</span>
-                  <span className="block text-xs text-mist-2">{tx('Fiyat aralığı', 'Price range')} {formatPriceRange(appt.price_min ?? appt.total_price, appt.price_max)}</span>
+                  <span className="block text-xs text-mist-2">{tx('Fiyat aralığı', 'Price range')} <span className="whitespace-nowrap">{formatPriceRange(appt.price_min ?? appt.total_price, appt.price_max)}</span></span>
                 </span>
               </div>
             )}

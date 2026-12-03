@@ -63,7 +63,7 @@ export function howItWorksBlock(lang: SeoLang): Block {
 }
 
 /** Added wherever the deposit is explained, for as long as no real money is charged (see config.ts). */
-function testModeNote(lang: SeoLang): string {
+export function testModeNote(lang: SeoLang): string {
   if (!PAYMENTS_IN_TEST_MODE) return '';
   return pick(
     lang,

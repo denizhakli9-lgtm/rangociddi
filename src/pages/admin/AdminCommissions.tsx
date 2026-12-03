@@ -165,7 +165,7 @@ export default function AdminCommissions() {
                         <td className="px-4 py-3 text-mist">%{Number(r.commission_rate)}</td>
                         <td className="px-4 py-3 font-medium text-gold-300">{formatTRY(r.commission_amount)}</td>
                         <td className="px-4 py-3">
-                          <Select value={r.status} disabled={busy === r.id} onChange={(e) => change(r, e.target.value as CommissionStatus)} aria-label="Durum" className="!py-1.5 text-xs">
+                          <Select value={r.status} disabled={busy === r.id} onChange={(e) => change(r, e.target.value as CommissionStatus)} aria-label="Durum" className="!py-1.5 min-w-[124px] text-xs">
                             {(Object.keys(LABEL) as CommissionStatus[]).map((s) => (
                               <option key={s} value={s}>
                                 {LABEL[s]}

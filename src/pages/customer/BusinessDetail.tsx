@@ -351,7 +351,7 @@ export default function BusinessDetail() {
                     <p className="text-sm text-mist">{tx('Kapora', 'Deposit')}: <span className="text-white">{depositLabel}</span>. {tx('Kalan tutar işletmede ödenir.', 'The rest is paid at the business.')}</p>
                     {services.some((s) => s.price_max != null) && (
                       <p className="mt-2 text-sm text-mist">
-                        {b.deposit_type === 'percentage'
+                        {services.some((s) => s.price_max != null && depositDependsOnPrice(Number(s.price), b.deposit_type, Number(b.deposit_value)))
                           ? tx('Fiyat aralığı olan hizmetlerde kapora en düşük fiyattan hesaplanır; kesin hizmet bedeli hizmetten sonra belirlenir.', 'For services with a price range, the deposit is based on the lowest price and the final fee is set after the service.')
                           : tx('Fiyat aralığı olan hizmetlerde kesin hizmet bedeli hizmetten sonra belirlenir.', 'For services with a price range, the final fee is set after the service.')}
                       </p>

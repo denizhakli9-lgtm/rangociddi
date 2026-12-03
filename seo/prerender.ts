@@ -71,6 +71,8 @@ type CategoryRow = SeoCategory & Row;
 interface DetailRow extends ListingBusiness {
   gallery?: (string | null)[] | null;
   cancellation_hours?: number | null;
+  deposit_type?: 'percentage' | 'fixed' | null;
+  deposit_value?: number | string | null;
   services: (SeoService & { is_active: boolean; sort_order: number })[];
   employees: { full_name: string; title?: string | null }[];
   working_hours: SeoHours[];
@@ -316,8 +318,20 @@ function businessBody(b: DetailRow, supabaseUrl: string, categories: SeoCategory
                 </div>`;
     })
     .join('');
-  const rangeNote = b.services.some(hasPriceRange)
-    ? '<p class="mt-3 text-xs leading-relaxed text-mist-2">Fiyat aralığı olan hizmetlerde kapora en düşük fiyattan hesaplanır; kesin hizmet bedeli hizmetten sonra belirlenir.</p>'
+  // Same sentence as the app's policy card (BusinessDetail): "from the lowest price" only when the deposit
+  // really depends on the price (a percentage, or a flat amount above some range's lower bound).
+  const ranged = b.services.filter(hasPriceRange);
+  // Same rule as depositDependsOnPrice in src/lib/format.ts (not imported: that file uses the app's @/ alias).
+  const kurus = (v: number | string | null | undefined) => Math.round(Number(v ?? 0) * 100);
+  const depositFromLowest = ranged.some((s) =>
+    b.deposit_type === 'percentage' ? Number(b.deposit_value ?? 0) > 0 : b.deposit_type === 'fixed' && kurus(b.deposit_value) > kurus(s.price),
+  );
+  const rangeNote = ranged.length
+    ? `<p class="mt-3 text-xs leading-relaxed text-mist-2">${
+        depositFromLowest
+          ? 'Fiyat aralığı olan hizmetlerde kapora en düşük fiyattan hesaplanır; kesin hizmet bedeli hizmetten sonra belirlenir.'
+          : 'Fiyat aralığı olan hizmetlerde kesin hizmet bedeli hizmetten sonra belirlenir.'
+      }</p>`
     : '';
   const team = b.employees
     .map((m) => `<li class="card p-4"><p class="font-medium text-white">${e(m.full_name)}</p>${m.title ? `<p class="text-xs text-mist-2">${e(m.title)}</p>` : ''}</li>`)

@@ -126,7 +126,7 @@ export const tr = {
     RANGO_PHONE_LOGIN_LOCKED: 'Bu numara hesabınızın giriş bilgisi; buradan değiştirilemez. Değiştirmek için destek ekibimize yazın.',
     RANGO_PRICE_CHANGED: 'Hizmetin fiyatı siz sayfayı açtıktan sonra değişti. Güncel fiyatı kontrol edip yeniden onaylayın.',
     RANGO_TERMS_VERSION_PRICE_RANGE: 'Bu hizmetin fiyatı aralıklı. Sayfayı yenileyin veya uygulamayı güncelleyip tekrar deneyin.',
-    RANGO_INVALID_INPUT_PRICE_RANGE: 'En yüksek fiyat en düşük fiyattan büyük ve en fazla 1.000.000 ₺ olmalı.',
+    RANGO_INVALID_INPUT_PRICE_RANGE: 'En yüksek fiyat en düşük fiyattan büyük ve en fazla ₺1.000.000 olmalı.',
     RANGO_INVALID_INPUT_FINAL_PRICE: 'Kesin hizmet bedeli fiyat aralığının alt sınırından düşük olamaz (en fazla 1.000.000 ₺, en çok 2 kuruş hanesi). Uygulamanız eskiyse güncelleyin.',
     RANGO_INVALID_INPUT_PRICE_NOTE: 'Fiyat aralığının üzerindeki bir bedel için müşterinin göreceği 3–300 karakterlik bir açıklama yazın.',
     RANGO_INVALID_STATE_COMMISSION: 'Bu randevunun komisyonu faturalandı veya ödendi; bedeli düzeltmek için önce komisyonu “Bekliyor” durumuna alın.',

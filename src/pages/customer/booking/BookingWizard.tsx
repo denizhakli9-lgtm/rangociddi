@@ -198,14 +198,14 @@ export default function BookingWizard() {
               </p>
             )}
             <div className="card space-y-3 p-5 text-sm">
-              <div className="flex justify-between gap-4 text-mist"><span>{priceMax != null ? tx('Fiyat aralığı', 'Price range') : tx('Hizmet bedeli', 'Service price')}</span><span className="text-right text-white">{servicePrice(service)}</span></div>
+              <div className="flex justify-between gap-4 text-mist"><span>{priceMax != null ? tx('Fiyat aralığı', 'Price range') : tx('Hizmet bedeli', 'Service price')}</span><span className="whitespace-nowrap text-right text-white">{servicePrice(service)}</span></div>
               {deposit > 0 && (
                 <div className="flex justify-between gap-4 text-mist">
                   <span>{testMode ? tx('Kapora (test modu, tahsil edilmez)', 'Deposit (test mode, not charged)') : tx('Şimdi ödenecek kapora', 'Deposit to pay now')}</span>
                   <span className="font-semibold text-gold-400">{formatTRY(deposit)}</span>
                 </div>
               )}
-              <div className="flex justify-between gap-4 border-t border-line pt-3 text-mist"><span>{tx('İşletmede ödenecek', 'To pay at the business')}</span><span className="text-right text-white">{formatPriceRange(atBusiness, atBusinessMax)}</span></div>
+              <div className="flex justify-between gap-4 border-t border-line pt-3 text-mist"><span>{tx('İşletmede ödenecek', 'To pay at the business')}</span><span className="whitespace-nowrap text-right text-white">{formatPriceRange(atBusiness, atBusinessMax)}</span></div>
             </div>
             {/* Zero-deposit bookings skip the payment page (no pre-contract info), so this is their only disclosure of the range rules. */}
             {priceMax != null && (

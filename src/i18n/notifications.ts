@@ -1,4 +1,5 @@
 import { locale } from '@/i18n/locale';
+import { formatTRY } from '@/lib/format';
 
 /**
  * Notifications are written by the database in Turkish. For English visitors the customer
@@ -27,23 +28,30 @@ const TITLES: Record<string, string> = {
   'Hizmet bedeli güncellendi': 'Service fee updated',
 };
 
-// Applied in order; each turns one fixed Turkish phrase into English.
-const BODY_RULES: [RegExp, string][] = [
-  [/^([\d.,\s]+) ₺ kapora ödemeniz başarıyla alındı\.$/, 'Your ₺$1 deposit payment was received.'],
-  [/^([\d.,\s]+) ₺ kapora test modunda kaydedildi\. Kartınızdan herhangi bir tahsilat yapılmadı\.$/, '₺$1 deposit recorded in test mode. Nothing was charged to your card.'],
-  [/^([\d.,\s]+) ₺ iadeniz kartınıza gönderildi\. Bankanıza bağlı olarak hesabınıza yansıması birkaç gün sürebilir\.$/, 'Your ₺$1 refund has been sent to your card. Depending on your bank, it may take a few days to appear.'],
-  [/^([\d.,\s]+) ₺ kapora test modunda alındığı için kartınızdan herhangi bir tahsilat yapılmamıştı\. İade kaydınız kapatıldı\.$/, 'The ₺$1 deposit was taken in test mode, so nothing was charged to your card. Your refund record has been closed.'],
+/** A Turkish amount from the database ("1.250" or "1.250,50") in the reader's format (₺1,250 / ₺1,250.50). */
+function amount(tr: string): string {
+  const n = Number(tr.replace(/\s|\./g, '').replace(',', '.'));
+  return Number.isFinite(n) ? formatTRY(n) : `₺${tr.trim()}`;
+}
+
+// Applied in order; each turns one fixed Turkish phrase into English. Amounts go through amount().
+type Rule = [RegExp, string | ((match: string, ...groups: string[]) => string)];
+const BODY_RULES: Rule[] = [
+  [/^([\d.,\s]+) ₺ kapora ödemeniz başarıyla alındı\.$/, (_, a) => `Your ${amount(a)} deposit payment was received.`],
+  [/^([\d.,\s]+) ₺ kapora test modunda kaydedildi\. Kartınızdan herhangi bir tahsilat yapılmadı\.$/, (_, a) => `${amount(a)} deposit recorded in test mode. Nothing was charged to your card.`],
+  [/^([\d.,\s]+) ₺ iadeniz kartınıza gönderildi\. Bankanıza bağlı olarak hesabınıza yansıması birkaç gün sürebilir\.$/, (_, a) => `Your ${amount(a)} refund has been sent to your card. Depending on your bank, it may take a few days to appear.`],
+  [/^([\d.,\s]+) ₺ kapora test modunda alındığı için kartınızdan herhangi bir tahsilat yapılmamıştı\. İade kaydınız kapatıldı\.$/, (_, a) => `The ${amount(a)} deposit was taken in test mode, so nothing was charged to your card. Your refund record has been closed.`],
   [/^(.+) ziyaretiniz nasıldı\? Yorumunuzu paylaşın\.$/, 'How was your visit to $1? Share your review.'],
   [/^İptal politikası süresi geçtiği için kapora iade edilmeyecektir\.$/, 'The deposit will not be refunded because the cancellation window had passed.'],
   [/^İade talebiniz onaylanmadı\./, 'Your refund request was not approved.'],
   [/^Destek konuşmana yeni bir yanıt geldi\.$/, 'There is a new reply in your support conversation.'],
   [/^(.+), ([\d.]+ [\d:]+) randevunuz için yeni bir mesajınız var\.$/, '$1, $2: you have a new message about your booking.'],
   // Price ranges: the final fee (amounts from private.format_tl, e.g. 1.250 or 1.250,50) and its correction by Rango.
-  [/: kesinleşen hizmet bedeli ([\d.,]+) ₺ \(fiyat aralığı ([\d.,]+) – ([\d.,]+) ₺\)\./, ': final service fee ₺$1 (price range ₺$2 – ₺$3).'],
+  [/: kesinleşen hizmet bedeli ([\d.,]+) ₺ \(fiyat aralığı ([\d.,]+) – ([\d.,]+) ₺\)\./, (_, fee, min, max) => `: final service fee ${amount(fee)} (price range ${amount(min)} – ${amount(max)}).`],
   [/ Bedel fiyat aralığının üzerinde; işletmenin açıklamasını Randevularım sayfasında görebilirsiniz\./, ' The fee is above the price range; you can see the business’s explanation on the My bookings page.'],
   [/ Tutara itirazınız varsa Yardım ve Destek sayfasından bize yazabilirsiniz\./, ' If you disagree with the amount, write to us from the Help & support page.'],
-  [/: hizmet bedeli Rango ekibi tarafından ([\d.,]+) ₺ olarak güncellendi \(fiyat aralığı ([\d.,]+) – ([\d.,]+) ₺\)\./, ': the service fee was updated to ₺$1 by the Rango team (price range ₺$2 – ₺$3).'],
-  [/^(.+), ([\d.]+ [\d:]+) randevusunun hizmet bedeli Rango ekibi tarafından ([\d.,]+) ₺ olarak güncellendi\. Komisyon yeni tutar üzerinden hesaplandı\.$/, '$1, $2: the Rango team updated the service fee of this booking to ₺$3. The commission was recalculated on the new amount.'],
+  [/: hizmet bedeli Rango ekibi tarafından ([\d.,]+) ₺ olarak güncellendi \(fiyat aralığı ([\d.,]+) – ([\d.,]+) ₺\)\./, (_, fee, min, max) => `: the service fee was updated to ${amount(fee)} by the Rango team (price range ${amount(min)} – ${amount(max)}).`],
+  [/^(.+), ([\d.]+ [\d:]+) randevusunun hizmet bedeli Rango ekibi tarafından ([\d.,]+) ₺ olarak güncellendi\. Komisyon yeni tutar üzerinden hesaplandı\.$/, (_, service, when, fee) => `${service}, ${when}: the Rango team updated the service fee of this booking to ${amount(fee)}. The commission was recalculated on the new amount.`],
   [/ randevunuz iptal edildi\. Bu işletme platformdaki örnek kayıtlardan biridir ve randevu kabul etmemektedir\./, ': your booking was cancelled. This is a sample business on the platform and does not take bookings.'],
   [/ randevu talebiniz başlangıç saatine kadar onaylanmadığı için iptal edildi\./, ': your booking request was cancelled because it was not approved before the start time.'],
   [/ randevunuz Rango tarafından iptal edildi\./, ': your booking was cancelled by Rango.'],
@@ -63,5 +71,5 @@ export function notificationTitle(title: string): string {
 
 export function notificationBody(body: string): string {
   if (locale() !== 'en' || !body) return body;
-  return BODY_RULES.reduce((text, [re, to]) => text.replace(re, to), body).trim();
+  return BODY_RULES.reduce((text, [re, to]) => (typeof to === 'string' ? text.replace(re, to) : text.replace(re, to)), body).trim();
 }

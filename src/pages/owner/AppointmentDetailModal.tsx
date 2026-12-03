@@ -42,13 +42,15 @@ interface FinalPriceCheck {
 /** Validates a range booking's final price and note the way the server will, so errors show before the call. */
 function checkFinalPrice(raw: string, note: string, min: number, max: number): FinalPriceCheck {
   const parsed = parseTrNumber(raw);
-  const price = parsed != null && parsed <= MAX_FINAL_PRICE ? parsed : null;
+  const tooBig = parsed != null && parsed > MAX_FINAL_PRICE;
+  const price = parsed != null && !tooBig ? parsed : null;
   // Code points, like Postgres char_length (an emoji is one character there, two in String.length).
   const noteLength = Array.from(note.trim()).length;
   const above = price != null && toKurus(price) > toKurus(max);
   const farAbove = price != null && toKurus(price) > 2 * toKurus(max);
   let priceError: string | undefined;
-  if (price == null) priceError = 'Geçerli bir tutar girin.';
+  if (tooBig) priceError = `En fazla ${formatTRY(MAX_FINAL_PRICE)} olabilir.`;
+  else if (price == null) priceError = 'Geçerli bir tutar girin.';
   else if (toKurus(price) < toKurus(min)) priceError = `En az ${formatTRY(min)} olabilir (fiyat aralığının alt sınırı).`;
   let noteError: string | undefined;
   if (above && noteLength === 0) noteError = 'Tutar fiyat aralığının üzerinde olduğu için açıklama yazın.';
@@ -184,14 +186,14 @@ export function AppointmentDetailModal({
       </Button>
     </>
   ) : completeMode ? (
-    <>
+    <div className="flex w-full flex-wrap justify-end gap-2">
       <Button variant="ghost" onClick={() => setCompleteMode(false)}>
         Vazgeç
       </Button>
       <Button loading={busy === 'complete'} onClick={completeRange} icon={<CheckCircle2 className="h-4 w-4" />}>
         Tamamla
       </Button>
-    </>
+    </div>
   ) : cancelMode ? (
     <>
       <Button variant="ghost" onClick={() => setCancelMode(false)}>
@@ -380,7 +382,8 @@ export function AppointmentDetailModal({
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>
                   Tutar fiyat aralığının üzerinde; açıklama zorunlu ve müşteriye gösterilir.
-                  {final.farAbove && ' Tutar aralığın iki katından fazla; doğru yazdığınızdan emin olun.'}
+                  {/* "650.555" reads as 650.555 ₺ (dot = thousands): the likely typo behind a far-too-high amount. */}
+                  {final.farAbove && ` Tutar üst sınırın (${formatTRY(Number(appt.price_max))}) iki katından fazla; doğru yazdığınızdan emin olun. Kuruş için virgül kullanın (ör. 650,50).`}
                 </span>
               </p>
             )}

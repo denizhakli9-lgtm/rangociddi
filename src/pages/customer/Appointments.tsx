@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CalendarDays, CalendarX2, Clock, CreditCard, MapPin, MessageCircle, RefreshCw, Repeat, Star, XCircle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -26,13 +26,10 @@ export default function Appointments() {
   const { profile } = useAuth();
   const navigate = useNavigate();
   // The final-fee notifications link to ?sekme=gecmis: a completed booking (and its fee note) is under Geçmiş.
-  const [params] = useSearchParams();
-  const wantPast = params.get('sekme') === 'gecmis';
-  const [tab, setTab] = useState<Tab>(wantPast ? 'past' : 'upcoming');
-  // Also when the link is opened while this page is already open.
-  useEffect(() => {
-    if (wantPast) setTab('past');
-  }, [wantPast, params]);
+  // The tab lives in the URL, so a reload, a shared link or the tab bar's plain /randevularim opens the right one.
+  const [params, setParams] = useSearchParams();
+  const tab: Tab = params.get('sekme') === 'gecmis' ? 'past' : 'upcoming';
+  const setTab = (next: Tab) => setParams(next === 'past' ? { sekme: 'gecmis' } : {}, { replace: true });
   const [cancelling, setCancelling] = useState<Appointment | null>(null);
   const [rescheduling, setRescheduling] = useState<Appointment | null>(null);
   const [reviewing, setReviewing] = useState<Appointment | null>(null);
@@ -133,7 +130,7 @@ export default function Appointments() {
                         {finalized ? (
                           <>
                             <span>{tx('Kesinleşen hizmet bedeli', 'Final service fee')} <span className="font-semibold text-white">{formatTRY(a.total_price)}</span></span>
-                            <span className="text-mist-2">({tx('fiyat aralığı', 'price range')} {formatPriceRange(a.price_min ?? a.total_price, a.price_max)})</span>
+                            <span className="text-mist-2">({tx('fiyat aralığı', 'price range')} <span className="whitespace-nowrap">{formatPriceRange(a.price_min ?? a.total_price, a.price_max)})</span></span>
                           </>
                         ) : isOpenRange(a) ? (
                           <span>{tx('Fiyat aralığı', 'Price range')} {appointmentPrice(a)}</span>
@@ -142,14 +139,17 @@ export default function Appointments() {
                         )}
                         {payment && !expiredHold && (
                           <>
-                            <span className="text-mist-3">·</span>
-                            <span>{tx('Kapora', 'Deposit')} {formatTRY(payment.amount)}</span>
+                            {/* The dot wraps together with the deposit, never alone at the end of a line. */}
+                            <span className="whitespace-nowrap"><span className="text-mist-3">· </span>{tx('Kapora', 'Deposit')} {formatTRY(payment.amount)}</span>
                             {testPayment && payment.status !== 'pending' && payment.status !== 'cancelled'
                               ? <Badge tone="info">{tx('Test ödemesi · tahsil edilmedi', 'Test payment · not charged')}</Badge>
                               : <PaymentStatusBadge status={payment.status} />}
                           </>
                         )}
                       </div>
+                      {isOpenRange(a) && ACTIVE.includes(a.status) && !expiredHold && (
+                        <p className="mt-1.5 text-xs text-mist-2">{tx('Kesin hizmet bedeli hizmetten sonra belirlenir.', 'The final service fee is set after the service.')}</p>
+                      )}
                       {a.cancellation_reason && (a.status === 'cancelled' || a.status === 'rejected') && <p className="mt-2 text-xs text-mist-2">{tx('Not:', 'Note:')} {a.cancellation_reason}</p>}
                       {/* The final-fee notification points here for the business's explanation and how to object. */}
                       {finalized && (

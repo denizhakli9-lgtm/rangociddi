@@ -9,7 +9,7 @@ import type { Block, FaqItem, PageModel } from '../blocks';
 import { faqItems } from '../blocks';
 import { SITE_NAME, breadcrumbSchema, faqSchema, type SeoLang } from '../meta';
 import { PAYMENTS_IN_TEST_MODE } from '../config';
-import { CANCELLATION_POLICY_PATH, FAQ_PATH, FOR_BUSINESS_PATH, bookingFaqItems, cancellationFaqItem, depositFaqItem, ownerCtaBlock } from './common';
+import { CANCELLATION_POLICY_PATH, FAQ_PATH, FOR_BUSINESS_PATH, bookingFaqItems, cancellationFaqItem, depositFaqItem, ownerCtaBlock, testModeNote } from './common';
 
 const pick = (lang: SeoLang, tr: string, en: string) => (lang === 'en' ? en : tr);
 
@@ -75,7 +75,7 @@ function paymentGroup(lang: SeoLang): FaqItem[] {
         lang,
         'Bazı hizmetlerin fiyatı tek bir tutar yerine bir aralık (en düşük – en yüksek) olarak gösterilir. Kapora en düşük fiyattan hesaplanır. Kesin hizmet bedelini işletme, hizmetten sonra randevuyu tamamlarken girer: bu bedel en düşük fiyatın altında olamaz; en yüksek fiyatın üzerinde ancak işletmenin size gösterilen yazılı açıklamasıyla olabilir. Kesinleşen hizmet bedeli size bildirilir; kapora düşüldükten sonra kalan tutarı işletmede ödersiniz. Tutara itirazınız varsa Yardım ve Destek sayfasından bize yazabilirsiniz; Rango itirazınızı inceler ve gerekirse bedeli düzeltir.',
         'Some services show a range (lowest – highest) instead of a single price. The deposit is based on the lowest price. The business enters the final fee when it completes the booking after the service: it cannot be below the lowest price, and above the highest price only with a written explanation from the business that is shown to you. You are notified of the final fee and pay the rest, minus the deposit, at the business. If you disagree with the amount, write to us from Help & support; Rango reviews your objection and corrects the fee if needed.',
-      ),
+      ) + testModeNote(lang),
     },
     {
       q: pick(lang, 'Ödeme güvenli mi? Kart bilgilerimi kim görüyor?', 'Is payment secure? Who sees my card details?'),

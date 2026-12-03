@@ -165,12 +165,6 @@ export function slugify(text: string): string {
 }
 
 /**
- * Deposit preview with the same result as the server (create_appointment):
- * percentage → round(price * value / 100, 2), fixed → least(value, price). For a price range, pass the
- * lower bound (service.price): the server takes the deposit from it.
- * Integer kuruş and basis points keep half-up rounding identical to Postgres numeric.
- */
-/**
  * Whether the deposit depends on the service price: a percentage, or a fixed amount capped at a lower
  * price. Only then is "(en düşük fiyattan)" worth saying next to a price range's deposit.
  */
@@ -178,6 +172,12 @@ export function depositDependsOnPrice(price: number, type: 'percentage' | 'fixed
   return type === 'percentage' ? Number(value) > 0 : toKurus(value) > toKurus(price);
 }
 
+/**
+ * Deposit preview with the same result as the server (create_appointment):
+ * percentage → round(price * value / 100, 2), fixed → least(value, price). For a price range, pass the
+ * lower bound (service.price): the server takes the deposit from it.
+ * Integer kuruş and basis points keep half-up rounding identical to Postgres numeric.
+ */
 export function depositFor(price: number, type: 'percentage' | 'fixed', value: number): number {
   const cents = toKurus(price);
   if (type === 'percentage') {

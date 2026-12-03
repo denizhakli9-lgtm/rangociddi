@@ -21,8 +21,8 @@ import { depositPayment } from '@/lib/demo';
 const STATUSES = Object.keys(tr.appointmentStatus) as AppointmentStatus[];
 const SELECT =
   '*, businesses(id, name, slug, cover_url, address, district, city, latitude, longitude, cancellation_hours, phone), profiles(full_name, phone, email), payments(id, status, amount, card_last4, provider_payment_id, payment_type), commission_records(status)';
-/** A booking code as the database makes it: two letters and 6 or 10 hex digits (e.g. VY1A2B3C4D5E). */
-const BOOKING_CODE = /^[a-z]{2}[0-9a-f]{6,10}$/i;
+/** A booking code as the database makes it: two letters and 6 (older rows) or 10 hex digits (e.g. VY1A2B3C4D5E). */
+const BOOKING_CODE = /^[a-z]{2}(?:[0-9a-f]{6}|[0-9a-f]{10})$/i;
 const ACTIVE = ['pending_payment', 'pending_approval', 'confirmed'];
 
 // Same limits as private.check_final_price in 20261203190000_service_price_ranges.sql.
@@ -102,7 +102,7 @@ export default function AdminAppointments() {
   // Only the newest 500 bookings are loaded. A full booking code is also looked up on the server, so an
   // older booking (e.g. one a customer objects to weeks later) can still be found and corrected.
   const code = BOOKING_CODE.test(query.trim()) ? query.trim().toUpperCase() : '';
-  const { data: byCode, reload: reloadByCode } = useAsync(async () => {
+  const { data: byCode, loading: codeLoading, error: codeError, reload: reloadByCode } = useAsync(async () => {
     if (!code) return null;
     const { data: row, error: err } = await supabase.from('appointments').select(SELECT).eq('booking_code', code).maybeSingle();
     if (err) throw err;
@@ -211,9 +211,10 @@ export default function AdminAppointments() {
           ))}
         </Select>
       </div>
-      {loading && !data ? (
+      {/* A code lookup still running or failed must not read as "not found": that booking may well exist. */}
+      {(loading && !data) || (code && codeLoading && !list.length) ? (
         <SkeletonList count={6} className="h-16" />
-      ) : error ? (
+      ) : error || (code && codeError && !list.length) ? (
         <ErrorState onRetry={reload} />
       ) : !list.length ? (
         <EmptyState icon={<CalendarRange className="h-6 w-6" />} title="Randevu bulunamadı" />
@@ -284,7 +285,7 @@ export default function AdminAppointments() {
                     )}
                     {isCompletedRange(a) &&
                       (commissionStatus(a) == null || commissionStatus(a) === 'pending' ? (
-                        <Button size="sm" variant="outline" onClick={() => openCorrect(a)}>
+                        <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={() => openCorrect(a)}>
                           Bedeli düzelt
                         </Button>
                       ) : (
@@ -367,7 +368,8 @@ export default function AdminAppointments() {
               hint={`${check.above ? 'Aralığın üzerinde: zorunlu' : 'İsteğe bağlı'} · ${check.noteLength}/${NOTE_MAX}`}
             />
             <p className="text-xs leading-relaxed text-mist-2">
-              Müşteriye ve işletmeye bildirim gider; komisyon yeni tutardan yeniden hesaplanır. Açıklamayı boşaltırsanız işletmenin açıklaması silinir.
+              Müşteriye ve işletmeye bildirim gider; komisyon yeni tutardan yeniden hesaplanır.
+              {correcting.final_price_note && ' Açıklamayı boşaltırsanız işletmenin açıklaması silinir.'}
             </p>
           </div>
         )}

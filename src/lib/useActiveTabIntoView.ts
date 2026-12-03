@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 
 /**
@@ -11,7 +11,8 @@ export function useActiveTabIntoView<T extends HTMLElement>(shown = true) {
   const ref = useRef<T>(null);
   const { pathname } = useLocation();
 
-  useEffect(() => {
+  // Before paint, so the row never shows scrolled to the start and then jumps.
+  useLayoutEffect(() => {
     const row = ref.current;
     const active = row?.querySelector<HTMLElement>('[aria-current="page"]');
     if (!row || !active) return;

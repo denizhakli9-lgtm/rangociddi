@@ -18,7 +18,8 @@ import { useImageUpload } from './useImageUpload';
 import { hasExactPin, isInCity, type Coords } from '@/lib/maps';
 import { BasicsFields, districtCoords, validateBasics, type BasicsErrors, type BasicsForm } from './BusinessFields';
 import { LocationField } from './LocationField';
-import { BusinessMediaEditor, type BusinessMedia } from './BusinessMediaEditor';
+import { BusinessMediaEditor } from './BusinessMediaEditor';
+import { fetchBusinessMedia, galleryFullMessage, mergeGallery, type BusinessMedia } from './businessMedia';
 import { PayoutAccountCard } from './PayoutAccountCard';
 import { parseTrNumber } from './number';
 import { newTabClick } from '@/lib/platform';
@@ -77,7 +78,8 @@ export default function BusinessProfile() {
     auto_confirm: business.auto_confirm,
   });
   const [policyErr, setPolicyErr] = useState<{ deposit?: string; hours?: string }>({});
-  // What the form showed when it opened (or was last saved by an agent): the agent's save diffs against it.
+  // What the form showed when it opened (or was last saved): the agent's save diffs against it, and the
+  // owner's save leaves out the pictures that did not change.
   const [initialProfile] = useState(() => toProfile(basics, pin, media));
   const loadedProfile = useRef(initialProfile);
   const [saving, setSaving] = useState(false);
@@ -114,6 +116,7 @@ export default function BusinessProfile() {
     }
     setSaving(true);
     let error: unknown = null;
+    let left = 0;
     if (isAgent) {
       try {
         await fieldAgentUpdateBusiness(business.id, changes);
@@ -122,20 +125,41 @@ export default function BusinessProfile() {
         error = e;
       }
     } else {
-      ({ error } = await supabase
-        .from('businesses')
-        .update({
-          ...profile,
-          deposit_type: policy.deposit_type,
-          deposit_value: depositValue,
-          cancellation_hours: hours,
-          auto_confirm: policy.auto_confirm,
-        })
-        .eq('id', business.id));
+      try {
+        // Pictures the owner did not touch on this screen are not resent, so a picture an admin or field
+        // agent changed while it was open is kept (the other fields are the owner's own form, saved whole).
+        const untouched = (['logo_url', 'cover_url', 'gallery'] as const).filter((k) => !(k in changes));
+        const ownerProfile: Partial<typeof profile> = { ...profile };
+        for (const k of untouched) delete ownerProfile[k];
+        // A gallery edited here is merged like on the Fotoğraflar tab: the pictures added and removed here
+        // are applied to the gallery as it is now, so one an admin or field agent added meanwhile stays.
+        if (ownerProfile.gallery) {
+          const current = await fetchBusinessMedia(business.id);
+          ({ gallery: ownerProfile.gallery, left } = mergeGallery(loadedProfile.current.gallery, profile.gallery, current.gallery));
+        }
+        const { error: updateError } = await supabase
+          .from('businesses')
+          .update({
+            ...ownerProfile,
+            deposit_type: policy.deposit_type,
+            deposit_value: depositValue,
+            cancellation_hours: hours,
+            auto_confirm: policy.auto_confirm,
+          })
+          .eq('id', business.id);
+        if (updateError) throw updateError;
+        const gallery = ownerProfile.gallery ?? profile.gallery;
+        loadedProfile.current = { ...profile, gallery };
+        // The editor is inert while saving, so this replaces nothing the owner changed meanwhile.
+        if (ownerProfile.gallery) setMedia((m) => ({ ...m, gallery }));
+      } catch (e) {
+        error = e;
+      }
     }
     setSaving(false);
     if (error) return toast(friendlyError(error), 'error');
-    toast('İşletme profili kaydedildi.', 'success');
+    if (left) toast(`İşletme profili kaydedildi. ${galleryFullMessage(left)}`, 'info');
+    else toast('İşletme profili kaydedildi.', 'success');
     reload();
   };
 
@@ -173,7 +197,7 @@ export default function BusinessProfile() {
             <span>Logo, kapak ve galeri fotoğrafları <span className="font-medium text-white">Fotoğraflar</span> sekmesinde.</span>
           </Link>
         ) : (
-          <BusinessMediaEditor businessId={business.id} category={category} media={media} onChange={setMedia} upload={upload} uploading={uploading} />
+          <BusinessMediaEditor businessId={business.id} category={category} media={media} onChange={setMedia} upload={upload} uploading={uploading} disabled={saving} />
         )}
 
         <section className="card p-6">

@@ -6,15 +6,7 @@ import { Spinner } from '@/components/ui/Feedback';
 import type { Category } from '@/lib/types';
 import { SectorCoverPicker } from './SectorCoverPicker';
 import type { useImageUpload } from './useImageUpload';
-
-export const MAX_GALLERY = 8;
-
-/** The business's pictures as `businesses` stores them. */
-export interface BusinessMedia {
-  logo_url: string | null;
-  cover_url: string | null;
-  gallery: string[];
-}
+import { MAX_GALLERY, type BusinessMedia } from './businessMedia';
 
 type Upload = ReturnType<typeof useImageUpload>;
 
@@ -27,6 +19,8 @@ interface Props {
   uploading: Upload['uploading'];
   /** Someone other than the owner is editing (field agent or admin): the texts speak about "the business". */
   onBehalf?: boolean;
+  /** While the screen saves: every button, picker and file input is inert, so nothing changed meanwhile is lost. */
+  disabled?: boolean;
 }
 
 /**
@@ -34,7 +28,7 @@ interface Props {
  * business until the screen around it saves `media` (owner profile, or the Fotoğraflar tab of the
  * field and admin panels).
  */
-export function BusinessMediaEditor({ businessId, category, media, onChange, upload, uploading, onBehalf = false }: Props) {
+export function BusinessMediaEditor({ businessId, category, media, onChange, upload, uploading, onBehalf = false, disabled = false }: Props) {
   // Media URLs are writable through the REST API; only trusted storage/seed hosts are rendered.
   const coverSrc = safeImageUrl(media.cover_url);
   // Until a cover is uploaded, customers see a labelled photo from the business's sector.
@@ -43,6 +37,8 @@ export function BusinessMediaEditor({ businessId, category, media, onChange, upl
 
   return (
     <section className="card p-6">
+      {/* fieldset disabled also disables the file inputs inside the labels and the cover picker's buttons. */}
+      <fieldset disabled={disabled} aria-busy={disabled || undefined} className={`min-w-0 transition-opacity ${disabled ? 'opacity-60' : ''}`}>
       <h2 className="mb-1 text-base font-semibold text-white">Görseller</h2>
       <p className="mb-5 text-xs text-mist-2">JPG, PNG veya WebP · en fazla 5 MB</p>
       <div className="relative mb-6 overflow-hidden rounded-2xl border border-line bg-ink/60">
@@ -115,6 +111,7 @@ export function BusinessMediaEditor({ businessId, category, media, onChange, upl
           </label>
         )}
       </div>
+      </fieldset>
     </section>
   );
 }

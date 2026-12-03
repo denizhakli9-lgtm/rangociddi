@@ -9,7 +9,7 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 - **Yönetim → İşletmeler →** bir işletmeye dokunun → **Hizmet, fiyat, çalışan, saat ve fotoğrafları düzenle** → **Fotoğraflar** sekmesi: her işletmenin logosu, kapak fotoğrafı (ya da sektöre özel hazır kapaklardan biri) ve en fazla 8 galeri fotoğrafı değiştirilir, kaldırılır, eklenir. **Kaydet**'e basılınca işletmenin müşteri sayfasına yansır.
 - **Saha → İşletmelerim →** düzenle → **Fotoğraflar** sekmesi: saha görevlisi aynı ekranı yalnızca kendi getirdiği işletmeler için kullanır (askıdaki ya da sahibi olmayan işletmeler hariç, önceden olduğu gibi). Saha görevlileri fotoğrafları daha önce "Profil ve görseller" sekmesinden değiştirebiliyordu; o sekmenin adı artık **Profil**, fotoğraflar ayrı sekmede.
-- Ekran yalnızca o ekranda değiştirilen fotoğrafları kaydeder. Logo ve kapak ayrı ayrı gönderilir; galeride ise ekranda eklenen ve kaldırılan fotoğraflar, kaydetme anındaki güncel galeriye uygulanır. Böylece ekran açıkken işletme sahibinin eklediği bir galeri fotoğrafı silinmez. (Ters yönde koruma yok: işletme sahibinin kendi profil ekranı açıkken yöneticinin yaptığı fotoğraf değişikliği, sahip o ekranı eski haliyle kaydederse geri döner; saha ekibinde de önceden böyleydi.)
+- Ekran yalnızca o ekranda değiştirilen fotoğrafları kaydeder. Logo ve kapak ayrı ayrı gönderilir; galeride ise ekranda eklenen ve kaldırılan fotoğraflar, kaydetme anındaki güncel galeriye uygulanır. Böylece ekran açıkken işletme sahibinin eklediği bir galeri fotoğrafı silinmez. İşletme sahibinin profil ekranı da artık yalnızca kendi değiştirdiği fotoğrafları gönderir: sahip ekranı açıkken yönetici ya da saha görevlisi logoyu, kapağı veya galeriyi değiştirirse, sahip başka bir bilgiyi kaydettiğinde bu değişiklik geri alınmaz. Sahip galeriyi kendisi değiştirdiğinde de aynı birleştirme yapılır: sahibin eklediği ve kaldırdığı fotoğraflar uygulanır, yöneticinin bu arada eklediği fotoğraf kalır. (Logo ve kapakta, iki taraf aynısını değiştirirse son kaydeden kazanır. Galeri 8 fotoğrafı aşarsa sığmayan yeni fotoğraflar eklenmez ve ekranda bilgi mesajı çıkar.) Kaydetme sürerken fotoğraf düğmeleri kısa süre pasif olur.
 - İşletme sahibine bildirim gider:
   - **Yönetici değiştirdiğinde:** "Rango ekibi işletmenizi güncelledi". Hizmet, fiyat, çalışan, saat ve fotoğraf değişikliklerinin hepsi için işletme başına 6 saatte en fazla bir tane. Fotoğraf değişikliğinde sahibi profil ekranına götürür. Örnek işletmelerde ve yöneticinin kendi işletmesinde bildirim gitmez.
   - **Saha görevlisi değiştirdiğinde:** önceden olduğu gibi "Saha temsilciniz işletmenizi güncelledi" (aynı saha görevlisi için 6 saatte en fazla bir tane). Metin artık fotoğrafları da sayıyor; profil ve fotoğraf değişikliklerinde sahibi hizmetler yerine profil ekranına götürür.
@@ -65,14 +65,14 @@ Bunlar hesaplarınızda yapılır; buradan yapılamaz.
 
 **Eski adın hâlâ geçtiği yerler:**
 - **Git geçmişi:** GitHub'daki eski commit'lerde eski ad ve Bolt dosyaları durur. Geçmiş yeniden yazılmadan silinemez.
-- **`VEYRA_` hata kodları:** 2. adıma kadar veritabanında, üç PayTR Edge Function'ında, henüz uygulanmamış `supabase/bekleyen/` dosyalarında ve bu rehberde. Canlıya uygulanmış migration dosyalarında ve 2. adım dosyasının kendisinde kalıcı olarak (geçmiş kaydı; değiştirilmez).
+- **`VEYRA_` hata kodları:** 2. adıma kadar veritabanında, üç PayTR Edge Function'ında, henüz uygulanmamış dosyalarda (`supabase/bekleyen/` ve uygulanmadıysa `supabase/migrations/20261203150000_service_price_ranges.sql`) ve bu rehberde. Canlıya uygulanmış migration dosyalarında ve 2. adım dosyasının kendisinde kalıcı olarak (geçmiş kaydı; değiştirilmez).
 - `src/lib/legacyNames.ts` (uyumluluk için) ve `20261203160000_rango_name_in_owner_notifications.sql` (değiştirdiği eski metinleri anar).
 
 ---
 
 ## Yöneticiler işletmelerin hizmet, fiyat, çalışan ve saatlerini düzenleyebilir (3 Aralık 2026) – ✅ YAYINDA
 
-Yönetim → İşletmeler → bir işletmeye dokunun → **Hizmet, fiyat, çalışan, saat ve fotoğrafları düzenle** (3 Aralık akşamından beri bu adla). İşletme sahibinin kendi ekranları o işletme için açılır:
+Yönetim → İşletmeler → bir işletmeye dokunun → **Hizmet, fiyat, çalışan, saat ve fotoğrafları düzenle** (fotoğraf düzenlemeyle gelen ad; o değişiklik yayına girene kadar "Hizmet, fiyat, çalışan ve saatleri düzenle"). İşletme sahibinin kendi ekranları o işletme için açılır:
 - **Hizmetler ve fiyatlar** (ekle, düzenle, pasif yap, sil), **çalışanlar** ve hangi hizmetleri verdikleri, **haftalık çalışma saatleri**. Her işletmede çalışır: bekleyen, onaylı, askıda, reddedilmiş ve örnek işletmeler.
 - Sayfanın üstündeki kutu işletmenin müşterilere görünüp görünmediğini gösterir: aktif hizmet yoksa ana sayfada ve kategori sayfalarında görünmez; hizmete atanmış aktif çalışan ya da açık gün yoksa randevu alınamaz.
 - İşletme listesinde aktif hizmeti olmayan işletmeler **Hizmet yok** etiketiyle görünür.
@@ -118,7 +118,7 @@ drop trigger if exists working_hours_admin_edit on public.working_hours;
 Saha ekibi, kendi referans koduyla gelen (veya yöneticinin kendisine atadığı) işletmelerin bilgilerini işletme sahibi adına girebilir. Saha paneli → İşletmelerim → **Eksikleri tamamla / Bilgileri düzenle**:
 - **Hizmetler ve fiyatlar** (ekle, düzenle, pasif yap, sil), **çalışanlar** ve hangi hizmetleri verdikleri, **haftalık çalışma saatleri**.
 - **Profil:** ad, kategoriler, şehir/ilçe/adres, telefon, e-posta, açıklama, hizmet verilen kitle, harita konumu.
-- **Fotoğraflar:** logo, kapak ve galeri (3 Aralık 2026'ya kadar "Profil ve görseller" sekmesindeydi).
+- **Fotoğraflar:** logo, kapak ve galeri. Bu ayrım 3 Aralık 2026 değişikliğiyle gelir: değişiklik `main`'e alınana kadar sitede, yeni derleme yayınlanana kadar mobil uygulamada bu bilgiler hâlâ tek bir "Profil ve görseller" sekmesindedir.
 - **Yalnızca işletme sahibinde kalanlar:** kapora türü ve oranı, ücretsiz iptal süresi, otomatik onay, ödeme (IBAN) hesabı, randevular, takvim blokları, müşteriler, yorumlar, kazanç. Askıya alınmış işletmeleri saha ekibi yalnızca görür.
 - Saha elemanı bir işletmede değişiklik yaptığında işletme sahibine bildirim gider ("Saha temsilciniz işletmenizi güncelledi"). Sahip aynı eleman için en fazla 6 saatte bir bildirim alır; sık değişiklik yapmak bildirimi susturamaz. Hiçbir şeyi değiştirmeyen kayıtlar bildirim göndermez. İşletme başka elemana aktarılırsa yeni elemanın ilk değişikliği yeniden bildirilir.
 - Saha elemanı çalışanları yalnızca pasif yapabilir (kalıcı silme, sahibin takvim bloklarını da sileceği için yalnızca sahipte). Bir kaydı (hizmet, çalışan, saat) başka bir işletmeye taşıyamaz. Yeni görsel yükleyebilir ama yüklenmiş görselleri depodan silemez ya da üzerine yazamaz.

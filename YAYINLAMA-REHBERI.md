@@ -5,6 +5,27 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 ---
 
+## Aralıklı fiyat (3 Aralık 2026) – ⏳ veritabanı uygulanmadı, ekranlar `main`'de değil
+
+Net fiyatı olmayan hizmetler artık "₺500 – ₺1.000" gibi bir aralıkla listelenebilir.
+- **İşletme (ve yönetici/saha paneli) → Hizmetler:** "Sabit fiyat / Fiyat aralığı" seçilir; aralıkta en düşük ve en yüksek fiyat girilir. Kapora en düşük fiyattan hesaplanır; arama, sıralama ve "…'den başlayan" fiyatlar da en düşük fiyatı kullanır.
+- **Müşteri:** işletme sayfasında, randevu özetinde ve ödeme ekranındaki ön bilgilendirmede aralığı ve işletmede ödenecek tutarın aralığını görür; kesin bedelin nasıl belirleneceği ve nasıl itiraz edileceği yazar. Randevu sırasında fiyat değiştiyse randevu yapılmaz, müşteri güncel fiyatı görüp yeniden onaylar.
+- **Tamamlama:** işletme aralıklı bir randevuyu "Tamamlandı" yaparken **kesin hizmet bedelini** girer. Alt sınırın altında olamaz; üst sınırı aşarsa müşterinin göreceği 3–300 karakterlik açıklama zorunlu. Komisyon bu tutardan hesaplanır, kalan (kesin bedel − kapora) işletmede ödenir. Müşteriye "Hizmet bedeli kesinleşti" bildirimi gider; açıklamayı Randevularım'da görür, itiraz için Yardım ve Destek'e yazar. İşletme girdiği tutarı sonradan değiştiremez.
+- **İtiraz:** Yönetim → Randevular'da tamamlanmış aralıklı randevuda **Bedeli düzelt**. Komisyon "Bekliyor" durumundayken çalışır (faturalandı/ödendi ise önce Komisyonlar'dan "Bekliyor"a alın); komisyon yeniden hesaplanır, müşteriye ve işletmeye bildirim gider. Her kesin bedel ve düzeltme veritabanında kayıt altına alınır (`private.final_price_changes`, yalnızca veritabanından okunur). Müşteri işletmeye fazla ödediyse farkın iadesi platform dışındadır; işletmeyle görüşülerek çözülür.
+- **Sözleşmeler:** Kullanım Koşulları, Aydınlatma Metni, Mesafeli Hizmet Satış Sözleşmesi ve İptal-İade Koşulları aralıklı fiyatı anlatacak şekilde güncellendi; sürümler `2026-12-03`. **Yayından önce metinleri bir hukukçuya okutun.** Aralıklı randevunun satış onayı, veritabanında bu sürümü (veya sonrasını) ister.
+
+**Yayına alma sırası (önemli):**
+1. **Veritabanı:** `supabase/migrations/20261203190000_service_price_ranges.sql` Supabase'e uygulanır. Mevcut site ve mağazadaki uygulamalar bundan etkilenmez (henüz aralıklı hizmet yokken her şey eskisi gibi çalışır).
+2. **Site:** ekranlar `main`'e alınır. Bu sıra şart: yeni site kodu veritabanındaki yeni alanları ister; önce site yayına girerse ana sayfa, şehir/kategori sayfaları ve randevu alma bozulur, SEO derlemesi sayfaları düşürür.
+3. **Destek yapay zekâsı:** `supabase/functions/support-ai` yeniden yüklenir ("itiraz", "hizmet bedeli" gibi yazışmalar doğrudan insana düşer).
+4. **Mobil:** yeni derlemeler mağazaya gönderilir.
+
+**Eski uygulama sürümleri (mağazadaki):** aralıklı hizmeti sabit fiyat gibi (en düşük fiyatla) gösterir ve o hizmete randevu alamaz ("sayfayı yenileyin / güncelleyin" mesajı); işletme sahibi eski uygulamadan aralıklı randevuyu tamamlayamaz ("Girilen bilgiler geçersiz"), web panelinden ya da güncel uygulamadan tamamlar. Sabit fiyatlı hizmetlerde hiçbir şey değişmez. Bu yüzden işletmelere aralıklı fiyatı, yeni mobil sürüm yayınlandıktan sonra duyurmak en iyisi.
+
+**Geri alma:** migration dosyasının başındaki uyarıya bakın (eski fonksiyon tanımlarını yeniden çalıştırmayın; önce yeni imzalar kaldırılır).
+
+---
+
 ## Yönetici ve saha panelinden işletme fotoğrafları (3 Aralık 2026)
 
 - **Yönetim → İşletmeler →** bir işletmeye dokunun → **Hizmet, fiyat, çalışan, saat ve fotoğrafları düzenle** → **Fotoğraflar** sekmesi: her işletmenin logosu, kapak fotoğrafı (ya da sektöre özel hazır kapaklardan biri) ve en fazla 8 galeri fotoğrafı değiştirilir, kaldırılır, eklenir. **Kaydet**'e basılınca işletmenin müşteri sayfasına yansır.

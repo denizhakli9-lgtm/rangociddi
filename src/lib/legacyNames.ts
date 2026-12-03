@@ -32,18 +32,19 @@ const STORAGE_KEYS: [string, string][] = [
 
 /**
  * Moves values saved by older versions to the new keys. Runs before the first render. A value already
- * saved under the new key wins; the old key is removed either way. Storage can be unavailable (private
- * mode, blocked site data): then nothing happens.
+ * saved under the new key wins; the old key is removed once the value is safe. Storage can be unavailable
+ * (private mode, blocked site data): then nothing happens.
  */
 export function migrateLegacyStorage(): void {
-  try {
-    for (const [oldKey, newKey] of STORAGE_KEYS) {
+  for (const [oldKey, newKey] of STORAGE_KEYS) {
+    // Each key on its own: a failure on one (e.g. storage full) does not hold back the others.
+    try {
       const value = localStorage.getItem(oldKey);
       if (value === null) continue;
       if (localStorage.getItem(newKey) === null) localStorage.setItem(newKey, value);
       localStorage.removeItem(oldKey);
+    } catch {
+      /* storage unavailable: the older value stays where it is and is moved on a later start-up */
     }
-  } catch {
-    /* storage unavailable: older values simply stay where they are */
   }
 }

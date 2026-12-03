@@ -5,6 +5,18 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 ---
 
+## Yönetici ve saha panelinden işletme fotoğrafları (3 Aralık 2026)
+
+- **Yönetim → İşletmeler →** bir işletmeye dokunun → **Hizmet, fiyat, çalışan, saat ve fotoğrafları düzenle** → **Fotoğraflar** sekmesi: her işletmenin logosu, kapak fotoğrafı (ya da sektöre özel hazır kapaklardan biri) ve en fazla 8 galeri fotoğrafı değiştirilir, kaldırılır, eklenir. **Kaydet**'e basılınca işletmenin müşteri sayfasına yansır.
+- **Saha → İşletmelerim →** düzenle → **Fotoğraflar** sekmesi: saha görevlisi aynı ekranı yalnızca kendi getirdiği işletmeler için kullanır (askıdaki ya da sahibi olmayan işletmeler hariç, önceden olduğu gibi). Saha görevlileri fotoğrafları daha önce "Profil ve görseller" sekmesinden değiştirebiliyordu; o sekmenin adı artık **Profil**, fotoğraflar ayrı sekmede.
+- Ekran yalnızca değiştirilen fotoğrafları kaydeder; ekran açıkken işletme sahibinin değiştirdiği başka bir fotoğrafı ezmez.
+- İşletme sahibine "Rango ekibi işletmenizi güncelledi" bildirimi gider (hizmet, fiyat, çalışan, saat ve fotoğraf değişikliklerinin hepsi için işletme başına 6 saatte en fazla bir tane). Fotoğraf değişikliğinde bildirim sahibini profil ekranına götürür.
+- İşletme sahibinin kendi profil ekranı aynı; yalnızca **Logoyu kaldır** düğmesi eklendi.
+
+**Veritabanı (uygulandı, 3 Aralık 2026, Supabase bağlantısıyla; migration listesinde `admin_business_photos`):** `supabase/migrations/20261203170000_admin_business_photos.sql`. Yeni `admin_update_business_media` fonksiyonu yalnızca giriş yapmış, askıya alınmamış yöneticilere açık ve yalnızca `logo_url`, `cover_url`, `gallery` alanlarını değiştirebilir (ad, adres, kapora, durum gibi alanlara erişmez). Geri alınan bir test işleminde 21 durum denendi: yönetici kaydedebiliyor; saha görevlisi ve işletme sahibi bu yoldan reddediliyor; bilinmeyen alan, 9. galeri fotoğrafı ve yanlış veri tipleri reddediliyor; değişiklik yoksa bir şey yazılmıyor ve bildirim gitmiyor; hizmet düzenlemesinin bildirimi önceki gibi çalışıyor. Ekranlar bu değişiklik `main`'e alınınca siteye, yeni derlemeyle mobil uygulamalara gelir.
+
+---
+
 ## Veyra adı kaldırıldı, Bolt bağlantısı kesildi (3 Aralık 2026)
 
 "Veyra", projenin Bolt'ta (bolt.new) oluşturulduğu dönemdeki çalışma adıydı. Bundan sonra tek ad **Rango**'dur. Bolt artık kullanılmıyor; depodaki Bolt'a ait dosyalar silindi.
@@ -17,7 +29,7 @@ Aşağıdaki adımları **sırayla** uygulayın.
 **Uygulama ve site (bu değişiklik `main`'e alınınca siteye kendiliğinden, mobil uygulamalara yeni derlemeyle gelir):**
 - Telefonda ya da tarayıcıda saklanan konum ve tanıtım ayarı, ilk açılışta yeni adlara (`rango.location`, `rango.onboarded`) taşınır. Kimse seçtiği konumu kaybetmez, tanıtım ekranları yeniden çıkmaz.
 - Çerez politikası sayfasındaki liste yeni adları gösteriyor.
-- Uygulama, sunucudan gelen hata kodlarını iki ön ekle de (`VEYRA_` ve `RANGO_`) anlar; kendi içinde yalnızca `RANGO_` adlarını kullanır. Eski adın kodda kaldığı tek yer `src/lib/legacyNames.ts` dosyasıdır.
+- Uygulama, sunucudan gelen hata kodlarını iki ön ekle de (`VEYRA_` ve `RANGO_`) anlar; kendi içinde yalnızca `RANGO_` adlarını kullanır. Uygulama ve site kodunda (`src/`) eski adın kaldığı tek yer `src/lib/legacyNames.ts` dosyasıdır. 2. adıma kadar eski ön ek ayrıca üç PayTR Edge Function'ındaki `CODE_PREFIX` sabitinde durur (aşağıya bakın).
 - Depo: Bolt'a ait `.bolt/config.json`, `.bolt/mcp.json` ve `.bolt/prompt` (Bolt'un yapay zekâ talimatları) silindi. `vite.config.ts` açıklamalarından Bolt çıkarıldı. Eski migration dosyalarının açıklamalarında ve metinlerinde geçen eski ad Rango yapıldı (hata kodları hariç, aşağıya bakın). Bu rehberde Bolt'ta çalışmayı ya da Bolt'tan yayınlamayı anlatan yerler güncellendi. `.bolt/prompt` içindeki kurallardan geçerli olanlar bu rehberde yazılı: satış onayı (6. ve 9. bölüm) ve Supabase anahtarları (0. bölüm).
 
 ### Hata kodları: VEYRA_ → RANGO_ (iki adım)
@@ -28,11 +40,13 @@ Veritabanı fonksiyonları ve üç PayTR Edge Function'ı (`paytr-token`, `paytr
 
 **2. adım (sonra):**
 - **Ne zaman:** Play Store'daki ve App Store'daki sürümler bu değişikliği içeren sürüm olduktan ve eski sürümler artık kullanılmadıktan sonra. Bunun için yeni Android ve iOS derlemesi, bu değişiklik `main`'e girdikten **sonra** alınmalıdır (bkz. `MOBIL-REHBERI.md`, `APP-STORE-REHBERI.md`). 2. adım erken yapılırsa eski sürümlerde hata mesajlarının yerine genel bir hata mesajı görünür ve koda bağlı davranışlar (ör. saat dolunca saatlerin yenilenmesi) çalışmaz.
-- **Nasıl:**
-  1. `supabase/functions/paytr-token`, `paytr-refund` ve `paytr-status` dosyalarındaki `CODE_PREFIX` sabitini `'RANGO_'` yapın ve üçünü yeniden yayınlayın (`supabase functions deploy paytr-token`, `supabase functions deploy paytr-refund`, `supabase functions deploy paytr-status`; ya da Claude'a Supabase bağlantısıyla yayınlatın). Bunu veritabanından **önce** ya da onunla aynı anda yapın.
-  2. `supabase/bekleyen/rango_error_codes_step2.sql` dosyasını SQL Editor'de çalıştırın (ya da Claude'a Supabase bağlantısıyla uygulatın). Veritabanındaki bütün fonksiyonlarda `VEYRA_` → `RANGO_` yapar. Dosyada doğrulama sorgusu ve geri alma adımları var.
-  3. Depoda kalan `VEYRA_` geçen yerleri `RANGO_` yapın: eski migration dosyaları, bu rehber, `supabase/bekleyen/` içindeki SQL dosyaları ve henüz uygulanmamışsa `supabase/migrations/20261203150000_service_price_ranges.sql`.
-  4. Bir süre sonra (eski kodlu bir sürüm kalmadığında) `src/lib/legacyNames.ts` içindeki uyumluluk kaldırılabilir.
+- **Nasıl (sıra önemli):**
+  1. **Önce, Edge Function'ları olduğu gibi yayınlayın.** `supabase/functions/paytr-token`, `paytr-refund` ve `paytr-status`, GitHub'daki son `main`'deki halleriyle (içlerindeki `CODE_PREFIX` hâlâ `'VEYRA_'`) yayınlanmalıdır: `supabase functions deploy paytr-token`, `supabase functions deploy paytr-refund`, `supabase functions deploy paytr-status` (ya da Claude'a Supabase bağlantısıyla yayınlatın). Bu sürümler veritabanından gelen kodu iki ön ekle de tanır; şu an yayında olan eski sürümler yalnızca `VEYRA_`'yı tanır. Bu adım 1. adımın parçasıdır, beklemeden de yapılabilir; gönderdikleri yanıtlar bugünküyle birebir aynıdır.
+  2. **Sonra veritabanı:** `supabase/bekleyen/rango_error_codes_step2.sql` dosyasını SQL Editor'de çalıştırın (ya da Claude'a Supabase bağlantısıyla uygulatın). Veritabanındaki bütün fonksiyonlarda `VEYRA_` → `RANGO_` yapar; bir sorun görürse hiçbir şeyi değiştirmeden durur. Dosyada doğrulama sorgusu ve geri alma adımları var. Başarılı olunca dosyayı `supabase/migrations/<YYYYMMDDHHMMSS>_rango_error_codes_step2.sql` olarak taşıyın (çalıştırdığınız anın tarihi ve saatiyle).
+  3. **Hemen ardından Edge Function'lar:** üç dosyadaki `CODE_PREFIX` sabitini `'RANGO_'` yapın ve üçünü yeniden yayınlayın (1. maddedeki komutlar). Bunu veritabanından **önce yapmayın**: `'RANGO_'` olan sürüm, veritabanı hâlâ `VEYRA_` gönderirken o kodları tanımaz ve müşteriye "saat doldu", "ödeme süresi geçti" gibi mesajlar yerine genel ödeme hatası gösterir.
+  4. **Depo:** canlıya uygulanmış migration dosyalarına dokunmayın; onlar geçmiş kaydıdır, içlerindeki kodları 2. madde canlıda zaten çevirir. Yalnızca henüz uygulanmamış dosyalarda `VEYRA_` → `RANGO_` yapın: `supabase/bekleyen/require_sale_consent_for_payment.sql` (kontrol sorgusundaki `VEYRA_CONSENT_REQUIRED` dahil; uygulanmadıysa) ve uygulanmadıysa `supabase/migrations/20261203150000_service_price_ranges.sql`. 2. adım dosyasının kendisi değişmez (neyi çevirdiğini anlatır). Bu rehberdeki `VEYRA_` geçen açıklamaları da güncelleyin.
+  5. Bir süre sonra (eski kodlu bir sürüm kalmadığında) `src/lib/legacyNames.ts` içindeki uyumluluk kaldırılabilir.
+- **2. adımdan sonra eski bir dosya yeniden çalıştırılırsa:** `VEYRA_` geri gelir (ör. `20261114200000_rango_security_hardening.sql` ya da `require_sale_consent_for_payment.sql` değiştirilmeden uygulanırsa). O durumda 2. adım dosyasını hemen ardından yeniden çalıştırın; tekrar çalıştırmak güvenlidir.
 - **Bu arada yazılan migration'lar:** 2. adımdan **önce** canlıya uygulanan her migration `VEYRA_` kullanmalıdır (2. adım dosyası onları da çevirir). 2. adımdan **sonra** yazılanlar `RANGO_` kullanmalıdır.
 
 ### Bolt bağlantısını kesmek için sizin yapmanız gerekenler
@@ -55,11 +69,11 @@ Bunlar hesaplarınızda yapılır; buradan yapılamaz.
 
 ## Yöneticiler işletmelerin hizmet, fiyat, çalışan ve saatlerini düzenleyebilir (3 Aralık 2026) – ✅ YAYINDA
 
-Yönetim → İşletmeler → bir işletmeye dokunun → **Hizmet, fiyat, çalışan ve saatleri düzenle**. İşletme sahibinin kendi ekranları o işletme için açılır:
+Yönetim → İşletmeler → bir işletmeye dokunun → **Hizmet, fiyat, çalışan, saat ve fotoğrafları düzenle** (3 Aralık akşamından beri bu adla). İşletme sahibinin kendi ekranları o işletme için açılır:
 - **Hizmetler ve fiyatlar** (ekle, düzenle, pasif yap, sil), **çalışanlar** ve hangi hizmetleri verdikleri, **haftalık çalışma saatleri**. Her işletmede çalışır: bekleyen, onaylı, askıda, reddedilmiş ve örnek işletmeler.
 - Sayfanın üstündeki kutu işletmenin müşterilere görünüp görünmediğini gösterir: aktif hizmet yoksa ana sayfada ve kategori sayfalarında görünmez; hizmete atanmış aktif çalışan ya da açık gün yoksa randevu alınamaz.
 - İşletme listesinde aktif hizmeti olmayan işletmeler **Hizmet yok** etiketiyle görünür.
-- **Yalnızca işletme sahibinde kalanlar:** kapora, ücretsiz iptal süresi, otomatik onay, ödeme (IBAN) hesabı, randevular, takvim blokları, işletme profili. Çalışanlar kalıcı silinmez, pasif yapılır (kalıcı silme sahibin takvim bloklarını da siler).
+- **Yalnızca işletme sahibinde kalanlar:** kapora, ücretsiz iptal süresi, otomatik onay, ödeme (IBAN) hesabı, randevular, takvim blokları, işletme profilinin yazı ve konum bilgileri (fotoğrafları yöneticiler de değiştirebilir, yukarıdaki bölüme bakın). Çalışanlar kalıcı silinmez, pasif yapılır (kalıcı silme sahibin takvim bloklarını da siler).
 - Yönetici bir işletmede değişiklik yaptığında işletme sahibine bildirim gider ("Rango ekibi işletmenizi güncelledi"), işletme başına en fazla 6 saatte bir. Örnek işletmelerde ve yöneticinin kendi işletmesinde bildirim gitmez. Son değişikliği kimin yaptığı `private.admin_catalog_edits` tablosunda tutulur.
 - Ekranlar yalnızca yöneticinin değiştirdiği alanları kaydeder; ekran açıkken işletme sahibinin yaptığı başka değişiklikleri eski değerlerle ezmez (saha ekibiyle aynı).
 
@@ -615,4 +629,4 @@ Bolt bağlantısı kesildi (bkz. en üstteki bölüm). Kod yalnızca GitHub'daki
 - `src/lib/legal.ts` içinde `PAYMENT_PROVIDER`
 - `src/components/legal/LegalFooter.tsx` içinde PAYTR cümlesi ve www.paytr.com bağlantısı (PayTR sözleşmesi md. 7.2 ve 10.3)
 
-Veritabanının 2. adımı uygulandıktan sonra ödeme ekranındaki satış onayı kaldırılırsa bütün ödemeler durur.
+Satış onayının veritabanı adımı (6. bölüm, `require_sale_consent_for_payment.sql`) uygulandıktan sonra ödeme ekranındaki satış onayı kaldırılırsa bütün ödemeler durur.

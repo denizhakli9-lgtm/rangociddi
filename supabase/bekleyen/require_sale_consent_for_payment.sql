@@ -20,8 +20,9 @@ earlier makes payments started from the old frontend fail with VEYRA_CONSENT_REQ
    be recorded.
 
 Re-running 20261114200000_rango_security_hardening.sql restores pay_deposit WITHOUT the check; run
-this file again right after it. Check (must return true):
-  SELECT position('VEYRA_CONSENT_REQUIRED' in pg_get_functiondef('private.pay_deposit(uuid,text,text)'::regprocedure)) > 0
+this file again right after it. Check (must return true; it accepts the error code with either prefix,
+so it keeps working after step 2 of the error-code rename, YAYINLAMA-REHBERI.md):
+  SELECT pg_get_functiondef('private.pay_deposit(uuid,text,text)'::regprocedure) ~ '(VEYRA|RANGO)_CONSENT_REQUIRED'
      AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'paytr_orders_require_sale_consent');
 
 Rollback (only if the site must go back to a frontend without the satış onayı): run the

@@ -175,8 +175,8 @@ function BusinessModal({ business, onClose, onSaved }: { business: Business; onC
               {Number(business.min_price) > 0 ? `En düşük fiyat ${formatTRY(business.min_price)}` : 'Aktif hizmet yok: ana sayfada ve kategori sayfalarında görünmez'}
             </span>
           </p>
-          <Link to={`/yonetim/isletmeler/${business.id}`} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-gold-500/40 bg-gold-500/10 px-4 text-xs font-medium text-gold-300 transition hover:border-gold-400">
-            <Pencil className="h-3.5 w-3.5" /> Hizmet, fiyat, çalışan, saat ve fotoğrafları düzenle
+          <Link to={`/yonetim/isletmeler/${business.id}`} className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-gold-500/40 bg-gold-500/10 px-4 py-2 text-center text-xs font-medium text-gold-300 transition hover:border-gold-400 sm:w-auto sm:shrink-0 sm:rounded-full">
+            <Pencil className="h-3.5 w-3.5 shrink-0" /> Hizmet, fiyat, çalışan, saat ve fotoğrafları düzenle
           </Link>
         </div>
         <dl className="grid gap-4 text-sm sm:grid-cols-2">

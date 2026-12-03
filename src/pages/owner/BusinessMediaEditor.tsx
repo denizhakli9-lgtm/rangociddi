@@ -65,11 +65,20 @@ export function BusinessMediaEditor({ businessId, category, media, onChange, upl
           <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={async (e) => { const url = await upload(e.target.files?.[0], 'logo'); if (url) onChange((m) => ({ ...m, logo_url: url })); e.target.value = ''; }} />
         </label>
       </div>
-      {logoSrc && (
-        <div className="-mt-3 mb-5 flex justify-start">
-          <button type="button" onClick={() => onChange((m) => ({ ...m, logo_url: null }))} className="text-xs text-mist-2 underline-offset-2 transition hover:text-white hover:underline">
-            Logoyu kaldır
-          </button>
+      {/* Any stored value can be cleared, also one that cannot be shown (not from a trusted host). A
+          sector cover choice is replaced through the picker below instead. */}
+      {(media.logo_url || coverSrc) && (
+        <div className="-mt-3 mb-5 flex flex-wrap gap-x-4 gap-y-1">
+          {media.logo_url && (
+            <button type="button" onClick={() => onChange((m) => ({ ...m, logo_url: null }))} className="text-xs text-mist-2 underline-offset-2 transition hover:text-white hover:underline">
+              Logoyu kaldır
+            </button>
+          )}
+          {coverSrc && (
+            <button type="button" onClick={() => onChange((m) => ({ ...m, cover_url: null }))} className="text-xs text-mist-2 underline-offset-2 transition hover:text-white hover:underline">
+              Kapak fotoğrafını kaldır
+            </button>
+          )}
         </div>
       )}
       {!coverSrc && (

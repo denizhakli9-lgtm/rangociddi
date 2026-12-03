@@ -19,11 +19,13 @@ NE ZAMAN ÇALIŞTIRILIR
      veritabanından gelen kodu hem RANGO_ hem VEYRA_ olarak tanıyan sürüm. 3 Aralık 2026'da yayında olan
      eski sürüm yalnızca VEYRA_ tanır; bu dosya ona karşı çalışırsa ödeme ve iade sırasında veritabanının
      verdiği hatalar (ör. profil eksik, ödeme süresi doldu) genel ödeme hatası olarak görünür.
-  3. Edge Function'ların kendi gönderdiği kodlar için CODE_PREFIX = 'RANGO_' yapılıp üçü yeniden
-     yayınlanır. Bunu bu dosyayla art arda yapın. En sorunsuz sıra: önce bu dosya, hemen ardından yeniden
-     yayın (2. maddedeki sürüm iki öneki de tanır, arada kesinti olmaz). Yeniden yayın önce yapıldıysa bu
-     dosyayı hemen ardından çalıştırın: CODE_PREFIX = 'RANGO_' olan sürüm, bu dosya çalışana kadar
-     veritabanının gönderdiği VEYRA_ kodlarını tanımaz.
+
+HEMEN ARDINDAN (ön koşul değil, bu dosya başarıyla bittikten SONRA)
+  Üç PayTR Edge Function'ında CODE_PREFIX = 'RANGO_' yapılıp üçü yeniden yayınlanır; böylece
+  fonksiyonların kendi gönderdiği kodlar da RANGO_ olur. Sıra: önce bu dosya, hemen ardından yeniden
+  yayın (yukarıdaki 2. maddedeki sürüm iki öneki de tanır, arada kesinti olmaz). Yeniden yayın yanlışlıkla
+  önce yapıldıysa bu dosyayı hemen ardından çalıştırın: CODE_PREFIX = 'RANGO_' olan sürüm, bu dosya
+  çalışana kadar veritabanının gönderdiği VEYRA_ kodlarını tanımaz.
 
 NASIL ÇALIŞTIRILIR
   Dosyanın TAMAMINI Supabase SQL Editor'e yapıştırıp bir kez çalıştırın. Dosya BEGIN ... COMMIT

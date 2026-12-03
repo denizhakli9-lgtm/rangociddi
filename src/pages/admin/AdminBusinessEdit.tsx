@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { BUSINESS_LIST_COLUMNS } from '@/lib/api';
 import { useAsync } from '@/lib/useAsync';
 import { newTabClick } from '@/lib/platform';
+import { useActiveTabIntoView } from '@/lib/useActiveTabIntoView';
 import { Badge, BusinessStatusBadge } from '@/components/ui/Badge';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ui/Feedback';
 import type { Business } from '@/lib/types';
@@ -77,6 +78,8 @@ export default function AdminBusinessEdit() {
     await Promise.all([reload(), reloadReadiness()]);
   }, [reload, reloadReadiness]);
 
+  const tabsRef = useActiveTabIntoView<HTMLElement>(!!business);
+
   if (loading && !business) return <SkeletonList count={3} className="h-24" />;
   if (error && !business) {
     return (
@@ -129,7 +132,7 @@ export default function AdminBusinessEdit() {
 
       <VisibilityCard business={business} readiness={readinessQ.data} loading={readinessQ.loading && !readinessQ.data} failed={!!readinessQ.error && !readinessQ.data} onRetry={reloadReadiness} />
 
-      <nav aria-label="Düzenleme bölümleri" className="no-scrollbar mb-6 flex gap-1 overflow-x-auto rounded-xl border border-line bg-coal-2 p-1">
+      <nav ref={tabsRef} aria-label="Düzenleme bölümleri" className="no-scrollbar mb-6 flex gap-1 overflow-x-auto rounded-xl border border-line bg-coal-2 p-1">
         {TABS.map((t) => (
           <NavLink
             key={t.label}

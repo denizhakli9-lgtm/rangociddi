@@ -7,6 +7,7 @@ import { useAsync } from '@/lib/useAsync';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchFieldAgentBusiness } from '@/lib/fieldAgent';
 import { newTabClick } from '@/lib/platform';
+import { useActiveTabIntoView } from '@/lib/useActiveTabIntoView';
 import { OwnerContext } from '@/pages/owner/OwnerContext';
 import Services from '@/pages/owner/Services';
 import Employees from '@/pages/owner/Employees';
@@ -39,6 +40,8 @@ export default function FieldBusinessEdit() {
   const refresh = useCallback(async () => {
     await Promise.all([reload(), reloadList()]);
   }, [reload, reloadList]);
+
+  const tabsRef = useActiveTabIntoView<HTMLElement>(!!business && business.status !== 'suspended' && !!business.owner_id);
 
   if (loading && !business) return <SkeletonList count={3} className="h-24" />;
   if (error && !business) {
@@ -103,7 +106,7 @@ export default function FieldBusinessEdit() {
             </p>
           </div>
 
-          <nav aria-label="Düzenleme bölümleri" className="no-scrollbar mb-6 flex gap-1 overflow-x-auto rounded-xl border border-line bg-coal-2 p-1">
+          <nav ref={tabsRef} aria-label="Düzenleme bölümleri" className="no-scrollbar mb-6 flex gap-1 overflow-x-auto rounded-xl border border-line bg-coal-2 p-1">
             {TABS.map((t) => (
               <NavLink
                 key={t.label}

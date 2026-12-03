@@ -14,15 +14,15 @@ export function WhatsAppIcon({ className = 'h-5 w-5' }: { className?: string }) 
  * Floating WhatsApp support button, on computers only: it appears from the breakpoint where the
  * layout's bottom tab bar disappears (`md` on the customer pages, `lg` in the panels). On phones
  * the line is reached from a menu instead. It is a compact round button; the label slides out on
- * hover or keyboard focus. While the cookie notice is open the button moves up so the two never
- * overlap. `message` is pre-filled in WhatsApp's message box.
+ * hover or keyboard focus. While the cookie notice or a fixed save bar (data-save-bar, e.g. the
+ * business profile's "Kaydet") is on screen the button moves up so they never overlap. `message` is pre-filled in WhatsApp's message box.
  */
 export function WhatsAppFab({ message, from = 'md' }: { message?: string; from?: 'md' | 'lg' }) {
   return (
     <a
       {...whatsAppLinkProps(message)}
       aria-label={tx(`WhatsApp destek hattı: ${WHATSAPP_SUPPORT.display}`, `WhatsApp support line: ${WHATSAPP_SUPPORT.display}`)}
-      className={`group fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] right-5 z-40 hidden h-12 items-center rounded-full bg-[#25D366] text-sm font-semibold text-[#fff] shadow-[0_6px_20px_-8px_rgba(0,0,0,0.45)] transition-colors hover:bg-[#1EBE5B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500 ${from === 'lg' ? 'lg:flex' : 'md:flex'} [body:has([data-cookie-notice])_&]:bottom-[calc(7rem+env(safe-area-inset-bottom))]`}
+      className={`group fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] right-5 z-40 hidden h-12 items-center rounded-full bg-[#25D366] text-sm font-semibold text-[#fff] shadow-[0_6px_20px_-8px_rgba(0,0,0,0.45)] transition-colors hover:bg-[#1EBE5B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500 ${from === 'lg' ? 'lg:flex' : 'md:flex'} [body:has([data-cookie-notice])_&]:bottom-[calc(7rem+env(safe-area-inset-bottom))] [body:has([data-save-bar])_&]:bottom-[calc(6rem+env(safe-area-inset-bottom))]`}
     >
       <span className="flex h-12 w-12 shrink-0 items-center justify-center">
         <WhatsAppIcon className="h-6 w-6" />

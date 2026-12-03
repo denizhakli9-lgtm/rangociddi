@@ -8,10 +8,11 @@ import type { Business, Category, Employee, Review, Service, WorkingHours } from
  * refreshes from Supabase (prices and hours must never stay stale).
  *
  * The shapes are exactly what the app's own queries return (same select strings, see
- * src/lib/seo/queries.ts).
+ * src/lib/seo/queries.ts). Pages built before price ranges carry no `price_max`: undefined means
+ * a fixed price.
  */
 export type ListedBusiness = Business & {
-  services: Pick<Service, 'name' | 'description' | 'price' | 'duration_minutes' | 'is_active' | 'sort_order'>[];
+  services: Pick<Service, 'name' | 'description' | 'price' | 'price_max' | 'duration_minutes' | 'is_active' | 'sort_order'>[];
   working_hours: Pick<WorkingHours, 'weekday' | 'is_closed' | 'open_time' | 'close_time'>[];
 };
 

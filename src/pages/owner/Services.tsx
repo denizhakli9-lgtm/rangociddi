@@ -2,13 +2,14 @@ import { useState, type FormEvent } from 'react';
 import { Clock, Pencil, Plus, Scissors, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAsync } from '@/lib/useAsync';
-import { depositFor, formatDuration, formatTRY } from '@/lib/format';
+import { depositDependsOnPrice, depositFor, formatDuration, formatTRY, servicePrice } from '@/lib/format';
 import { friendlyError } from '@/lib/errors';
 import { useToast } from '@/contexts/ToastContext';
 import { Button } from '@/components/ui/Button';
 import { Input, Textarea, Toggle } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { Badge } from '@/components/ui/Badge';
+import { Segmented } from '@/components/ui/Brand';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ui/Feedback';
 import { PageHeader } from '@/components/layout/PageHeader';
 import type { Service } from '@/lib/types';
@@ -20,12 +21,17 @@ interface Draft {
   id?: string;
   name: string;
   description: string;
+  /** The fixed price, or the lower bound when `ranged`. */
   price: string;
+  /** Upper bound; only read when `ranged`, so switching modes keeps what was typed. */
+  price_max: string;
+  ranged: boolean;
   duration_minutes: string;
   is_active: boolean;
 }
 
-const EMPTY: Draft = { name: '', description: '', price: '', duration_minutes: '45', is_active: true };
+const EMPTY: Draft = { name: '', description: '', price: '', price_max: '', ranged: false, duration_minutes: '45', is_active: true };
+const MAX_PRICE = 1000000;
 
 export default function Services() {
   const { business, reload: reloadBusiness, actor } = useOwnerBusiness();
@@ -100,13 +106,18 @@ export default function Services() {
                   <p className="font-medium text-white">{s.name}</p>
                   {s.description && <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-mist-2">{s.description}</p>}
                 </div>
-                <p className="shrink-0 text-base font-semibold text-gold-300">{formatTRY(s.price)}</p>
+                {/* max-w lets a long range wrap at the dash instead of overflowing a 320px card. */}
+                <p className="max-w-[50%] shrink-0 text-right text-base font-semibold text-gold-300">{servicePrice(s)}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs text-mist-2">
                 <span className="inline-flex items-center gap-1">
                   <Clock className="h-3 w-3" /> {formatDuration(s.duration_minutes)}
                 </span>
-                <span>· Kapora {formatTRY(depositFor(Number(s.price), business.deposit_type, Number(business.deposit_value)))}</span>
+                {/* s.price is the lower bound for a range, which is what the DB takes the deposit from. */}
+                <span>
+                  · Kapora {formatTRY(depositFor(Number(s.price), business.deposit_type, Number(business.deposit_value)))}
+                  {s.price_max != null && depositDependsOnPrice(Number(s.price), business.deposit_type, Number(business.deposit_value)) && ' (en düşük fiyattan)'}
+                </span>
                 {!s.is_active && <Badge>Pasif</Badge>}
               </div>
               <div className="flex gap-2 border-t border-line-soft pt-3">
@@ -114,7 +125,19 @@ export default function Services() {
                   size="sm"
                   variant="dark"
                   icon={<Pencil className="h-3.5 w-3.5" />}
-                  onClick={() => setDraft({ id: s.id, name: s.name, description: s.description, price: String(s.price), duration_minutes: String(s.duration_minutes), is_active: s.is_active })}
+                  onClick={() =>
+                    // Without price_max here, saving an untouched range service would turn it into a fixed price.
+                    setDraft({
+                      id: s.id,
+                      name: s.name,
+                      description: s.description,
+                      price: String(s.price),
+                      price_max: s.price_max != null ? String(s.price_max) : '',
+                      ranged: s.price_max != null,
+                      duration_minutes: String(s.duration_minutes),
+                      is_active: s.is_active,
+                    })
+                  }
                 >
                   Düzenle
                 </Button>
@@ -159,25 +182,44 @@ function ServiceModal({ draft, businessId, sortOrder, onClose, onSaved }: { draf
   const [errors, setErrors] = useState<Partial<Record<keyof Draft, string>>>({});
   const [saving, setSaving] = useState(false);
   const parsedPrice = parseTrNumber(form.price);
+  const parsedMax = parseTrNumber(form.price_max);
+  const onBehalf = editsOnBehalf(actor);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const price = parseTrNumber(form.price) ?? NaN;
+    const max = form.ranged ? (parseTrNumber(form.price_max) ?? NaN) : null;
     const duration = Number(form.duration_minutes);
     const v: typeof errors = {};
     if (form.name.trim().length < 2) v.name = 'Hizmet adı en az 2 karakter olmalıdır.';
-    if (!(price > 0 && price <= 1000000)) v.price = 'Geçerli bir fiyat girin.';
+    if (!(price > 0 && price <= MAX_PRICE)) v.price = form.ranged ? 'Geçerli bir en düşük fiyat girin.' : 'Geçerli bir fiyat girin.';
+    // Mirrors the DB check: the upper bound is above the lower bound and at most 1.000.000.
+    if (max !== null) {
+      if (!(max > 0)) v.price_max = 'Geçerli bir en yüksek fiyat girin.';
+      else if (max > MAX_PRICE) v.price_max = 'En yüksek fiyat en fazla 1.000.000 ₺ olabilir.';
+      else if (max < price) v.price_max = 'En yüksek fiyat en düşük fiyattan büyük olmalı.';
+    }
     if (!(Number.isInteger(duration) && duration >= 5 && duration <= 600)) v.duration_minutes = '5 ile 600 dakika arasında bir süre girin.';
     setErrors(v);
     if (Object.keys(v).length) return;
-    const payload = { name: form.name.trim(), description: form.description.trim(), price, duration_minutes: duration, is_active: form.is_active };
+    // Equal bounds are a fixed price (the DB trigger stores them that way too).
+    const priceMax = max !== null && max !== price ? max : null;
+    const payload = { name: form.name.trim(), description: form.description.trim(), price, price_max: priceMax, duration_minutes: duration, is_active: form.is_active };
     // A field agent or admin sends only what they changed, so the owner's newer edits (e.g. switching the
     // service off) are not overwritten by values loaded when the form opened.
-    const original = { name: draft.name.trim(), description: draft.description.trim(), price: parseTrNumber(draft.price), duration_minutes: Number(draft.duration_minutes), is_active: draft.is_active };
-    const changes =
-      editsOnBehalf(actor) && form.id
-        ? Object.fromEntries(Object.entries(payload).filter(([k, v]) => v !== original[k as keyof typeof original]))
-        : payload;
+    const original = {
+      name: draft.name.trim(),
+      description: draft.description.trim(),
+      price: parseTrNumber(draft.price),
+      price_max: draft.ranged ? parseTrNumber(draft.price_max) : null,
+      duration_minutes: Number(draft.duration_minutes),
+      is_active: draft.is_active,
+    };
+    const changes: Partial<typeof payload> =
+      onBehalf && form.id ? Object.fromEntries(Object.entries(payload).filter(([k, v]) => v !== original[k as keyof typeof original])) : payload;
+    // The DB trigger checks a lone price against the stored upper bound (a new price equal to it would
+    // silently make the service fixed, one above it would fail), so both bounds always travel together.
+    if ('price' in changes || 'price_max' in changes) Object.assign(changes, { price: payload.price, price_max: payload.price_max });
     if (form.id && !Object.keys(changes).length) {
       onClose();
       return;
@@ -212,15 +254,68 @@ function ServiceModal({ draft, businessId, sortOrder, onClose, onSaved }: { draf
         <div className="sm:col-span-2">
           <Input label="Hizmet adı" value={form.name} error={errors.name} maxLength={120} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="ör. Fön & Şekillendirme" />
         </div>
-        <Input
-          label="Fiyat (₺, KDV dahil)"
-          inputMode="decimal"
-          value={form.price}
-          error={errors.price}
-          hint={parsedPrice != null ? `Kaydedilecek: ${formatTRY(parsedPrice)}` : 'ör. 750 veya 1.250,50'}
-          onChange={(e) => setForm({ ...form, price: e.target.value })}
-          placeholder="750"
-        />
+        <div className="sm:col-span-2" role="group" aria-label="Fiyat türü">
+          <p className="mb-1.5 text-[13px] font-medium text-mist">Fiyat türü</p>
+          <Segmented<'fixed' | 'range'>
+            value={form.ranged ? 'range' : 'fixed'}
+            onChange={(m) => {
+              // The typed amounts are kept: the fixed price becomes the lower bound and back.
+              setForm({ ...form, ranged: m === 'range' });
+              setErrors({ ...errors, price: undefined, price_max: undefined });
+            }}
+            options={[
+              { value: 'fixed', label: 'Sabit fiyat' },
+              { value: 'range', label: 'Fiyat aralığı' },
+            ]}
+          />
+        </div>
+        {form.ranged ? (
+          <>
+            <Input
+              label="En düşük fiyat (₺)"
+              inputMode="decimal"
+              value={form.price}
+              error={errors.price}
+              hint={parsedPrice != null ? `Kaydedilecek: ${formatTRY(parsedPrice)}` : 'ör. 500'}
+              onChange={(e) => setForm({ ...form, price: e.target.value })}
+              placeholder="500"
+            />
+            <Input
+              label="En yüksek fiyat (₺)"
+              inputMode="decimal"
+              value={form.price_max}
+              error={errors.price_max}
+              hint={
+                parsedMax == null
+                  ? 'ör. 1.000 veya 1.250,50'
+                  : parsedPrice != null && parsedMax < parsedPrice
+                    ? 'En yüksek fiyat en düşük fiyattan büyük olmalı.'
+                    : parsedMax > MAX_PRICE
+                      ? 'En yüksek fiyat en fazla 1.000.000 ₺ olabilir.'
+                      : parsedMax === parsedPrice
+                        ? 'Alt ve üst sınır aynı: sabit fiyat olarak kaydedilir.'
+                        : `Kaydedilecek: ${formatTRY(parsedMax)}`
+              }
+              onChange={(e) => setForm({ ...form, price_max: e.target.value })}
+              placeholder="1.000"
+            />
+            <p className="text-xs leading-relaxed text-mist-2 sm:col-span-2">
+              {onBehalf
+                ? 'Fiyatlar KDV dahildir. Kapora en düşük fiyattan alınır. Kesin bedeli işletme randevuyu tamamlarken girer; üst sınırı aşarsa müşteriye gösterilecek bir açıklama yazması gerekir.'
+                : 'Fiyatlar KDV dahildir. Kapora en düşük fiyattan alınır. Kesin bedeli randevuyu tamamlarken girersiniz; üst sınırı aşarsanız müşteriye gösterilecek bir açıklama yazmanız gerekir.'}
+            </p>
+          </>
+        ) : (
+          <Input
+            label="Fiyat (₺, KDV dahil)"
+            inputMode="decimal"
+            value={form.price}
+            error={errors.price}
+            hint={parsedPrice != null ? `Kaydedilecek: ${formatTRY(parsedPrice)}` : 'ör. 750 veya 1.250,50'}
+            onChange={(e) => setForm({ ...form, price: e.target.value })}
+            placeholder="750"
+          />
+        )}
         <Input label="Süre (dakika)" inputMode="numeric" value={form.duration_minutes} error={errors.duration_minutes} onChange={(e) => setForm({ ...form, duration_minutes: e.target.value.replace(/\D/g, '') })} />
         <div className="sm:col-span-2">
           <Textarea label="Açıklama" value={form.description} maxLength={1000} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Hizmetin içeriği, kullanılan ürünler vb." />

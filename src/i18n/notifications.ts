@@ -23,6 +23,8 @@ const TITLES: Record<string, string> = {
   'İade talebiniz sonuçlandı': 'Your refund request was decided',
   'Destek ekibinden yeni yanıt': 'New reply from support',
   'İşletmeden yeni mesaj': 'New message from the business',
+  'Hizmet bedeli kesinleşti': 'Service fee finalised',
+  'Hizmet bedeli güncellendi': 'Service fee updated',
 };
 
 // Applied in order; each turns one fixed Turkish phrase into English.
@@ -36,6 +38,12 @@ const BODY_RULES: [RegExp, string][] = [
   [/^İade talebiniz onaylanmadı\./, 'Your refund request was not approved.'],
   [/^Destek konuşmana yeni bir yanıt geldi\.$/, 'There is a new reply in your support conversation.'],
   [/^(.+), ([\d.]+ [\d:]+) randevunuz için yeni bir mesajınız var\.$/, '$1, $2: you have a new message about your booking.'],
+  // Price ranges: the final fee (amounts from private.format_tl, e.g. 1.250 or 1.250,50) and its correction by Rango.
+  [/: kesinleşen hizmet bedeli ([\d.,]+) ₺ \(fiyat aralığı ([\d.,]+) – ([\d.,]+) ₺\)\./, ': final service fee ₺$1 (price range ₺$2 – ₺$3).'],
+  [/ Bedel fiyat aralığının üzerinde; işletmenin açıklamasını Randevularım sayfasında görebilirsiniz\./, ' The fee is above the price range; you can see the business’s explanation on the My bookings page.'],
+  [/ Tutara itirazınız varsa Yardım ve Destek sayfasından bize yazabilirsiniz\./, ' If you disagree with the amount, write to us from the Help & support page.'],
+  [/: hizmet bedeli Rango ekibi tarafından ([\d.,]+) ₺ olarak güncellendi \(fiyat aralığı ([\d.,]+) – ([\d.,]+) ₺\)\./, ': the service fee was updated to ₺$1 by the Rango team (price range ₺$2 – ₺$3).'],
+  [/^(.+), ([\d.]+ [\d:]+) randevusunun hizmet bedeli Rango ekibi tarafından ([\d.,]+) ₺ olarak güncellendi\. Komisyon yeni tutar üzerinden hesaplandı\.$/, '$1, $2: the Rango team updated the service fee of this booking to ₺$3. The commission was recalculated on the new amount.'],
   [/ randevunuz iptal edildi\. Bu işletme platformdaki örnek kayıtlardan biridir ve randevu kabul etmemektedir\./, ': your booking was cancelled. This is a sample business on the platform and does not take bookings.'],
   [/ randevu talebiniz başlangıç saatine kadar onaylanmadığı için iptal edildi\./, ': your booking request was cancelled because it was not approved before the start time.'],
   [/ randevunuz Rango tarafından iptal edildi\./, ': your booking was cancelled by Rango.'],

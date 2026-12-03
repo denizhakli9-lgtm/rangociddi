@@ -7,7 +7,7 @@ import { useCategories } from '@/lib/landingApi';
 import type { Category } from '@/lib/types';
 import { prerendered } from '@/lib/prerenderData';
 import { useFavorites } from '@/lib/useFavorites';
-import { depositFor, formatDuration, formatRelative, formatTRY, isoWeekday, dateKey, shortTime } from '@/lib/format';
+import { depositDependsOnPrice, depositFor, formatDuration, formatRelative, formatTRY, isoWeekday, dateKey, servicePrice, shortTime } from '@/lib/format';
 import { isOpenNow } from '@/lib/hours';
 import { distanceKm, formatDistance } from '@/lib/geo';
 import { fullAddress, hasExactPin } from '@/lib/maps';
@@ -241,20 +241,30 @@ export default function BusinessDetail() {
               <h2 className="sr-only">{tx('Hizmetler ve fiyatlar', 'Services and prices')}</h2>
               {services.length ? (
                 <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-coal">
-                  {services.map((s) => (
-                    <div key={s.id} className="flex items-center gap-4 px-5 py-4 transition hover:bg-white/[0.02]">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[15px] font-medium text-white">{s.name}</p>
-                        {s.description && <p className="mt-0.5 line-clamp-2 text-xs text-mist-2">{s.description}</p>}
-                        <p className="mt-1.5 flex items-center gap-1 text-xs text-mist"><Clock className="h-3 w-3" />{formatDuration(s.duration_minutes)}</p>
+                  {services.map((s) => {
+                    // Price range (aralıklı fiyat). Undefined price_max (page prerendered before ranges) = fixed.
+                    const range = s.price_max != null;
+                    const deposit = formatTRY(depositFor(Number(s.price), b.deposit_type, Number(b.deposit_value)));
+                    // "(en düşük fiyattan)" only where the price sets the deposit (not for a flat amount).
+                    const fromLowest = range && depositDependsOnPrice(Number(s.price), b.deposit_type, Number(b.deposit_value));
+                    return (
+                      // A range row is too wide for one line on phones: its price block moves under the name there.
+                      <div key={s.id} className={`flex items-center gap-4 px-5 py-4 transition hover:bg-white/[0.02] ${range ? 'flex-wrap gap-y-3 sm:flex-nowrap' : ''}`}>
+                        <div className={`min-w-0 flex-1 ${range ? 'basis-full sm:basis-0' : ''}`}>
+                          <p className="text-[15px] font-medium text-white">{s.name}</p>
+                          {s.description && <p className="mt-0.5 line-clamp-2 text-xs text-mist-2">{s.description}</p>}
+                          <p className="mt-1.5 flex items-center gap-1 text-xs text-mist"><Clock className="h-3 w-3" />{formatDuration(s.duration_minutes)}</p>
+                        </div>
+                        <div className={range ? 'min-w-0 flex-1 sm:flex-none sm:text-right' : 'text-right'}>
+                          <p className="font-semibold text-white">{servicePrice(s)}</p>
+                          {range && <p className="text-[11px] text-mist-2">{tx('Kesin bedel hizmetten sonra belirlenir', 'Final fee set after the service')}</p>}
+                          {/* The deposit is taken from the lowest price; the label says so, so it is not read as a share of the range. */}
+                          <p className="text-[11px] text-mist-2">{fromLowest ? tx(`Kapora ${deposit} (en düşük fiyattan)`, `Deposit ${deposit} (from the lowest price)`) : `${tx('Kapora', 'Deposit')} ${deposit}`}</p>
+                        </div>
+                        <Button size="sm" variant="outline" disabled={demo} title={demo ? t.demo.notBookable : undefined} onClick={() => book(s.id)}>{tx('Seç', 'Select')}</Button>
                       </div>
-                      <div className="text-right">
-                        <p className="font-semibold text-white">{formatTRY(s.price)}</p>
-                        <p className="text-[11px] text-mist-2">{tx('Kapora', 'Deposit')} {formatTRY(depositFor(Number(s.price), b.deposit_type, Number(b.deposit_value)))}</p>
-                      </div>
-                      <Button size="sm" variant="outline" disabled={demo} title={demo ? t.demo.notBookable : undefined} onClick={() => book(s.id)}>{tx('Seç', 'Select')}</Button>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <EmptyState icon={<CalendarClock className="h-6 w-6" />} title={tx('Henüz hizmet yok', 'No services yet')} text={tx('Bu işletme yakında hizmetlerini ekleyecek.', 'This business will add its services soon.')} />
@@ -339,6 +349,13 @@ export default function BusinessDetail() {
                   <div className="card p-5">
                     <p className="eyebrow mb-3">{tx('Randevu politikası', 'Booking policy')}</p>
                     <p className="text-sm text-mist">{tx('Kapora', 'Deposit')}: <span className="text-white">{depositLabel}</span>. {tx('Kalan tutar işletmede ödenir.', 'The rest is paid at the business.')}</p>
+                    {services.some((s) => s.price_max != null) && (
+                      <p className="mt-2 text-sm text-mist">
+                        {b.deposit_type === 'percentage'
+                          ? tx('Fiyat aralığı olan hizmetlerde kapora en düşük fiyattan hesaplanır; kesin hizmet bedeli hizmetten sonra belirlenir.', 'For services with a price range, the deposit is based on the lowest price and the final fee is set after the service.')
+                          : tx('Fiyat aralığı olan hizmetlerde kesin hizmet bedeli hizmetten sonra belirlenir.', 'For services with a price range, the final fee is set after the service.')}
+                      </p>
+                    )}
                     <p className="mt-2 text-sm text-mist">{tx('Randevuya ', 'Free cancellation and rescheduling up to ')}<span className="text-white">{tx(`${b.cancellation_hours} saat`, `${b.cancellation_hours} hours`)}</span>{tx(' kalaya kadar ücretsiz iptal ve erteleme.', ' before the appointment.')}</p>
                   </div>
                 </div>

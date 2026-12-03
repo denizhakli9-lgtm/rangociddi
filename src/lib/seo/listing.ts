@@ -4,7 +4,7 @@
  * derleme eklentisi aynı sonucu üretir.
  */
 import type { BusinessSummary } from './blocks';
-import { businessPath, clip, type SeoBusiness, type SeoHours, type SeoLang, type SeoService } from './meta';
+import { businessPath, clip, hasPriceRange, servicePriceMax, type SeoBusiness, type SeoHours, type SeoLang, type SeoService } from './meta';
 import { districtByName, type PlaceCity, type PlaceDistrict } from './places';
 import { coverChoice } from '../sectorCovers';
 import { isTestBusiness } from './config';
@@ -195,7 +195,8 @@ export interface ServicePriceRow {
 
 /**
  * Real prices of the listed businesses, grouped by service name ("Saç Kesimi": ₺450 – ₺600,
- * 2 businesses). Services offered by more businesses come first.
+ * 2 businesses). Services offered by more businesses come first. A price range counts with both
+ * bounds, so the row's maximum is never below what a listed service can cost.
  */
 export function aggregateServicePrices(businesses: ListingBusiness[], limit = 12): ServicePriceRow[] {
   const rows = new Map<string, ServicePriceRow & { owners: Set<string> }>();
@@ -204,14 +205,15 @@ export function aggregateServicePrices(businesses: ListingBusiness[], limit = 12
       const price = Number(s.price);
       const name = s.name.replace(/\s+/g, ' ').trim();
       if (!name || !Number.isFinite(price) || price <= 0) continue;
+      const max = servicePriceMax(s);
       const key = name.toLocaleLowerCase('tr-TR');
       const row = rows.get(key);
       if (row) {
         row.min = Math.min(row.min, price);
-        row.max = Math.max(row.max, price);
+        row.max = Math.max(row.max, max);
         row.owners.add(b.slug);
       } else {
-        rows.set(key, { name, min: price, max: price, businesses: 0, owners: new Set([b.slug]) });
+        rows.set(key, { name, min: price, max, businesses: 0, owners: new Set([b.slug]) });
       }
     }
   }
@@ -224,6 +226,11 @@ export function aggregateServicePrices(businesses: ListingBusiness[], limit = 12
 /** "₺450" or "₺450 – ₺600". */
 export function formatPriceRange(min: number, max: number, lang: SeoLang = 'tr'): string {
   return min === max ? formatPrice(min, lang) : `${formatPrice(min, lang)} – ${formatPrice(max, lang)}`;
+}
+
+/** Whether any listed business has a service priced as a range (its final fee is set after the service). */
+export function hasRangedService(businesses: ListingBusiness[]): boolean {
+  return businesses.some((b) => b.services.some(hasPriceRange));
 }
 
 /** Lowest service price among the listed businesses, or null when none has a priced service. */

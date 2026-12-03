@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, BellRing, Briefcase, CalendarCheck, CalendarX2, CheckCheck, CreditCard, Megaphone, MessageCircle, MessageSquare, RefreshCw, Star, Store, Trash2, type LucideIcon } from 'lucide-react';
+import { Bell, BellRing, Briefcase, CalendarCheck, CalendarX2, CheckCheck, CreditCard, Megaphone, MessageCircle, MessageSquare, Receipt, RefreshCw, Star, Store, Trash2, type LucideIcon } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAsync } from '@/lib/useAsync';
 import { friendlyError } from '@/lib/errors';
@@ -31,6 +31,7 @@ const ICONS: Record<string, LucideIcon> = {
   field_referral: Store,
   field_agent_edit: Briefcase,
   admin_catalog_edit: Store,
+  final_price: Receipt,
 };
 
 export default function Notifications() {

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Mail, Phone, Search, UserSquare2 } from 'lucide-react';
 import { useAsync } from '@/lib/useAsync';
-import { formatDate, formatTRY } from '@/lib/format';
+import { appointmentPrice, formatDate, formatTRY } from '@/lib/format';
 import { Input } from '@/components/ui/Field';
 import { Avatar } from '@/components/ui/Brand';
 import { Modal } from '@/components/ui/Modal';
@@ -130,8 +130,11 @@ export default function Customers() {
                       <p className="text-xs text-mist-2">
                         {formatDate(a.starts_at, { day: 'numeric', month: 'short', year: 'numeric' })} · {a.employee_name}
                       </p>
+                      {/* On phones the price goes under the date: a range beside the badge would squeeze the name. */}
+                      <p className="text-xs text-mist sm:hidden">{appointmentPrice(a)}</p>
                     </div>
-                    <span className="text-xs text-mist">{formatTRY(a.total_price)}</span>
+                    {/* The range while a range booking's final price is open; 'spent' only counts completed (final) amounts. */}
+                    <span className="hidden shrink-0 text-right text-xs text-mist sm:block">{appointmentPrice(a)}</span>
                     <AppointmentStatusBadge status={a.status} />
                   </div>
                 ))}

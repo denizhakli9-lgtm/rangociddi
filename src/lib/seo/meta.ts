@@ -59,8 +59,21 @@ export interface SeoBusiness {
 export interface SeoService {
   name: string;
   description?: string | null;
+  /** The fixed price, or the lower bound of a price range. */
   price: number | string;
+  /** Upper bound of a price range; null or missing (data from before ranges) means a fixed price. */
+  price_max?: number | string | null;
   duration_minutes?: number | null;
+}
+
+/** Whether a service is priced as a range (en düşük – en yüksek) rather than a fixed price. */
+export function hasPriceRange(s: Pick<SeoService, 'price_max'>): boolean {
+  return s.price_max != null && Number.isFinite(Number(s.price_max));
+}
+
+/** The highest a service can cost: its range's upper bound, or its fixed price. */
+export function servicePriceMax(s: Pick<SeoService, 'price' | 'price_max'>): number {
+  return hasPriceRange(s) ? Math.max(Number(s.price), Number(s.price_max)) : Number(s.price);
 }
 
 export interface SeoHours {
@@ -216,6 +229,8 @@ export function categoryPath(slug: string): string {
 export function localBusinessSchema(b: SeoBusiness, services: SeoService[] = [], hours: SeoHours[] = [], extras: BusinessExtras = {}): Record<string, unknown> {
   const url = absoluteUrl(businessPath(b.slug));
   const prices = services.map((s) => Number(s.price)).filter((p) => Number.isFinite(p) && p > 0);
+  // The top of priceRange includes range upper bounds; the bottom stays the lowest lower bound.
+  const maxPrices = services.filter((s) => Number(s.price) > 0).map(servicePriceMax).filter((p) => Number.isFinite(p) && p > 0);
   const schema: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': BUSINESS_TYPES[b.categories?.slug ?? ''] ?? 'HealthAndBeautyBusiness',
@@ -239,7 +254,7 @@ export function localBusinessSchema(b: SeoBusiness, services: SeoService[] = [],
   }
   if (prices.length) {
     const min = Math.min(...prices);
-    const max = Math.max(...prices);
+    const max = Math.max(...maxPrices);
     schema.priceRange = min === max ? `₺${min}` : `₺${min} - ₺${max}`;
   }
   const open = hours.filter((h) => !h.is_closed && h.weekday >= 1 && h.weekday <= 7);
@@ -274,7 +289,10 @@ export function localBusinessSchema(b: SeoBusiness, services: SeoService[] = [],
       name: 'Hizmetler',
       itemListElement: services.slice(0, 40).map((s) => ({
         '@type': 'Offer',
-        price: Number(s.price),
+        // A range has no exact price until the business enters the final fee after the service.
+        ...(hasPriceRange(s)
+          ? { priceSpecification: { '@type': 'PriceSpecification', minPrice: Number(s.price), maxPrice: servicePriceMax(s), priceCurrency: 'TRY' } }
+          : { price: Number(s.price) }),
         priceCurrency: 'TRY',
         url,
         itemOffered: { '@type': 'Service', name: s.name, ...(s.description?.trim() ? { description: clip(s.description, 200) } : {}) },

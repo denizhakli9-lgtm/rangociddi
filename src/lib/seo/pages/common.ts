@@ -78,8 +78,8 @@ export function depositFaqItem(lang: SeoLang): FaqItem {
     a:
       pick(
         lang,
-        'Kapora, randevu oluştururken online ödediğiniz ve hizmet bedelinden düşülen ön ödemedir. Tutarını her işletme kendisi belirler: hizmet fiyatının bir yüzdesi ya da sabit bir tutar olabilir, bazı işletmeler kapora istemez. Kapora tutarı her hizmetin yanında ve ödeme öncesindeki özet ekranında gösterilir; kalan tutarı işletmede ödersiniz.',
-        'The deposit is an advance payment you make online when booking; it is deducted from the service price. Each business sets it: a percentage of the service price or a fixed amount, and some businesses ask for none. It is shown next to each service and on the summary before payment; you pay the rest at the business.',
+        'Kapora, randevu oluştururken online ödediğiniz ve hizmet bedelinden düşülen ön ödemedir. Tutarını her işletme kendisi belirler: hizmet fiyatının bir yüzdesi ya da sabit bir tutar olabilir, bazı işletmeler kapora istemez. Kapora tutarı her hizmetin yanında ve ödeme öncesindeki özet ekranında gösterilir; kalan tutarı işletmede ödersiniz. Fiyat aralığı olan hizmetlerde kapora en düşük fiyattan hesaplanır; işletmede ödeyeceğiniz tutar, hizmetten sonra kesinleşen hizmet bedelinden kaporanın düşülmesiyle bulunur.',
+        'The deposit is an advance payment you make online when booking; it is deducted from the service price. Each business sets it: a percentage of the service price or a fixed amount, and some businesses ask for none. It is shown next to each service and on the summary before payment; you pay the rest at the business. For services with a price range, the deposit is based on the lowest price; at the business you pay the final fee set after the service, minus the deposit.',
       ) + testModeNote(lang),
   };
 }

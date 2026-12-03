@@ -30,7 +30,7 @@ import type { Plugin } from 'vite';
 import { LEGAL_LINKS, PAYMENT_PROVIDER, COMPANY } from '../src/lib/legal';
 import { BLOCK_STYLES as S } from '../src/lib/seo/blockStyles';
 import type { Block, PageModel } from '../src/lib/seo/blocks';
-import { buildFacets, formatPrice, isLandingIndexable, type ListingBusiness } from '../src/lib/seo/listing';
+import { buildFacets, formatPrice, formatPriceRange, isLandingIndexable, type ListingBusiness } from '../src/lib/seo/listing';
 import {
   SITE_URL,
   absoluteUrl,
@@ -39,11 +39,13 @@ import {
   categoriesMeta,
   categoryPath,
   escapeHtml,
+  hasPriceRange,
   homeMeta,
   isIndexableBusiness,
   jsonLdText,
   legalMeta,
   renderHead,
+  servicePriceMax,
   type PageMeta,
   type SeoCategory,
   type SeoHours,
@@ -296,18 +298,27 @@ function businessBody(b: DetailRow, supabaseUrl: string, categories: SeoCategory
     ],
   };
   const reviews = Number(b.review_count ?? 0);
+  // Same row layout as BusinessDetail.tsx: a range row puts its price under the name on phones.
   const services = b.services
-    .map(
-      (s) => `<div class="flex items-center gap-4 px-5 py-4">
-                  <div class="min-w-0 flex-1">
+    .map((s) => {
+      const range = hasPriceRange(s);
+      return `<div class="flex items-center gap-4 px-5 py-4${range ? ' flex-wrap gap-y-3 sm:flex-nowrap' : ''}">
+                  <div class="min-w-0 flex-1${range ? ' basis-full sm:basis-0' : ''}">
                     <p class="text-[15px] font-medium text-white">${e(s.name)}</p>
                     ${s.description ? `<p class="mt-0.5 line-clamp-2 text-xs text-mist-2">${e(s.description)}</p>` : ''}
                     ${s.duration_minutes ? `<p class="mt-1.5 text-xs text-mist">${s.duration_minutes} dk</p>` : ''}
                   </div>
-                  <p class="font-semibold text-white">${e(formatPrice(s.price))}</p>
-                </div>`,
-    )
+                  ${
+                    range
+                      ? `<div class="min-w-0 flex-1 sm:flex-none sm:text-right"><p class="font-semibold text-white">${e(formatPriceRange(Number(s.price), servicePriceMax(s)))}</p><p class="text-[11px] text-mist-2">Kesin bedel hizmetten sonra belirlenir</p></div>`
+                      : `<p class="font-semibold text-white">${e(formatPrice(s.price))}</p>`
+                  }
+                </div>`;
+    })
     .join('');
+  const rangeNote = b.services.some(hasPriceRange)
+    ? '<p class="mt-3 text-xs leading-relaxed text-mist-2">Fiyat aralığı olan hizmetlerde kapora en düşük fiyattan hesaplanır; kesin hizmet bedeli hizmetten sonra belirlenir.</p>'
+    : '';
   const team = b.employees
     .map((m) => `<li class="card p-4"><p class="font-medium text-white">${e(m.full_name)}</p>${m.title ? `<p class="text-xs text-mist-2">${e(m.title)}</p>` : ''}</li>`)
     .join('');
@@ -349,7 +360,7 @@ function businessBody(b: DetailRow, supabaseUrl: string, categories: SeoCategory
               ${address ? `<p class="mt-5 rounded-2xl border border-line bg-coal p-4 text-sm leading-relaxed text-white">${e(address)}</p>` : ''}
               ${b.description ? `<p class="mt-5 max-w-2xl text-[15px] leading-relaxed text-mist">${e(b.description)}</p>` : ''}
               <p class="mt-6"><a href="${e(businessPath(b.slug))}/randevu" class="inline-flex min-h-11 items-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-fg">Randevu al</a></p>
-              ${services ? `<section class="mt-8"><h2 class="${S.sectionTitle}">Hizmetler ve fiyatlar</h2><div class="mt-4 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-coal">${services}</div></section>` : ''}
+              ${services ? `<section class="mt-8"><h2 class="${S.sectionTitle}">Hizmetler ve fiyatlar</h2><div class="mt-4 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-coal">${services}</div>${rangeNote}</section>` : ''}
               ${team ? `<section class="mt-8"><h2 class="${S.sectionTitle}">Uzmanlar</h2><ul class="mt-4 grid gap-3 sm:grid-cols-2">${team}</ul></section>` : ''}
               ${written ? `<section class="mt-8"><h2 class="${S.sectionTitle}">Değerlendirmeler</h2><ul class="mt-4 space-y-3">${written}</ul></section>` : ''}
               <section class="mt-8 max-w-md"><h2 class="${S.sectionTitle}">Çalışma saatleri</h2><ul class="card mt-4 space-y-2 p-5 text-sm">${hours}</ul></section>

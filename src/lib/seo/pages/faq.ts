@@ -27,8 +27,8 @@ function bookingGroup(lang: SeoLang): FaqItem[] {
       q: pick(lang, 'Rango’yu kullanmak ücretli mi?', 'Does it cost anything to use Rango?'),
       a: pick(
         lang,
-        'Hayır. Hesap oluşturmak ve randevu almak müşteriler için ücretsizdir; Rango sizden ayrıca bir hizmet bedeli almaz. Ödeyeceğiniz toplam tutar, işletmenin belirlediği hizmet fiyatıdır.',
-        'No. Creating an account and booking is free for customers; Rango does not charge you a service fee. The total you pay is the service price set by the business.',
+        'Hayır. Hesap oluşturmak ve randevu almak müşteriler için ücretsizdir; Rango sizden ayrıca bir hizmet bedeli almaz. Ödeyeceğiniz toplam tutar, işletmenin belirlediği hizmet fiyatıdır; fiyat aralığı olan hizmetlerde kesin hizmet bedeli hizmetten sonra belirlenir.',
+        'No. Creating an account and booking is free for customers; Rango does not charge you a service fee. The total you pay is the service price set by the business; for services with a price range, the final fee is set after the service.',
       ),
     },
     {
@@ -68,6 +68,15 @@ function bookingGroup(lang: SeoLang): FaqItem[] {
 function paymentGroup(lang: SeoLang): FaqItem[] {
   return [
     depositFaqItem(lang),
+    // Price ranges (aralıklı fiyat): mirrors the rules of migration 20261203190000 and the sale contract.
+    {
+      q: pick(lang, 'Fiyat aralığı olan hizmetlerde ne kadar öderim?', 'What do I pay for a service with a price range?'),
+      a: pick(
+        lang,
+        'Bazı hizmetlerin fiyatı tek bir tutar yerine bir aralık (en düşük – en yüksek) olarak gösterilir. Kapora en düşük fiyattan hesaplanır. Kesin hizmet bedelini işletme, hizmetten sonra randevuyu tamamlarken girer: bu bedel en düşük fiyatın altında olamaz; en yüksek fiyatın üzerinde ancak işletmenin size gösterilen yazılı açıklamasıyla olabilir. Kesinleşen hizmet bedeli size bildirilir; kapora düşüldükten sonra kalan tutarı işletmede ödersiniz. Tutara itirazınız varsa Yardım ve Destek sayfasından bize yazabilirsiniz; Rango itirazınızı inceler ve gerekirse bedeli düzeltir.',
+        'Some services show a range (lowest – highest) instead of a single price. The deposit is based on the lowest price. The business enters the final fee when it completes the booking after the service: it cannot be below the lowest price, and above the highest price only with a written explanation from the business that is shown to you. You are notified of the final fee and pay the rest, minus the deposit, at the business. If you disagree with the amount, write to us from Help & support; Rango reviews your objection and corrects the fee if needed.',
+      ),
+    },
     {
       q: pick(lang, 'Ödeme güvenli mi? Kart bilgilerimi kim görüyor?', 'Is payment secure? Who sees my card details?'),
       a: pick(
@@ -182,8 +191,8 @@ function businessGroup(lang: SeoLang): FaqItem[] {
       q: pick(lang, 'Rango işletmelerden nasıl ücret alır?', 'How does Rango charge businesses?'),
       a: pick(
         lang,
-        'Rango komisyon modeliyle çalışır: komisyon, “Tamamlandı” olarak işaretlenen randevuların hizmet bedeli üzerinden hesaplanır ve işletme panelindeki Kazanç & Komisyon sayfasında görünür. Güncel oran ve koşullar için bizimle iletişime geçebilirsiniz.',
-        'Rango works on commission: it is calculated on the service price of bookings marked “Completed” and is shown on the Earnings & Commission page of the business panel. Contact us for the current rate and terms.',
+        'Rango komisyon modeliyle çalışır: komisyon, “Tamamlandı” olarak işaretlenen randevuların kesinleşen hizmet bedeli üzerinden hesaplanır ve işletme panelindeki Kazanç & Komisyon sayfasında görünür. Fiyat aralığı olan hizmetlerde bu bedel, işletmenin randevuyu tamamlarken girdiği kesin hizmet bedelidir. Güncel oran ve koşullar için bizimle iletişime geçebilirsiniz.',
+        'Rango works on commission: it is calculated on the final fee of bookings marked “Completed” and is shown on the Earnings & Commission page of the business panel. For services with a price range, that is the final fee the business enters when it completes the booking. Contact us for the current rate and terms.',
       ),
       link: { label: pick(lang, 'Künye ve İletişim', 'Company & Contact'), path: '/yasal/kunye' },
     },
@@ -191,8 +200,8 @@ function businessGroup(lang: SeoLang): FaqItem[] {
       q: pick(lang, 'Kaporayı ve iptal süresini kim belirler?', 'Who sets the deposit and the cancellation window?'),
       a: pick(
         lang,
-        'Her işletme kendi panelinden belirler: kapora, hizmet fiyatının bir yüzdesi ya da sabit bir tutar olabilir (isteyen işletme kapora almaz); ücretsiz iptal süresi de işletmenin tercihidir.',
-        'Each business sets them in its panel: the deposit can be a percentage of the price or a fixed amount (or none), and the free-cancellation window is also the business’s choice.',
+        'Her işletme kendi panelinden belirler: kapora, hizmet fiyatının bir yüzdesi ya da sabit bir tutar olabilir (isteyen işletme kapora almaz) ve fiyat aralığı olan hizmetlerde en düşük fiyattan hesaplanır; ücretsiz iptal süresi de işletmenin tercihidir.',
+        'Each business sets them in its panel: the deposit can be a percentage of the price or a fixed amount (or none), and for services with a price range it is based on the lowest price; the free-cancellation window is also the business’s choice.',
       ),
     },
   ];

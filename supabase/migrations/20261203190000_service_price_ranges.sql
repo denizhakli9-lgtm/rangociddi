@@ -29,7 +29,8 @@
        the customer sees. `total_price` becomes the final price and `remaining_amount` = final - deposit,
        so every screen and old app build shows what was actually charged; `final_price_at` marks it.
      - The commission is computed from the final price (commission_records.total_amount).
-     - The customer is told the final price and how to object ("Hizmet bedeli kesinleşti").
+     - The customer is told the final price and how to object ("Hizmet bedeli kesinleşti"). This notice and
+       the review request link to /randevularim?sekme=gecmis: a completed booking is on the Geçmiş tab.
      - Fixed-price bookings: unchanged. Old business builds cannot complete a range booking (they cannot
        send a final price): VEYRA_INVALID_INPUT_FINAL_PRICE.
   5. Corrections (admin_set_final_price)
@@ -490,10 +491,10 @@ BEGIN
                THEN ' Bedel fiyat aralığının üzerinde; işletmenin açıklamasını Randevularım sayfasında görebilirsiniz.'
                ELSE '' END
           || ' Tutara itirazınız varsa Yardım ve Destek sayfasından bize yazabilirsiniz.',
-          '/randevularim');
+          '/randevularim?sekme=gecmis');
       END IF;
       PERFORM notify(v_appt.customer_id, 'review_request', 'Deneyiminizi değerlendirin',
-        v_business.name || ' ziyaretiniz nasıldı? Yorumunuzu paylaşın.', '/randevularim');
+        v_business.name || ' ziyaretiniz nasıldı? Yorumunuzu paylaşın.', '/randevularim?sekme=gecmis');
     ELSE
       UPDATE appointments SET status = 'no_show' WHERE id = v_appt.id;
     END IF;
@@ -576,7 +577,7 @@ BEGIN
     v_business.name || ' - ' || v_appt.service_name || ', ' || v_when
     || ': hizmet bedeli Rango ekibi tarafından ' || format_tl(p_final_price) || ' ₺ olarak güncellendi (fiyat aralığı '
     || format_tl(v_appt.price_min) || ' – ' || format_tl(v_appt.price_max) || ' ₺).',
-    '/randevularim');
+    '/randevularim?sekme=gecmis');
   IF v_business.owner_id IS NOT NULL THEN
     PERFORM notify(v_business.owner_id, 'final_price', 'Hizmet bedeli güncellendi',
       v_appt.service_name || ', ' || v_when || ' randevusunun hizmet bedeli Rango ekibi tarafından '

@@ -1,11 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Check, Clock, Hourglass, Shuffle, Store } from 'lucide-react';
+import { ArrowLeft, Check, Clock, Hourglass, Info, Shuffle, Store } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { fetchBusinessDetail, fetchSettings } from '@/lib/api';
 import { useAsync } from '@/lib/useAsync';
 import { friendlyError, hasErrorCode } from '@/lib/errors';
-import { dateKey, depositFor, formatDate, formatDuration, formatTime, formatTRY, toKurus } from '@/lib/format';
+import { dateKey, depositFor, formatDate, formatDuration, formatPriceRange, formatTime, formatTRY, servicePrice, toKurus } from '@/lib/format';
 import { fullAddress } from '@/lib/maps';
 import { isDemoBusiness } from '@/lib/demo';
 import { safeImageUrl } from '@/lib/safeUrl';
@@ -66,10 +66,14 @@ export default function BookingWizard() {
   // A preselected service that is no longer active leaves service null: fall back to the service step.
   const activeStep = !service && step > 0 ? 0 : step;
   const chosenEmployee = staff.find((e) => e.id === (employeeId ?? slot?.slot_employee_id));
+  // Price range (aralıklı fiyat): service.price is the lower bound and the deposit is taken from it.
+  const priceMax = service?.price_max ?? null;
   const deposit = service ? depositFor(Number(service.price), b.deposit_type, Number(b.deposit_value)) : 0;
   const testMode = settings.payment_mode === 'test';
   // In test mode no deposit is collected, so the full price is paid at the business.
   const atBusiness = service ? (testMode && deposit > 0 ? Number(service.price) : (toKurus(service.price) - toKurus(deposit)) / 100) : 0;
+  // Same rule for the upper bound of a range: the at-business amount is a range too.
+  const atBusinessMax = priceMax == null ? null : testMode ? Number(priceMax) : (toKurus(priceMax) - toKurus(deposit)) / 100;
   const sameDay = !!slot && dateKey(new Date(slot.slot_start)) === dateKey();
 
   const goBack = () => (activeStep === 0 ? navigate(`/i/${b.slug}`) : setStep(activeStep - 1));
@@ -82,6 +86,10 @@ export default function BookingWizard() {
       p_employee: slot.slot_employee_id,
       p_starts_at: slot.slot_start,
       p_note: note.trim(),
+      // The price shown in the summary: the server refuses the booking if it changed meanwhile.
+      // Explicit null for a fixed price (supabase-js drops undefined keys).
+      p_price: Number(service.price),
+      p_price_max: priceMax == null ? null : Number(priceMax),
     });
     setSubmitting(false);
     if (err || !id) {
@@ -89,6 +97,11 @@ export default function BookingWizard() {
       if (hasErrorCode(err, 'RANGO_SLOT_TAKEN')) {
         setSlot(null);
         setStep(2);
+      } else if (hasErrorCode(err, 'RANGO_PRICE_CHANGED')) {
+        // Load the current price; the summary (this step) then shows it and the customer confirms again.
+        // The wizard state survives the reload (hooks sit above the early returns); a service that was
+        // removed meanwhile leaves `service` null, which falls back to the service step (activeStep).
+        void reload();
       }
       return;
     }
@@ -132,7 +145,7 @@ export default function BookingWizard() {
                     <p className="font-medium text-white">{s.name}</p>
                     <p className="mt-1 flex items-center gap-1 text-xs text-mist-2"><Clock className="h-3 w-3" />{formatDuration(s.duration_minutes)}</p>
                   </div>
-                  <p className="font-semibold text-white">{formatTRY(s.price)}</p>
+                  <p className="text-right font-semibold text-white">{servicePrice(s)}</p>
                 </button>
               );
             })}
@@ -185,15 +198,27 @@ export default function BookingWizard() {
               </p>
             )}
             <div className="card space-y-3 p-5 text-sm">
-              <div className="flex justify-between gap-4 text-mist"><span>{tx('Hizmet bedeli', 'Service price')}</span><span className="text-white">{formatTRY(service.price)}</span></div>
+              <div className="flex justify-between gap-4 text-mist"><span>{priceMax != null ? tx('Fiyat aralığı', 'Price range') : tx('Hizmet bedeli', 'Service price')}</span><span className="text-right text-white">{servicePrice(service)}</span></div>
               {deposit > 0 && (
                 <div className="flex justify-between gap-4 text-mist">
                   <span>{testMode ? tx('Kapora (test modu, tahsil edilmez)', 'Deposit (test mode, not charged)') : tx('Şimdi ödenecek kapora', 'Deposit to pay now')}</span>
                   <span className="font-semibold text-gold-400">{formatTRY(deposit)}</span>
                 </div>
               )}
-              <div className="flex justify-between gap-4 border-t border-line pt-3 text-mist"><span>{tx('İşletmede ödenecek', 'To pay at the business')}</span><span className="text-white">{formatTRY(atBusiness)}</span></div>
+              <div className="flex justify-between gap-4 border-t border-line pt-3 text-mist"><span>{tx('İşletmede ödenecek', 'To pay at the business')}</span><span className="text-right text-white">{formatPriceRange(atBusiness, atBusinessMax)}</span></div>
             </div>
+            {/* Zero-deposit bookings skip the payment page (no pre-contract info), so this is their only disclosure of the range rules. */}
+            {priceMax != null && (
+              <p className="flex items-start gap-2 rounded-xl border border-line bg-coal-2 px-4 py-3 text-xs leading-relaxed text-mist">
+                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold-500" />
+                <span>
+                  {tx(
+                    `Bu hizmetin fiyatı aralıklıdır. Kesin hizmet bedelini işletme hizmetten sonra belirler; bedel en düşük fiyatın (${formatTRY(service.price)}) altında olamaz, en yüksek fiyatı (${formatTRY(priceMax)}) ancak size gösterilecek yazılı bir açıklamayla aşabilir. Kesinleşen bedel size bildirilir; itiraz etmek isterseniz Yardım ve Destek sayfasından bize yazabilirsiniz.`,
+                    `This service has a price range. The business sets the final service fee after the service: it cannot be below the lowest price (${formatTRY(service.price)}) and can exceed the highest price (${formatTRY(priceMax)}) only with a written explanation shown to you. You are notified of the final fee; if you want to object, write to us from the Help & support page.`,
+                  )}
+                </span>
+              </p>
+            )}
             <div className="space-y-1.5">
               <Textarea id="booking-note" label={tx('İşletmeye not', 'Note to the business')} hint={`${note.length}/300 · ${t.common.optional}`} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder={tx('Örn. saç uzunluğum omuz hizasında', 'E.g. my hair is shoulder length')} />
               <p className="text-xs leading-relaxed text-mist-2">

@@ -1,10 +1,13 @@
 import { ChevronRight, MessageCircle } from 'lucide-react';
 import { AppointmentStatusBadge, Badge } from '@/components/ui/Badge';
-import { awaitsOwnerDecision } from './ownerApi';
-import { formatDate, formatTime, formatTRY } from '@/lib/format';
+import { awaitsOwnerDecision, isTestPayment } from './ownerApi';
+import { depositPayment } from '@/lib/demo';
+import { appointmentPrice, atBusinessPrice, formatDate, formatTime, isOpenRange } from '@/lib/format';
 import type { Appointment } from '@/lib/types';
 
 export function OwnerApptRow({ appt, onOpen, showDate, unread = 0 }: { appt: Appointment; onOpen: (a: Appointment) => void; showDate?: boolean; unread?: number }) {
+  // A started range booking can only be completed with its final price, so flag it in the list.
+  const needsFinalPrice = appt.status === 'confirmed' && isOpenRange(appt) && new Date(appt.starts_at).getTime() <= Date.now();
   return (
     <button
       type="button"
@@ -25,16 +28,24 @@ export function OwnerApptRow({ appt, onOpen, showDate, unread = 0 }: { appt: App
           {appt.service_name} · {appt.employee_name}
         </p>
       </div>
-      <div className="hidden text-right sm:block">
-        <p className="text-sm text-white">{formatTRY(appt.total_price)}</p>
-        <p className="text-[11px] text-mist-2">Kalan {formatTRY(appt.remaining_amount)}</p>
+      {/* Open range bookings show the range (and the remaining amount as a range) until the final price is entered. */}
+      <div className="hidden whitespace-nowrap text-right sm:block">
+        <p className="text-sm text-white">{appointmentPrice(appt)}</p>
+        {/* A test deposit moved no money: the whole fee is collected at the business. */}
+        <p className="text-[11px] text-mist-2">Kalan {atBusinessPrice(appt, isTestPayment(depositPayment(appt.payments)))}</p>
       </div>
       {unread > 0 && (
         <span className="inline-flex items-center gap-1 rounded-full bg-gold-500/15 px-2 py-0.5 text-[11px] font-semibold text-gold-300" aria-label={`${unread} okunmamış mesaj`}>
           <MessageCircle className="h-3 w-3" /> {unread}
         </span>
       )}
-      {awaitsOwnerDecision(appt) ? <Badge tone="info">Yanıtınızı bekliyor</Badge> : <AppointmentStatusBadge status={appt.status} />}
+      {awaitsOwnerDecision(appt) ? (
+        <Badge tone="info">Yanıtınızı bekliyor</Badge>
+      ) : needsFinalPrice ? (
+        <Badge tone="gold">Bedel girilecek</Badge>
+      ) : (
+        <AppointmentStatusBadge status={appt.status} />
+      )}
       <ChevronRight className="h-4 w-4 shrink-0 text-mist-3 transition group-hover:translate-x-0.5 group-hover:text-gold-400" />
     </button>
   );

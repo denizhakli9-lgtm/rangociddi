@@ -72,8 +72,8 @@ export function forBusinessPage(lang: SeoLang): PageModel {
           title: pick(lang, 'Hizmetler, fiyatlar ve ekip', 'Services, prices and team'),
           text: pick(
             lang,
-            'Hizmetlerinizi ad, açıklama, fiyat ve süreyle tanımlayın; çalışanlarınızı ekleyip hangi hizmetleri verdiklerini seçin. Fiyat ve süre değişiklikleri müşteri tarafında hemen güncellenir.',
-            'Define your services with name, description, price and duration; add your staff and choose which services each provides. Price and duration changes show up for customers immediately.',
+            'Hizmetlerinizi ad, açıklama, fiyat ve süreyle tanımlayın; çalışanlarınızı ekleyip hangi hizmetleri verdiklerini seçin. Fiyat ve süre değişiklikleri müşteri tarafında hemen güncellenir. Fiyatı hizmetten sonra belli olan hizmetlere en düşük ve en yüksek fiyatla bir fiyat aralığı verebilirsiniz: kapora en düşük fiyattan hesaplanır, kesin hizmet bedelini randevuyu tamamlarken siz girersiniz; bu bedel en düşük fiyatın altında olamaz, en yüksek fiyatın üzerinde ise ancak müşteriye gösterilen yazılı bir açıklamayla girilebilir.',
+            'Define your services with name, description, price and duration; add your staff and choose which services each provides. Price and duration changes show up for customers immediately. For services whose price is only known afterwards, you can set a range with a lowest and a highest price: the deposit is based on the lowest price and you enter the final fee when you complete the booking; it cannot be below the lowest price, and above the highest price only with a written explanation that the customer sees.',
           ),
         },
         {
@@ -146,8 +146,8 @@ export function forBusinessPage(lang: SeoLang): PageModel {
       paragraphs: [
         pick(
           lang,
-          'Rango komisyon modeliyle çalışır. Komisyon, “Tamamlandı” olarak işaretlediğiniz randevuların hizmet bedeli üzerinden hesaplanır ve panelinizdeki Kazanç & Komisyon sayfasında tek tek görünür.',
-          'Rango works on commission. It is calculated on the service price of the bookings you mark “Completed” and is listed item by item on the Earnings & Commission page of your panel.',
+          'Rango komisyon modeliyle çalışır. Komisyon, “Tamamlandı” olarak işaretlediğiniz randevuların kesinleşen hizmet bedeli üzerinden hesaplanır ve panelinizdeki Kazanç & Komisyon sayfasında tek tek görünür. Fiyat aralığı olan hizmetlerde müşteri, kesinleşen bedele Yardım ve Destek sayfasından itiraz edebilir; Rango itirazı inceler, gerekirse bedeli düzeltir ve komisyon düzeltilen bedel üzerinden yeniden hesaplanır.',
+          'Rango works on commission. It is calculated on the final fee of the bookings you mark “Completed” and is listed item by item on the Earnings & Commission page of your panel. For services with a price range, the customer can object to the final fee from Help & support; Rango reviews the objection, corrects the fee if needed, and the commission is recalculated on the corrected fee.',
         ),
         pick(
           lang,

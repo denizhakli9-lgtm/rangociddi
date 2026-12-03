@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CalendarDays, CalendarX2, Clock, CreditCard, MapPin, MessageCircle, RefreshCw, Repeat, Star, XCircle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { fetchSettings } from '@/lib/api';
@@ -7,7 +7,7 @@ import { useAsync } from '@/lib/useAsync';
 import { depositPayment, isDemoBusiness, isTestPayment } from '@/lib/demo';
 import { isExpiredHold } from '@/lib/homeData';
 import { useAuth } from '@/contexts/AuthContext';
-import { formatDate, formatTime, formatTRY } from '@/lib/format';
+import { appointmentPrice, formatDate, formatPriceRange, formatTime, formatTRY, isOpenRange } from '@/lib/format';
 import { AppointmentStatusBadge, Badge, PaymentStatusBadge } from '@/components/ui/Badge';
 import { Segmented } from '@/components/ui/Brand';
 import { Button } from '@/components/ui/Button';
@@ -25,7 +25,14 @@ const ACTIVE = ['pending_payment', 'pending_approval', 'confirmed'];
 export default function Appointments() {
   const { profile } = useAuth();
   const navigate = useNavigate();
-  const [tab, setTab] = useState<Tab>('upcoming');
+  // The final-fee notifications link to ?sekme=gecmis: a completed booking (and its fee note) is under Geçmiş.
+  const [params] = useSearchParams();
+  const wantPast = params.get('sekme') === 'gecmis';
+  const [tab, setTab] = useState<Tab>(wantPast ? 'past' : 'upcoming');
+  // Also when the link is opened while this page is already open.
+  useEffect(() => {
+    if (wantPast) setTab('past');
+  }, [wantPast, params]);
   const [cancelling, setCancelling] = useState<Appointment | null>(null);
   const [rescheduling, setRescheduling] = useState<Appointment | null>(null);
   const [reviewing, setReviewing] = useState<Appointment | null>(null);
@@ -101,6 +108,8 @@ export default function Appointments() {
               const canReschedule = canChange
                 && hoursLeft >= policyHours
                 && (settings ? a.reschedule_count < settings.max_reschedules : true);
+              // Price range booking whose final fee the business entered at completion (total_price is then that fee).
+              const finalized = a.price_max != null && !!a.final_price_at;
               return (
                 <article key={a.id} style={{ animationDelay: `${i * 40}ms` }} className="card animate-fade-up overflow-hidden transition hover:border-white/30">
                   <div className="flex gap-4 p-4 sm:p-5">
@@ -121,7 +130,16 @@ export default function Appointments() {
                         <span className="font-mono tracking-wider">{a.booking_code}</span>
                       </div>
                       <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-mist">
-                        <span>{tx('Toplam', 'Total')} {formatTRY(a.total_price)}</span>
+                        {finalized ? (
+                          <>
+                            <span>{tx('Kesinleşen hizmet bedeli', 'Final service fee')} <span className="font-semibold text-white">{formatTRY(a.total_price)}</span></span>
+                            <span className="text-mist-2">({tx('fiyat aralığı', 'price range')} {formatPriceRange(a.price_min ?? a.total_price, a.price_max)})</span>
+                          </>
+                        ) : isOpenRange(a) ? (
+                          <span>{tx('Fiyat aralığı', 'Price range')} {appointmentPrice(a)}</span>
+                        ) : (
+                          <span>{tx('Toplam', 'Total')} {formatTRY(a.total_price)}</span>
+                        )}
                         {payment && !expiredHold && (
                           <>
                             <span className="text-mist-3">·</span>
@@ -133,6 +151,18 @@ export default function Appointments() {
                         )}
                       </div>
                       {a.cancellation_reason && (a.status === 'cancelled' || a.status === 'rejected') && <p className="mt-2 text-xs text-mist-2">{tx('Not:', 'Note:')} {a.cancellation_reason}</p>}
+                      {/* The final-fee notification points here for the business's explanation and how to object. */}
+                      {finalized && (
+                        <div className="mt-2 space-y-2 text-xs">
+                          {a.final_price_note && (
+                            <blockquote className="rounded-xl border border-line bg-coal-2 px-3 py-2">
+                              <p className="text-mist-2">{tx('İşletmenin açıklaması', 'Note from the business')}</p>
+                              <p className="mt-0.5 whitespace-pre-line break-words text-white">“{a.final_price_note}”</p>
+                            </blockquote>
+                          )}
+                          <Link to="/destek" className="inline-block py-1 text-gold-400 underline underline-offset-2 hover:text-gold-300">{tx('Tutara itiraz et', 'Object to the amount')}</Link>
+                        </div>
+                      )}
                     </div>
                   </div>
 

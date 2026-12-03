@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabase';
 import { fetchSettings } from '@/lib/api';
 import { useAsync } from '@/lib/useAsync';
 import { friendlyError, hasErrorCode } from '@/lib/errors';
-import { dateKey, formatDateTime, formatDuration, formatTRY } from '@/lib/format';
+import { appointmentPrice, atBusinessPrice, dateKey, formatDateTime, formatDuration, formatTRY } from '@/lib/format';
 import { fullAddress } from '@/lib/maps';
 import { businessCover } from '@/lib/placeholderImages';
 import { PlaceholderTag } from '@/components/ui/PlaceholderTag';
@@ -153,6 +153,8 @@ function InfoRow({ label, children }: { label: string; children: ReactNode }) {
  */
 function PreContractInfo({ appt, address, testMode, policyHours, needsApproval }: { appt: Appointment; address: string; testMode: boolean; policyHours: number; needsApproval: boolean }) {
   const b = appt.businesses;
+  // Price range booking: the range snapshotted on the booking (not the live service) is what was sold.
+  const range = appt.price_max != null;
   return (
     <section aria-labelledby="on-bilgilendirme" className="mt-6 rounded-2xl border border-line bg-coal p-5 text-base">
       <h2 id="on-bilgilendirme" className="text-base font-semibold text-white">{tx('Ön bilgilendirme', 'Pre-contract information')}</h2>
@@ -172,9 +174,25 @@ function PreContractInfo({ appt, address, testMode, policyHours, needsApproval }
         </InfoRow>
         <InfoRow label={tx('Hizmet', 'Service')}>{appt.service_name} · {formatDuration(appt.duration_minutes)} · {appt.employee_name}</InfoRow>
         <InfoRow label={tx('Tarih ve saat', 'Date and time')}>{formatDateTime(appt.starts_at)}</InfoRow>
-        <InfoRow label={tx('Toplam hizmet bedeli (tüm vergiler dahil)', 'Total service price (all taxes included)')}>{formatTRY(appt.total_price)}</InfoRow>
+        {range ? (
+          <InfoRow label={tx('Hizmet bedeli (tüm vergiler dahil)', 'Service price (all taxes included)')}>{appointmentPrice(appt)} {tx('(fiyat aralığı)', '(price range)')}</InfoRow>
+        ) : (
+          <InfoRow label={tx('Toplam hizmet bedeli (tüm vergiler dahil)', 'Total service price (all taxes included)')}>{formatTRY(appt.total_price)}</InfoRow>
+        )}
         <InfoRow label={tx('Kapora', 'Deposit')}>{testMode ? `${formatTRY(appt.deposit_amount)} ${tx('(test modu, tahsil edilmez)', '(test mode, not charged)')}` : formatTRY(appt.deposit_amount)}</InfoRow>
-        <InfoRow label={tx('İşletmede ödenecek', 'To pay at the business')}>{formatTRY(testMode ? appt.total_price : appt.remaining_amount)}</InfoRow>
+        <InfoRow label={tx('İşletmede ödenecek', 'To pay at the business')}>{atBusinessPrice(appt, testMode)}</InfoRow>
+        {range && (
+          <InfoRow label={tx('Kesin hizmet bedeli', 'Final service fee')}>
+            {tx(
+              `Hizmetten sonra işletme tarafından belirlenir. En düşük fiyatın (${formatTRY(appt.price_min ?? appt.total_price)}) altında olamaz; en yüksek fiyatı (${formatTRY(appt.price_max)}) ancak size gösterilecek yazılı bir açıklamayla aşabilir.`,
+              `Set by the business after the service. It cannot be below the lowest price (${formatTRY(appt.price_min ?? appt.total_price)}) and can exceed the highest price (${formatTRY(appt.price_max)}) only with a written explanation shown to you.`,
+            )}
+            {testMode
+              ? tx(' Kesin bedelin tamamı işletmede ödenir.', ' The whole final fee is paid at the business.')
+              : tx(' Ödediğiniz kapora kesin bedelden düşülür, kalanı işletmede ödenir.', ' The deposit you pay is deducted from the final fee and the rest is paid at the business.')}
+            {tx(' Kesinleşen bedel size bildirilir; itiraz etmek isterseniz Yardım ve Destek sayfasından bize yazabilirsiniz.', ' You are notified of the final fee; if you want to object, write to us from the Help & support page.')}
+          </InfoRow>
+        )}
         {needsApproval && (
           <InfoRow label={tx('İşletme onayı', 'Business approval')}>
             {tx('Bu randevu işletmenin onayıyla kesinleşir. İşletme talebi reddederse veya randevu saatine kadar onaylamazsa randevu iptal olur', 'This booking becomes final once the business approves it. If the business declines or does not approve it before the start time, the booking is cancelled')}
@@ -614,13 +632,14 @@ export default function Payment() {
             <div className="flex justify-between gap-4 text-mist"><span>{tx('Tarih', 'Date')}</span><span className="text-right text-white">{formatDateTime(appt.starts_at)}</span></div>
           </div>
           <div className="space-y-2 border-t border-line pt-4 text-sm">
-            <div className="flex justify-between gap-4 text-mist"><span>{tx('Toplam', 'Total')}</span><span className="text-white">{formatTRY(appt.total_price)}</span></div>
+            <div className="flex justify-between gap-4 text-mist"><span>{appt.price_max != null ? tx('Fiyat aralığı', 'Price range') : tx('Toplam', 'Total')}</span><span className="text-right text-white">{appointmentPrice(appt)}</span></div>
             {testMode ? (
               <div className="flex justify-between gap-4 text-mist"><span>{tx('Kapora (test, tahsil edilmez)', 'Deposit (test, not charged)')}</span><span className="font-semibold text-gold-400">{formatTRY(appt.deposit_amount)}</span></div>
             ) : (
               <div className="flex justify-between gap-4 text-mist"><span>{tx('Kapora', 'Deposit')}</span><span className="font-semibold text-gold-400">{formatTRY(appt.deposit_amount)}</span></div>
             )}
-            <div className="flex justify-between gap-4 text-mist"><span>{tx('İşletmede ödenecek', 'To pay at the business')}</span><span className="text-white">{formatTRY(testMode ? appt.total_price : appt.remaining_amount)}</span></div>
+            <div className="flex justify-between gap-4 text-mist"><span>{tx('İşletmede ödenecek', 'To pay at the business')}</span><span className="text-right text-white">{atBusinessPrice(appt, testMode)}</span></div>
+            {appt.price_max != null && <p className="text-xs text-mist-2">{tx('Kesin hizmet bedeli hizmetten sonra belirlenir.', 'The final service fee is set after the service.')}</p>}
           </div>
           {b && (
             <p className="flex items-start gap-2 border-t border-line pt-4 text-xs leading-relaxed text-mist">

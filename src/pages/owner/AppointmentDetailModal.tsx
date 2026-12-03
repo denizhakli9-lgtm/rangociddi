@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Ban, CalendarClock, Check, CheckCircle2, Mail, Phone, UserX, X } from 'lucide-react';
+import { AlertTriangle, Ban, CalendarClock, Check, CheckCircle2, Mail, Phone, UserX, X } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
-import { Textarea } from '@/components/ui/Field';
+import { Input, Textarea } from '@/components/ui/Field';
 import { AppointmentStatusBadge, PaymentStatusBadge, TestBadge } from '@/components/ui/Badge';
 import { Avatar } from '@/components/ui/Brand';
-import { formatDate, formatDuration, formatTime, formatTRY } from '@/lib/format';
+import { appointmentPrice, atBusinessPrice, formatDate, formatDuration, formatPriceRange, formatTime, formatTRY, isOpenRange, toKurus } from '@/lib/format';
 import { friendlyError } from '@/lib/errors';
 import { useToast } from '@/contexts/ToastContext';
 import type { Appointment } from '@/lib/types';
@@ -13,6 +13,7 @@ import { awaitsOwnerDecision, isTestPayment, ownerCancel, runOwnerAction, type O
 import { AppointmentChat } from '@/components/AppointmentChat';
 import { canMessage, hasChat } from '@/lib/appointmentMessages';
 import { depositPayment } from '@/lib/demo';
+import { parseTrNumber } from './number';
 
 const ACTION_DONE: Record<OwnerAction, string> = {
   approve: 'Randevu onaylandı.',
@@ -20,6 +21,42 @@ const ACTION_DONE: Record<OwnerAction, string> = {
   complete: 'Randevu tamamlandı olarak işaretlendi.',
   no_show: 'Müşteri gelmedi olarak işaretlendi.',
 };
+
+// Same limits as private.check_final_price in 20261203190000_service_price_ranges.sql.
+const MAX_FINAL_PRICE = 1_000_000;
+const NOTE_MIN = 3;
+const NOTE_MAX = 300;
+
+interface FinalPriceCheck {
+  /** Parsed amount, or null when empty or not a valid amount. */
+  price: number | null;
+  priceError?: string;
+  /** Above the upper bound: the note is required and the customer sees it. */
+  above: boolean;
+  /** More than twice the upper bound: probably a typo, so the owner is asked to double-check. */
+  farAbove: boolean;
+  noteLength: number;
+  noteError?: string;
+}
+
+/** Validates a range booking's final price and note the way the server will, so errors show before the call. */
+function checkFinalPrice(raw: string, note: string, min: number, max: number): FinalPriceCheck {
+  const parsed = parseTrNumber(raw);
+  const price = parsed != null && parsed <= MAX_FINAL_PRICE ? parsed : null;
+  // Code points, like Postgres char_length (an emoji is one character there, two in String.length).
+  const noteLength = Array.from(note.trim()).length;
+  const above = price != null && toKurus(price) > toKurus(max);
+  const farAbove = price != null && toKurus(price) > 2 * toKurus(max);
+  let priceError: string | undefined;
+  if (price == null) priceError = 'Geçerli bir tutar girin.';
+  else if (toKurus(price) < toKurus(min)) priceError = `En az ${formatTRY(min)} olabilir (fiyat aralığının alt sınırı).`;
+  let noteError: string | undefined;
+  if (above && noteLength === 0) noteError = 'Tutar fiyat aralığının üzerinde olduğu için açıklama yazın.';
+  // The server also refuses an optional note shorter than 3 characters.
+  else if (noteLength > 0 && noteLength < NOTE_MIN) noteError = `Açıklama en az ${NOTE_MIN} karakter olmalı.`;
+  else if (noteLength > NOTE_MAX) noteError = `Açıklama en fazla ${NOTE_MAX} karakter olabilir.`;
+  return { price, priceError, above, farAbove, noteLength, noteError };
+}
 
 export function AppointmentDetailModal({
   appt,
@@ -38,11 +75,22 @@ export function AppointmentDetailModal({
   const [cancelMode, setCancelMode] = useState(false);
   const [declineMode, setDeclineMode] = useState(false);
   const [reason, setReason] = useState('');
+  // Completing a price range booking: the business enters the final price (and maybe a note) first.
+  const [completeMode, setCompleteMode] = useState(false);
+  const [finalPrice, setFinalPrice] = useState('');
+  const [priceNote, setPriceNote] = useState('');
+  const [priceTouched, setPriceTouched] = useState(false);
+  const [completeTried, setCompleteTried] = useState(false);
 
   useEffect(() => {
     setCancelMode(false);
     setDeclineMode(false);
     setReason('');
+    setCompleteMode(false);
+    setFinalPrice('');
+    setPriceNote('');
+    setPriceTouched(false);
+    setCompleteTried(false);
   }, [appt?.id]);
 
   if (!appt) return null;
@@ -52,6 +100,16 @@ export function AppointmentDetailModal({
   // Paid and confirmed automatically: the business has not said yes or no yet.
   const autoConfirmed = awaitsOwnerDecision(appt);
   const canDecline = appt.status === 'pending_approval' || autoConfirmed;
+  // Range booking: price_max is set (undefined on rows from before the migration = fixed price).
+  const ranged = appt.price_max != null;
+  const openRange = isOpenRange(appt);
+  const priceMin = Number(appt.price_min ?? appt.total_price);
+  const priceMax = Number(appt.price_max);
+  const rangeText = formatPriceRange(priceMin, appt.price_max);
+  const final = ranged ? checkFinalPrice(finalPrice, priceNote, priceMin, priceMax) : null;
+  const finalValid = !!final && final.price != null && !final.priceError;
+  // The midpoint as a typing example, e.g. 'ör. 750' for ₺500 – ₺1.000; the field itself starts empty.
+  const examplePrice = Math.round((priceMin + priceMax) / 2);
 
   const act = async (action: OwnerAction, note = '') => {
     setBusy(action);
@@ -65,6 +123,27 @@ export function AppointmentDetailModal({
             : ACTION_DONE[action],
         'success',
       );
+      onDone();
+    } catch (e) {
+      toast(friendlyError(e), 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const completeRange = async () => {
+    if (!final) return;
+    setCompleteTried(true);
+    const problem = final.priceError ?? final.noteError;
+    if (problem || final.price == null) {
+      toast(problem ?? 'Geçerli bir tutar girin.', 'error');
+      return;
+    }
+    const price = final.price;
+    setBusy('complete');
+    try {
+      await runOwnerAction(appt.id, 'complete', '', { price, note: priceNote });
+      toast(`Randevu tamamlandı. Kesin hizmet bedeli (${formatTRY(price)}) müşteriye bildirildi.`, 'success');
       onDone();
     } catch (e) {
       toast(friendlyError(e), 'error');
@@ -104,6 +183,15 @@ export function AppointmentDetailModal({
         Onaylamıyorum
       </Button>
     </>
+  ) : completeMode ? (
+    <>
+      <Button variant="ghost" onClick={() => setCompleteMode(false)}>
+        Vazgeç
+      </Button>
+      <Button loading={busy === 'complete'} onClick={completeRange} icon={<CheckCircle2 className="h-4 w-4" />}>
+        Tamamla
+      </Button>
+    </>
   ) : cancelMode ? (
     <>
       <Button variant="ghost" onClick={() => setCancelMode(false)}>
@@ -137,7 +225,12 @@ export function AppointmentDetailModal({
           <Button variant="danger" loading={busy === 'no_show'} onClick={() => act('no_show')} icon={<UserX className="h-4 w-4" />}>
             Gelmedi
           </Button>
-          <Button loading={busy === 'complete'} onClick={() => act('complete')} icon={<CheckCircle2 className="h-4 w-4" />}>
+          {/* A range booking needs its final price first; a fixed-price booking completes in one tap. */}
+          <Button
+            loading={busy === 'complete'}
+            onClick={() => (ranged ? setCompleteMode(true) : act('complete'))}
+            icon={<CheckCircle2 className="h-4 w-4" />}
+          >
             Tamamlandı
           </Button>
         </>
@@ -194,9 +287,25 @@ export function AppointmentDetailModal({
           <Item label="Saat" value={`${formatTime(appt.starts_at)} – ${formatTime(appt.ends_at)}`} />
           <Item label="Uzman" value={appt.employee_name} />
           <Item label="Süre" value={formatDuration(appt.duration_minutes)} />
-          <Item label="Hizmet bedeli" value={formatTRY(appt.total_price)} />
+          {openRange ? (
+            <Item label="Hizmet bedeli (aralık)" value={appointmentPrice(appt)} />
+          ) : ranged ? (
+            <>
+              <Item label="Kesin hizmet bedeli" value={formatTRY(appt.total_price)} />
+              <Item label="Fiyat aralığı" value={rangeText} />
+            </>
+          ) : (
+            <Item label="Hizmet bedeli" value={formatTRY(appt.total_price)} />
+          )}
           <Item label={testPayment ? 'Kapora (test ödemesi)' : 'Ödenen kapora'} value={formatTRY(payment?.status === 'paid' ? appt.deposit_amount : 0)} />
-          <Item label="İşletmede tahsil" value={formatTRY(appt.remaining_amount)} strong />
+          <Item
+            label="İşletmede tahsil"
+            // A test deposit moved no money, so the whole fee is collected at the business (as the customer was told).
+            value={atBusinessPrice(appt, testPayment)}
+            strong
+            // Until completion the amount is only a range; say when it becomes final (not for closed bookings).
+            note={openRange && ['pending_payment', 'pending_approval', 'confirmed'].includes(appt.status) ? 'Tamamlarken kesinleşir' : undefined}
+          />
           {appt.reschedule_count > 0 && <Item label="Erteleme" value={`${appt.reschedule_count} kez`} />}
         </dl>
 
@@ -212,12 +321,22 @@ export function AppointmentDetailModal({
             <p className="text-sm leading-relaxed text-mist">{appt.customer_note}</p>
           </div>
         )}
+        {appt.final_price_note && (
+          <div className="rounded-xl border border-line bg-ink/40 p-4">
+            <p className="mb-1 text-xs text-mist-2">Fiyat açıklaması (müşteriye gösterildi)</p>
+            <p className="whitespace-pre-line break-words text-sm leading-relaxed text-mist">{appt.final_price_note}</p>
+          </div>
+        )}
         {appt.cancellation_reason && (
           <div className="rounded-xl border border-error-500/20 bg-error-500/10 p-4 text-sm text-error-300">İptal nedeni: {appt.cancellation_reason}</div>
         )}
         {appt.status === 'confirmed' && !started && (
           <p className="flex items-center gap-2 text-xs text-mist-2">
-            <CalendarClock className="h-3.5 w-3.5 text-gold-400" /> Randevu saati geldiğinde tamamlandı veya gelmedi olarak işaretleyebilirsiniz.
+            <CalendarClock className="h-3.5 w-3.5 shrink-0 text-gold-400" />
+            <span>
+              Randevu saati geldiğinde tamamlandı veya gelmedi olarak işaretleyebilirsiniz
+              {ranged ? '; tamamlarken kesin hizmet bedelini gireceksiniz.' : '.'}
+            </span>
           </p>
         )}
         {declineMode && (
@@ -236,7 +355,56 @@ export function AppointmentDetailModal({
             </p>
           </div>
         )}
-        {hasChat(appt) && !declineMode && !cancelMode && (
+        {completeMode && final && (
+          <div className="animate-fade-in space-y-3">
+            <p className="rounded-xl border border-line bg-ink/40 p-3 text-xs leading-relaxed text-mist">
+              Fiyat aralığı <span className="font-medium text-white">{rangeText}</span> · Kapora {formatTRY(appt.deposit_amount)}
+              {testPayment ? ' (test ödemesi)' : ''}
+            </p>
+            <Input
+              label="Kesin hizmet bedeli (₺)"
+              inputMode="decimal"
+              // The panel opens below the fold on small phones: focusing scrolls it into view.
+              autoFocus
+              autoComplete="off"
+              value={finalPrice}
+              onChange={(e) => setFinalPrice(e.target.value)}
+              onBlur={() => setPriceTouched(true)}
+              placeholder={`ör. ${examplePrice}`}
+              // Shown once the owner leaves a filled field or presses Tamamla, not on every keystroke.
+              error={completeTried || (priceTouched && finalPrice.trim() !== '') ? final.priceError : undefined}
+              hint={finalValid && final.price != null ? `Kaydedilecek: ${formatTRY(final.price)}` : `En az ${formatTRY(priceMin)}`}
+            />
+            {final.above && (
+              <p className="flex gap-2 rounded-xl border border-warning-500/30 bg-warning-500/10 p-3 text-xs leading-relaxed text-warning-300">
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>
+                  Tutar fiyat aralığının üzerinde; açıklama zorunlu ve müşteriye gösterilir.
+                  {final.farAbove && ' Tutar aralığın iki katından fazla; doğru yazdığınızdan emin olun.'}
+                </span>
+              </p>
+            )}
+            <Textarea
+              label="Açıklama (müşteriye gösterilir)"
+              value={priceNote}
+              maxLength={NOTE_MAX}
+              onChange={(e) => setPriceNote(e.target.value)}
+              placeholder="Ör. ek işlem veya kullanılan ürün"
+              error={completeTried ? final.noteError : undefined}
+              hint={`${final.above ? 'Zorunlu' : 'İsteğe bağlı'} · ${final.noteLength}/${NOTE_MAX}`}
+            />
+            {finalValid && final.price != null && (
+              <p className="text-sm text-mist">
+                İşletmede tahsil edilecek: <span className="font-semibold text-gold-300">{formatTRY(final.price - (testPayment ? 0 : Number(appt.deposit_amount)))}</span>
+              </p>
+            )}
+            <p className="text-xs leading-relaxed text-mist-2">
+              Komisyon bu tutar üzerinden hesaplanır. Kesinleşen bedel müşteriye bildirilir; müşteri itiraz ederse Rango ekibi inceler ve gerekirse düzeltir. Kaydettikten sonra
+              tutarı siz değiştiremezsiniz.
+            </p>
+          </div>
+        )}
+        {hasChat(appt) && !declineMode && !cancelMode && !completeMode && (
           <AppointmentChat
             appointmentId={appt.id}
             role="business"
@@ -258,11 +426,12 @@ export function AppointmentDetailModal({
   );
 }
 
-function Item({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+function Item({ label, value, strong, note }: { label: string; value: string; strong?: boolean; note?: string }) {
   return (
     <div>
       <dt className="text-xs text-mist-2">{label}</dt>
       <dd className={`mt-0.5 ${strong ? 'font-semibold text-gold-300' : 'text-white'}`}>{value}</dd>
+      {note && <dd className="mt-0.5 text-[11px] text-mist-2">{note}</dd>}
     </div>
   );
 }

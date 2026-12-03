@@ -12,7 +12,7 @@
  * gerçek işletme yokken, sayfa boş kalmasın diye "örnek" olarak gösterilir (noindex).
  */
 import type { Block, BlockLink, FaqItem, PageModel } from '../blocks';
-import { SITE_NAME, breadcrumbSchema, clip, faqSchema, itemListSchema, type PageMeta, type SeoCategory, type SeoLang } from '../meta';
+import { SITE_NAME, breadcrumbSchema, clip, faqSchema, itemListSchema, servicePriceMax, type PageMeta, type SeoCategory, type SeoLang } from '../meta';
 import { cityCategoryPath, cityPath, districtCategoryPath, districtPath, locativeTr, type PlaceCity, type PlaceDistrict } from '../places';
 import {
   aggregateServicePrices,
@@ -21,6 +21,7 @@ import {
   filterByScope,
   formatPrice,
   formatPriceRange,
+  hasRangedService,
   isBookable,
   isLandingIndexable,
   isSampleBusiness,
@@ -259,11 +260,18 @@ function priceTable(input: LandingInput, listed: ListingBusiness[]): Block | nul
     title: category ? pick(lang, `${place} ${lowerTr(category.name)} fiyatları`, `${category.name} prices in ${place}`) : pick(lang, `${locativeTr(place)} hizmetler ve fiyatlar`, `Services and prices in ${place}`),
     head: several ? [pick(lang, 'Hizmet', 'Service'), pick(lang, 'Fiyat', 'Price'), pick(lang, 'İşletme', 'Businesses')] : [pick(lang, 'Hizmet', 'Service'), pick(lang, 'Fiyat', 'Price')],
     rows: rows.map((row) => (several ? [row.name, formatPriceRange(row.min, row.max, lang), String(row.businesses)] : [row.name, formatPriceRange(row.min, row.max, lang)])),
-    note: pick(
-      lang,
-      'Fiyatlar, bu sayfada listelenen işletmelerin Rango’daki güncel hizmet listelerinden alınır; kesin fiyat işletmenin sayfasında yazar.',
-      'Prices come from the current service lists of the businesses on this page; the exact price is on each business page.',
-    ),
+    // With a price range the business page shows the range, not an exact fee: the note says when that is set.
+    note: hasRangedService(listed)
+      ? pick(
+          lang,
+          'Fiyatlar, bu sayfada listelenen işletmelerin Rango’daki güncel hizmet listelerinden alınır; her hizmetin fiyatı ya da fiyat aralığı işletmenin sayfasında yazar. Fiyat aralığı olan hizmetlerde kesin hizmet bedeli hizmetten sonra belirlenir.',
+          'Prices come from the current service lists of the businesses on this page; each service’s price or price range is on the business page. For services with a price range, the final fee is set after the service.',
+        )
+      : pick(
+          lang,
+          'Fiyatlar, bu sayfada listelenen işletmelerin Rango’daki güncel hizmet listelerinden alınır; kesin fiyat işletmenin sayfasında yazar.',
+          'Prices come from the current service lists of the businesses on this page; the exact price is on each business page.',
+        ),
   };
 }
 
@@ -277,21 +285,28 @@ function ownFaqItems(input: LandingInput, listed: ListingBusiness[]): FaqItem[] 
   if (!category || !n) return items;
 
   const nameLower = lang === 'en' ? category.name.toLowerCase() : lowerTr(category.name);
-  const prices = listed.flatMap((b) => b.services.map((s) => Number(s.price))).filter((p) => Number.isFinite(p) && p > 0);
-  if (prices.length) {
-    const min = Math.min(...prices);
-    const max = Math.max(...prices);
+  const priced = listed.flatMap((b) => b.services).filter((s) => Number.isFinite(Number(s.price)) && Number(s.price) > 0);
+  if (priced.length) {
+    const min = Math.min(...priced.map((s) => Number(s.price)));
+    // Upper bounds of price ranges count, so "between X and Y" covers what a listed service can cost.
+    const max = Math.max(...priced.map(servicePriceMax));
     const range =
       min === max
         ? pick(lang, `hizmet fiyatı ${formatPrice(min, lang)}`, `the service price is ${formatPrice(min, lang)}`)
         : pick(lang, `hizmet fiyatları ${formatPrice(min, lang)} ile ${formatPrice(max, lang)} arasında`, `service prices range from ${formatPrice(min, lang)} to ${formatPrice(max, lang)}`);
     items.push({
       q: pick(lang, `${place} ${nameLower} fiyatları ne kadar?`, `How much do ${nameLower} services cost in ${place}?`),
-      a: pick(
-        lang,
-        `Rango’da listelenen, ${placeLoc}ki ${n} ${nameLower} işletmesinde ${range}. Her hizmetin güncel fiyatı işletmenin sayfasındaki hizmet listesinde yazar.`,
-        `At the ${countLabel(lang, n)} listed for ${nameLower} in ${place} on Rango, ${range}. The current price of each service is on the business page.`,
-      ),
+      a: hasRangedService(listed)
+        ? pick(
+            lang,
+            `Rango’da listelenen, ${placeLoc}ki ${n} ${nameLower} işletmesinde ${range}. Her hizmetin güncel fiyatı ya da fiyat aralığı işletmenin sayfasındaki hizmet listesinde yazar; fiyat aralığı olan hizmetlerde kesin hizmet bedeli hizmetten sonra belirlenir.`,
+            `At the ${countLabel(lang, n)} listed for ${nameLower} in ${place} on Rango, ${range}. The current price or price range of each service is on the business page; for services with a price range, the final fee is set after the service.`,
+          )
+        : pick(
+            lang,
+            `Rango’da listelenen, ${placeLoc}ki ${n} ${nameLower} işletmesinde ${range}. Her hizmetin güncel fiyatı işletmenin sayfasındaki hizmet listesinde yazar.`,
+            `At the ${countLabel(lang, n)} listed for ${nameLower} in ${place} on Rango, ${range}. The current price of each service is on the business page.`,
+          ),
     });
   }
   // Only when every listed business has published its hours; otherwise "closed" could be wrong.

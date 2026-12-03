@@ -68,7 +68,7 @@ export default function OwnerAppointments() {
 
   return (
     <div>
-      <PageHeader eyebrow="Randevular" title="Randevu yönetimi" text="Talepleri onaylayın ya da onaylamayın, müşterilerle mesajlaşın, gelen müşterileri tamamlandı olarak işaretleyin, gerektiğinde iptal edin." />
+      <PageHeader eyebrow="Randevular" title="Randevu yönetimi" text="Talepleri onaylayın ya da onaylamayın, müşterilerle mesajlaşın, gelen müşterileri tamamlandı olarak işaretleyin, gerektiğinde iptal edin. Fiyat aralığı olan hizmetlerde tamamlarken kesin hizmet bedelini girersiniz; komisyon bu bedelden hesaplanır." />
 
       <div className="mb-4 overflow-x-auto no-scrollbar">
         <Segmented<Tab>

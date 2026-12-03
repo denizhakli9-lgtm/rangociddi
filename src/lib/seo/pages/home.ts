@@ -46,8 +46,8 @@ export function homeFaqItems(lang: SeoLang): FaqItem[] {
       q: pick(lang, 'Rango’yu kullanmak ücretli mi?', 'Does it cost anything to use Rango?'),
       a: pick(
         lang,
-        'Hayır. Hesap oluşturmak ve randevu almak müşteriler için ücretsizdir; ödeyeceğiniz tutar, işletmenin belirlediği hizmet fiyatıdır.',
-        'No. Creating an account and booking is free for customers; what you pay is the service price set by the business.',
+        'Hayır. Hesap oluşturmak ve randevu almak müşteriler için ücretsizdir; ödeyeceğiniz tutar, işletmenin belirlediği hizmet fiyatıdır. Fiyat aralığı olan hizmetlerde kesin hizmet bedeli hizmetten sonra belirlenir.',
+        'No. Creating an account and booking is free for customers; what you pay is the service price set by the business. For services with a price range, the final fee is set after the service.',
       ),
     },
     ...bookingFaqItems(lang),

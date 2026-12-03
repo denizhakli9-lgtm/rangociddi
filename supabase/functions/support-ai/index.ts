@@ -33,13 +33,19 @@ function supportModel(): string {
 const fold = (text: string) => text.toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0131/g, 'i');
 
 /**
- * Topics that are never sent to the AI and go straight to a human (payments, accounts, complaints, privacy, health).
+ * Topics that are never sent to the AI and go straight to a human (payments, accounts, complaints, price objections, privacy, health).
  * Matched against fold()ed text at the start of a word. Ordinary words such as "tedavi" (saç tedavisi) are deliberately absent.
  * Stems cover Turkish consonant mutation (kimlik/kimliğim, destek/desteğe) and the common verb forms (ödemiştim, ödeyemedim).
+ * Price objections: the "Hizmet bedeli kesinleşti" notification sends customers here, and only a Rango admin can correct a final
+ * fee (admin_set_final_price); the AI may not act, so these skip it. Plain price questions ("fiyatı ne kadar") still reach the AI.
  */
 const SENSITIVE = new RegExp([
   'iade', 'refund', 'ode[mdnyr]', 'kart(?!ela)', 'kapora', 'iban', 'banka', 'fatura',
   'para(?:m|mi|yi|miz|mizi)?\\s+(?:geri|cekil|kesil|yatir)',
+  'itiraz', 'hizmet\\s+bedel', 'kesin\\p{L}*\\s+bedel', 'fiyat\\s+aralig',
+  'fazla(?:dan)?\\s+(?:ucret|para|tutar|al(?:d|in))', 'ek\\s+(?:ucret|bedel|para)', 'yanlis\\s+(?:ucret|tutar|fiyat|bedel)',
+  '(?:fiyat|ucret|tutar|bedel)\\p{L}*\\s+(?:\\p{L}+\\s+){0,2}(?:yanlis|hatali|fazla|yuksek|farkli)',
+  'aralig\\p{L}*\\s+(?:\\p{L}+\\s+)?(?:ust|uzer|dis)', 'overcharg', 'dispute', 'object(?:ion)?\\s+to', 'wrong\\s+(?:fee|price|amount)',
   'sifre', 'parola', 'password', 'kimli[kg]',
   'temsilci', 'canli\\s+(?:deste[kg]|yardim)', 'yetkili', 'musteri\\s+hizmetleri', 'insanla\\s+gorus',
   'sikayet', 'dolandir', 'kvkk', 'kisisel\\s+veri', 'verilerimi',

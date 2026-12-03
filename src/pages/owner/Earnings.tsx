@@ -72,7 +72,7 @@ export default function Earnings() {
 
   return (
     <div>
-      <PageHeader eyebrow="Kazanç & Komisyon" title="Finansal özet" text="Komisyon, tamamlanan randevuların toplam hizmet bedeli üzerinden hesaplanır. Kalan tutarlar işletmede tahsil edilir." />
+      <PageHeader eyebrow="Kazanç & Komisyon" title="Finansal özet" text="Komisyon, tamamlanan randevuların toplam hizmet bedeli üzerinden hesaplanır; fiyat aralığı olan hizmetlerde kesinleşen hizmet bedeli (tamamlarken girdiğiniz, itiraz sonrası Rango düzeltirse düzeltilen tutar) esas alınır. Kalan tutarlar işletmede tahsil edilir." />
 
       {loading && !data ? (
         <SkeletonList count={3} className="h-28" />

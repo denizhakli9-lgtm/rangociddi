@@ -79,9 +79,9 @@ const aydinlatma: LegalDocument = {
             ['Kimlik', 'Ad soyad; isteğe bağlı cinsiyet bilgisi', 'Müşteri, işletme sahibi'],
             ['İletişim', 'E-posta adresi, telefon numarası (işletme sahipleri e-posta adresi vermeden yalnızca cep telefonu numarasıyla da üye olabilir; bu durumda telefon numarası giriş bilgisi olarak da kullanılır); işletmeler için işletme telefonu, e-postası ve adresi', 'Müşteri, işletme sahibi'],
             ['Müşteri işlem', 'Randevu bilgileri (işletme, hizmet, çalışan, tarih-saat, randevu notu, durum, iptal nedeni), favoriler, bildirimler, değerlendirme ve yorumlar', 'Müşteri'],
-            ['Hukuki işlem', 'Satış onayı kaydı (onay tarihi ve saati, kabul edilen sözleşme sürümü ve dili, onay anındaki işletme, hizmet, randevu ve tutar bilgileri); harcama itirazı ve iade süreçlerine ilişkin kayıtlar', 'Müşteri'],
+            ['Hukuki işlem', `Satış onayı kaydı (onay tarihi ve saati, kabul edilen sözleşme sürümü ve dili, onay anındaki işletme, hizmet, randevu ve tutar bilgileri; fiyat aralığı olan hizmetlerde gösterilen fiyat aralığı); harcama itirazı ve iade süreçlerine ilişkin kayıtlar; hizmet bedeline yapılan itirazların incelenebilmesi için kesin hizmet bedelinin girilmesi ve değiştirilmesine ilişkin kayıtlar (önceki ve yeni bedel, açıklama, işlemi yapan işletme kullanıcısı veya ${COMPANY.brand} yetkilisi, işlem tarihi)`, 'Müşteri, işletme sahibi'],
             ['Konum', 'Seçtiğiniz semt/ilçe ve yaklaşık (yaklaşık 1 km hassasiyetinde) koordinat; konum izni verirseniz cihaz konumunuz yalnızca size yakın işletmeleri bulmak için kullanılır', 'Müşteri, işletme sahibi'],
-            ['Finans', 'Kapora tutarı, ödeme durumu, ödeme kuruluşu işlem numarası, kart markası ve kartın son 4 hanesi, iade kayıtları; işletmeler için IBAN, hesap sahibi adı, banka adı, komisyon ve hak ediş kayıtları', 'Müşteri, işletme sahibi'],
+            ['Finans', 'Kapora tutarı, hizmet bedeli (fiyat aralığı olan hizmetlerde işletmenin hizmetten sonra girdiği kesin hizmet bedeli ve varsa bu bedele ilişkin açıklaması), işletmede ödenecek kalan tutar, ödeme durumu, ödeme kuruluşu işlem numarası, kart markası ve kartın son 4 hanesi, iade kayıtları; işletmeler için IBAN, hesap sahibi adı, banka adı, komisyon ve hak ediş kayıtları', 'Müşteri, işletme sahibi'],
             ['Müşteri destek', 'Destek talebi konusu ve yazışma içerikleri', 'Müşteri, işletme sahibi'],
             ['Görsel', 'Profil fotoğrafı; işletmenin yüklediği logo, kapak, galeri ve çalışan fotoğrafları', 'Müşteri, işletme sahibi'],
             ['İşlem güvenliği', 'Hesap ve oturum bilgileri (telefon numarasıyla üye olan işletme sahipleri için telefon numarasından türetilen ve e-posta gönderiminde kullanılmayan teknik giriş tanımlayıcısı dahil), şifrenin geri döndürülemez şekilde şifrelenmiş hali, IP adresi, erişim ve işlem kayıtları', 'Tüm kullanıcılar ve ziyaretçiler'],
@@ -99,6 +99,7 @@ const aydinlatma: LegalDocument = {
             ['Üyelik oluşturulması, hesabın yönetilmesi ve kimlik doğrulama', 'Sözleşmenin kurulması ve ifası (c)'],
             ['Randevunun oluşturulması, işletmeye iletilmesi, onay/ret, iptal, erteleme ve hatırlatma bildirimlerinin gönderilmesi', 'Sözleşmenin kurulması ve ifası (c)'],
             ['Kaporanın tahsili, iadesi, komisyon ve işletme hak edişlerinin hesaplanması ve ödenmesi', 'Sözleşmenin ifası (c), hukuki yükümlülük (ç)'],
+            ['Fiyat aralığı olan hizmetlerde kesin hizmet bedelinin müşteriye bildirilmesi, bu bedele yapılan itirazların incelenmesi ve gerektiğinde düzeltilmesi', 'Sözleşmenin ifası (c), bir hakkın tesisi, kullanılması veya korunması (e)'],
             ['Konumunuza ve tercihlerinize göre işletmelerin listelenmesi ve sıralanması', 'Sözleşmenin ifası (c), meşru menfaat (f)'],
             ['Destek taleplerinin yanıtlanması', 'Sözleşmenin ifası (c), meşru menfaat (f)'],
             ['Destek mesajlarına yapay zekâ ile ön yanıt hazırlanması ve bu amaçla yurt dışına aktarılması (isteğe bağlı)', 'Açık rıza (KVKK md. 5/1 ve md. 9)'],
@@ -144,7 +145,7 @@ const aydinlatma: LegalDocument = {
       blocks: [
         ul(
           'Hesap ve profil bilgileri: üyeliğiniz devam ettiği sürece.',
-          'Randevu, ödeme, iade, komisyon ve hak ediş kayıtları (tutar, tarih, durum): vergi ve ticari mevzuat gereği işlem tarihinden itibaren 10 yıl.',
+          'Randevu, ödeme, iade, komisyon ve hak ediş kayıtları (tutar, tarih, durum; fiyat aralığı olan hizmetlerde kesin hizmet bedeli, işletmenin bu bedele ilişkin açıklaması ve bedel değişikliği kayıtları dahil): vergi ve ticari mevzuat gereği işlem tarihinden itibaren 10 yıl.',
           'Satış onayı kayıtları: ödeme kuruluşu sözleşmemiz ile vergi ve ticari mevzuat gereği işlem tarihinden itibaren 10 yıl.',
           'Randevu notları ve iptal açıklamaları gibi serbest metinler: randevudan itibaren 12 ay.',
           'Destek yazışmaları: talebin kapanmasından itibaren 2 yıl.',
@@ -204,9 +205,10 @@ const kosullar: LegalDocument = {
       title: '3. Randevu ve kapora',
       blocks: [
         ul(
-          'Randevu, işletmenin belirlediği hizmet, süre, fiyat ve çalışan müsaitliği üzerinden oluşturulur. Fiyatlar ve kapora tutarı ödeme öncesinde açıkça gösterilir.',
+          'Randevu, işletmenin belirlediği hizmet, süre, fiyat ve çalışan müsaitliği üzerinden oluşturulur. Hizmetin fiyatı sabit bir tutar veya en düşük ve en yüksek tutarıyla belirtilen bir fiyat aralığı olabilir. Fiyat veya fiyat aralığı ile kapora tutarı ödeme öncesinde açıkça gösterilir.',
           'Aynı gün için alınan randevular ile anında onay kullanmayan işletmelerin tüm randevuları işletmenin onayına tabidir; işletme onaylayana kadar randevu kesinleşmez.',
           'Kapora, lisanslı ödeme kuruluşu PayTR Ödeme ve Elektronik Para Kuruluşu A.Ş. aracılığıyla, PayTR’nin güvenli ödeme sayfasında tahsil edilir; kalan tutar hizmet sonrasında doğrudan işletmeye ödenir. Platform test modunda çalıştığı sürece kartınızdan herhangi bir tutar çekilmez ve hizmet bedelinin tamamı işletmede ödenir; ödeme ekranında bu durum açıkça belirtilir.',
+          'Fiyat aralığı olan hizmetlerde kapora en düşük fiyat üzerinden hesaplanır. Kesin hizmet bedeli, hizmetten sonra işletme tarafından randevu tamamlanırken girilir; en düşük fiyatın altında olamaz, en yüksek fiyatın üzerinde ise yalnızca müşteriye gösterilen yazılı bir açıklamayla girilebilir. İşletmede ödenecek kalan tutar, kesin hizmet bedelinden kaporanın düşülmesiyle bulunur. Kesinleşen bedel müşteriye bildirilir; müşteri bu bedele Yardım ve Destek sayfasından itiraz edebilir. Ayrıntılar Mesafeli Hizmet Satış Sözleşmesi’nde yer alır.',
           'Kapora ödemeli randevularda ayrıca “Mesafeli Hizmet Satış Sözleşmesi” uygulanır; ödeme, ödeme ekranında satış onayı verilmeden başlatılmaz.',
           'Örnek işletme olarak işaretlenen işletmeler tanıtım amaçlıdır ve randevu kabul etmez.',
           'İptal, erteleme ve iade şartları “İptal ve İade Koşulları” sayfasında ve işletmenin randevu ekranında gösterilen iptal süresinde düzenlenmiştir.',
@@ -234,7 +236,8 @@ const kosullar: LegalDocument = {
           'İşletme, platformda yayınladığı çalışan ad, unvan, biyografi ve fotoğrafları için çalışanlarını aydınlatmak ve gerekli açık rızaları almakla yükümlüdür; ayrılan çalışanların bilgilerini platformdan kaldırır.',
           'İşletme hesabına erişen kişilerin hesap güvenliğinden ve IBAN bilgilerinin doğruluğundan işletme sorumludur.',
           'Komisyon oranı ve hak ediş koşulları işletme panelinde gösterilir; değişiklikler yürürlüğe girmeden önce bildirilir.',
-          'İşletme, platformda yayınladığı hizmet fiyatlarının tüm vergiler dahil son satış fiyatı olduğunu ve müşteriden bu fiyat dışında ek bedel talep etmeyeceğini kabul eder.',
+          `İşletme, platformda yayınladığı hizmet fiyatlarının ve fiyat aralıklarının tüm vergiler dahil olduğunu kabul eder. Sabit fiyatlı hizmetlerde yayınlanan fiyat son satış fiyatıdır. Fiyat aralığı olan hizmetlerde işletme, randevuyu tamamlarken fiilen sunduğu hizmetin gerçek bedelini kesin hizmet bedeli olarak girer; bu bedel en düşük fiyatın altında olamaz ve kural olarak en yüksek fiyatı aşamaz. En yüksek fiyatın üzerinde bir bedel ancak müşteriye gösterilen yazılı bir açıklamayla girilebilir. Müşteri kesin hizmet bedeline itiraz edebilir; ${COMPANY.brand} itirazı inceleyerek kesin hizmet bedelini düzeltebilir ve komisyon düzeltilen bedel üzerinden yeniden hesaplanır. İşletme, müşteriden bunlar dışında ek bedel talep etmez.`,
+          'Fiyat aralığı olan hizmetlerde komisyon, kesinleşen hizmet bedeli üzerinden hesaplanır; bedelin düzeltilmesi halinde komisyon düzeltilen bedel üzerinden yeniden hesaplanır.',
         ),
       ],
     },
@@ -332,9 +335,11 @@ const satis: LegalDocument = {
       title: '3. Hizmet, bedel ve kapora',
       blocks: [
         ul(
-          'Hizmetin adı, süresi, uzmanı, tarihi ve saati, toplam hizmet bedeli, kapora tutarı, işletmede ödenecek kalan tutar, işletme onayı ve ücretsiz iptal koşulları ile cayma hakkı, ödeme öncesinde ön bilgilendirmede gösterilir ve bu sözleşmenin ayrılmaz parçasıdır.',
+          'Hizmetin adı, süresi, uzmanı, tarihi ve saati, toplam hizmet bedeli veya fiyat aralığı (en düşük ve en yüksek fiyat), kapora tutarı, işletmede ödenecek kalan tutar veya bu tutarın aralığı, işletme onayı ve ücretsiz iptal koşulları ile cayma hakkı, ödeme öncesinde ön bilgilendirmede gösterilir ve bu sözleşmenin ayrılmaz parçasıdır.',
           'Tüm tutarlar Türk Lirası (₺) cinsindendir ve vergiler dahildir.',
           `Kapora, Hizmet Sağlayıcı adına ve hesabına ${COMPANY.brand} aracılığıyla ${PAYMENT_PROVIDER.shortName} üzerinden tahsil edilir ve hizmet bedelinden düşülür. Kalan tutar hizmetten sonra doğrudan işletmeye ödenir.`,
+          'Fiyat aralığı olan hizmetlerde kapora, en düşük fiyat üzerinden hesaplanır. Kesin hizmet bedeli, hizmetten sonra Hizmet Sağlayıcı tarafından randevu tamamlanırken belirlenir ve en düşük fiyatın altında olamaz. En yüksek fiyatın üzerinde bir bedel ancak Hizmet Sağlayıcı’nın Müşteri’ye gösterilen yazılı açıklamasıyla belirlenebilir. İşletmede ödenecek kalan tutar, kesin hizmet bedelinden ödenen kaporanın düşülmesiyle bulunur.',
+          `Fiyat aralığı olan hizmetlerde kesinleşen hizmet bedeli Müşteri’ye uygulama içi bildirimle iletilir ve Randevularım sayfasında gösterilir. Müşteri bu bedele Yardım ve Destek sayfasından veya ${COMPANY.email} adresine yazarak itiraz edebilir. ${COMPANY.brand} itirazı inceler ve gerektiğinde kesin hizmet bedelini düzeltir; düzeltilen bedel Müşteri’ye ve Hizmet Sağlayıcı’ya bildirilir. Müşteri’nin kanundan doğan hakları saklıdır.`,
           'Aynı gün randevularında ve anında onay kullanmayan işletmelerin randevularında randevu, Hizmet Sağlayıcı’nın onayıyla kesinleşir; bu durum ön bilgilendirmede ayrıca belirtilir. Hizmet Sağlayıcı talebi reddederse veya randevu saatine kadar onaylamazsa sözleşme kendiliğinden sona erer ve ödenen kapora tamamen iade edilir.',
           'Platform test modunda çalıştığı sürece karttan herhangi bir tutar çekilmez ve hizmet bedelinin tamamı işletmede ödenir; ödeme ekranında bu durum açıkça belirtilir. Ödeme ekranında “PayTR test modu” uyarısı görünen işlemlerde de karttan gerçek tahsilat yapılmaz.',
         ),
@@ -359,7 +364,7 @@ const satis: LegalDocument = {
         p('Müşteri, ödeme ekranında aşağıdaki satış onayını işaretleyerek bu sözleşmeyi elektronik ortamda kabul eder:'),
         p(`“${SALE_CONSENT_TEXT}”`),
         p(`Platform test modundayken (ödeme kuruluşuna işlem gönderilmez, karttan tahsilat yapılmaz) ödeme ekranında bunun yerine şu onay metni gösterilir: “${SALE_CONSENT_TEXT_TEST}”`),
-        p(`Satış onayı; onay tarihi ve saati, kabul edilen sözleşme sürümü ve dili, işletme, hizmet, uzman, randevu tarihi ve tutar bilgileriyle birlikte ${COMPANY.brand} sistemlerinde kaydedilir ve işlem tarihinden itibaren 10 yıl saklanır. Onay kaydı olmadan ödeme başlatılmaz. Bu kayıt; harcama itirazı, iade talebi veya yetkili kurumların talebi halinde ${PAYMENT_PROVIDER.shortName}’ye, ilgili bankaya veya yetkili kurumlara sunulabilir.`),
+        p(`Satış onayı; onay tarihi ve saati, kabul edilen sözleşme sürümü ve dili, işletme, hizmet, uzman, randevu tarihi ve tutar bilgileriyle (fiyat aralığı olan hizmetlerde gösterilen fiyat aralığı ve işletmede ödenecek tutarın aralığı dahil) birlikte ${COMPANY.brand} sistemlerinde kaydedilir ve işlem tarihinden itibaren 10 yıl saklanır. Onay kaydı olmadan ödeme başlatılmaz. Bu kayıt; harcama itirazı, iade talebi veya yetkili kurumların talebi halinde ${PAYMENT_PROVIDER.shortName}’ye, ilgili bankaya veya yetkili kurumlara sunulabilir.`),
       ],
     },
     {
@@ -369,7 +374,7 @@ const satis: LegalDocument = {
           'Randevunun iptali, ertelenmesi ve kapora iadesi “İptal ve İade Koşulları” sayfasında ve ön bilgilendirmede gösterilen ücretsiz iptal süresine göre yapılır; cayma hakkına ilişkin 7. madde saklıdır.',
           `İadeler, ödemede kullanılan karta ${PAYMENT_PROVIDER.shortName} aracılığıyla yapılır; tutarın kart hesabına yansıma süresi bankaya bağlıdır (genellikle 2–10 iş günü). Nakit iade yapılmaz.`,
           'Hizmet Sağlayıcı’nın randevuyu reddetmesi, onaylamadan zaman aşımına uğraması veya iptal etmesi halinde kapora tamamen iade edilir.',
-          `Hizmete ilişkin talep ve şikâyetler Hizmet Sağlayıcı’ya veya ${COMPANY.brand} destek merkezine (Destek sayfası) ve ${COMPANY.email} adresine iletilebilir.`,
+          `Hizmete ilişkin talep ve şikâyetler Hizmet Sağlayıcı’ya veya ${COMPANY.brand} destek merkezine (Yardım ve Destek sayfası) ve ${COMPANY.email} adresine iletilebilir. Kesinleşen hizmet bedeline itirazlar ise Yardım ve Destek sayfasından veya ${COMPANY.email} adresine iletilir ve 3. maddeye göre incelenir.`,
         ),
       ],
     },
@@ -409,7 +414,8 @@ const iade: LegalDocument = {
     {
       title: '1. Ödeme öncesi bilgilendirme',
       blocks: [
-        p('Randevunuzu onaylamadan önce; işletmenin adı ve adresi, hizmetin adı, süresi ve toplam fiyatı, kapora tutarı, işletmede ödenecek tutar, işletme onayı gerekip gerekmediği, işletmenin ücretsiz iptal süresi ve cayma hakkınız ödeme ekranında gösterilir.'),
+        p('Randevunuzu onaylamadan önce; işletmenin adı ve adresi, hizmetin adı, süresi ve toplam fiyatı veya fiyat aralığı, kapora tutarı, işletmede ödenecek tutar (veya aralığı), işletme onayı gerekip gerekmediği, işletmenin ücretsiz iptal süresi ve cayma hakkınız ödeme ekranında gösterilir.'),
+        p('Fiyat aralığı olan hizmetlerde kapora en düşük fiyat üzerinden hesaplanır. Kesin hizmet bedeli hizmetten sonra işletme tarafından belirlenir ve size bildirilir; bu bedele Yardım ve Destek sayfasından itiraz edebilirsiniz (Mesafeli Hizmet Satış Sözleşmesi, madde 3).'),
         p('Kapora, lisanslı ödeme kuruluşu PayTR aracılığıyla tahsil edilir. Platform test modunda çalıştığı sürece ödeme ekranındaki işlem bir test ödemesidir: kartınızdan herhangi bir tutar çekilmez ve hizmet bedelinin tamamı işletmede ödenir; ödeme ekranında bu durum açıkça belirtilir.'),
       ],
     },

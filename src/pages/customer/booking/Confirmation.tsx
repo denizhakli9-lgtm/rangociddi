@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { fetchSettings } from '@/lib/api';
 import { useAsync } from '@/lib/useAsync';
 import { isTestPayment } from '@/lib/demo';
-import { formatDate, formatTime, formatTRY } from '@/lib/format';
+import { atBusinessPrice, formatDate, formatPriceRange, formatTime, formatTRY, isOpenRange } from '@/lib/format';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState, PageLoader } from '@/components/ui/Feedback';
 import type { Appointment, PaymentStatus } from '@/lib/types';
@@ -180,7 +180,10 @@ export default function Confirmation() {
     : paid && active
       ? tx('Ödenen kapora', 'Deposit paid')
       : tx('Kapora', 'Deposit');
-  const atBusiness = testPayment ? appt.total_price : appt.remaining_amount;
+  // Price range bookings: open (final fee not entered yet) shows the at-business range; finalized
+  // (final_price_at) has total_price = the final fee, shown with the business's explanation.
+  const openRange = isOpenRange(appt);
+  const finalized = appt.status === 'completed' && appt.price_max != null && !!appt.final_price_at;
 
   return (
     <div className="mx-auto max-w-lg text-center">
@@ -215,12 +218,33 @@ export default function Confirmation() {
             <div><p className="text-xs text-mist-2">{tx('Saat', 'Time')}</p><p className="flex items-center gap-1 text-white"><Clock className="h-3.5 w-3.5 text-gold-500" />{formatTime(appt.starts_at)}</p></div>
           </div>
           <div className="space-y-1.5 border-t border-line pt-4 text-sm">
+            {finalized && (
+              <div className="flex justify-between gap-4 text-mist">
+                <span>{tx('Kesinleşen hizmet bedeli', 'Final service fee')}</span>
+                <span className="text-right">
+                  <span className="block text-white">{formatTRY(appt.total_price)}</span>
+                  <span className="block text-xs text-mist-2">{tx('Fiyat aralığı', 'Price range')} {formatPriceRange(appt.price_min ?? appt.total_price, appt.price_max)}</span>
+                </span>
+              </div>
+            )}
             {deposit > 0 && (
               <div className="flex justify-between gap-4 text-mist"><span>{depositLabel}</span><span className="text-gold-400">{formatTRY(deposit)}</span></div>
             )}
             {/* Cancelled or rejected bookings owe nothing, so the amount is only shown for live or completed ones. */}
             {(active || appt.status === 'completed') && (
-              <div className="flex justify-between gap-4 text-mist"><span>{active ? tx('İşletmede ödenecek', 'To pay at the business') : tx('İşletmede ödenen', 'Paid at the business')}</span><span className="text-white">{formatTRY(atBusiness)}</span></div>
+              <div className="flex justify-between gap-4 text-mist"><span>{active ? tx('İşletmede ödenecek', 'To pay at the business') : tx('İşletmede ödenen', 'Paid at the business')}</span><span className="text-right text-white">{atBusinessPrice(appt, testPayment)}</span></div>
+            )}
+            {active && openRange && <p className="text-xs text-mist-2">{tx('Kesin hizmet bedeli hizmetten sonra belirlenir.', 'The final service fee is set after the service.')}</p>}
+            {finalized && (
+              <>
+                {appt.final_price_note && (
+                  <blockquote className="mt-2 rounded-xl border border-line bg-coal-2 px-3 py-2 text-xs">
+                    <p className="text-mist-2">{tx('İşletmenin açıklaması', 'Note from the business')}</p>
+                    <p className="mt-0.5 whitespace-pre-line break-words text-white">“{appt.final_price_note}”</p>
+                  </blockquote>
+                )}
+                <Link to="/destek" className="inline-block pt-1 text-xs text-gold-400 underline underline-offset-2 hover:text-gold-300">{tx('Tutara itiraz et', 'Object to the amount')}</Link>
+              </>
             )}
           </div>
         </div>

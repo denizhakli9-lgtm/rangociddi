@@ -66,6 +66,10 @@ const OBJECTIONS: { q: string; a: string }[] = [
     a: 'Kapora isteyebilir ve ücretsiz iptal süresini kendisi belirleyebilir. Aynı gün için gelen talepler her zaman onayına düşer.',
   },
   {
+    q: '“Fiyatım işe göre değişiyor, net fiyat yazamam.”',
+    a: 'Hizmete fiyat aralığı girebilir (ör. 400–900 ₺). Müşteri aralığı görerek randevu alır; işletme randevuyu tamamlarken kesin bedeli girer. Üst sınırı aşarsa müşterinin göreceği bir açıklama yazar. Komisyon bu kesin bedel üzerinden hesaplanır.',
+  },
+  {
     q: '“Bu işlerle uğraşacak vaktim yok.”',
     a: 'Kurulumu şimdi birlikte yapmayı önerin: hizmetler, çalışanlar ve çalışma saatleri girildikten sonra randevular kendiliğinden düşer.',
   },

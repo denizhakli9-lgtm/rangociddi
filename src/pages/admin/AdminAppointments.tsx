@@ -255,7 +255,7 @@ export default function AdminAppointments() {
                     )}
                     <p className="text-xs text-mist-2">Kapora {formatTRY(a.deposit_amount)}</p>
                     {a.final_price_note && (
-                      <p className="mt-0.5 max-w-[200px] truncate text-xs italic text-mist" title={a.final_price_note}>
+                      <p className="mt-0.5 max-w-[180px] truncate text-xs italic text-mist" title={a.final_price_note}>
                         {a.final_price_note}
                       </p>
                     )}

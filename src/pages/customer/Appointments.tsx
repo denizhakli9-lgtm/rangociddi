@@ -140,7 +140,7 @@ export default function Appointments() {
                         {payment && !expiredHold && (
                           <>
                             {/* The dot wraps together with the deposit, never alone at the end of a line. */}
-                            <span className="whitespace-nowrap"><span className="text-mist-3">· </span>{tx('Kapora', 'Deposit')} {formatTRY(payment.amount)}</span>
+                            <span className="whitespace-nowrap"><span className="mr-2 text-mist-3">·</span>{tx('Kapora', 'Deposit')} {formatTRY(payment.amount)}</span>
                             {testPayment && payment.status !== 'pending' && payment.status !== 'cancelled'
                               ? <Badge tone="info">{tx('Test ödemesi · tahsil edilmedi', 'Test payment · not charged')}</Badge>
                               : <PaymentStatusBadge status={payment.status} />}

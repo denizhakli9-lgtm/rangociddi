@@ -27,8 +27,8 @@ export function OwnerApptRow({ appt, onOpen, showDate, unread = 0 }: { appt: App
         <p className="truncate text-xs text-mist-2">
           {appt.service_name} · {appt.employee_name}
         </p>
-        {/* Phones: the price column is hidden, so the price (a range until the final fee is entered) goes here. */}
-        <p className="truncate text-xs text-mist sm:hidden">{appointmentPrice(appt)}</p>
+        {/* Phones: the price column is hidden, so the price (a range until the final fee is entered) goes here; it may wrap. */}
+        <p className="text-xs text-mist sm:hidden">{appointmentPrice(appt)}</p>
       </div>
       {/* Open range bookings show the range (and the remaining amount as a range) until the final price is entered. */}
       <div className="hidden whitespace-nowrap text-right sm:block">

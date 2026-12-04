@@ -177,14 +177,14 @@ export function AppointmentDetailModal({
   const canCancel = ['pending_payment', 'pending_approval', 'confirmed'].includes(appt.status) && !started && !canDecline;
 
   const footer = declineMode ? (
-    <>
+    <div className="flex w-full flex-wrap justify-end gap-2">
       <Button variant="ghost" onClick={() => setDeclineMode(false)}>
         Vazgeç
       </Button>
       <Button variant="danger" loading={busy === 'reject'} onClick={() => act('reject', reason.trim())} icon={<X className="h-4 w-4" />}>
         Onaylamıyorum
       </Button>
-    </>
+    </div>
   ) : completeMode ? (
     <div className="flex w-full flex-wrap justify-end gap-2">
       <Button variant="ghost" onClick={() => setCompleteMode(false)}>
@@ -195,14 +195,14 @@ export function AppointmentDetailModal({
       </Button>
     </div>
   ) : cancelMode ? (
-    <>
+    <div className="flex w-full flex-wrap justify-end gap-2">
       <Button variant="ghost" onClick={() => setCancelMode(false)}>
         Vazgeç
       </Button>
       <Button variant="danger" loading={busy === 'cancel'} onClick={cancel} icon={<Ban className="h-4 w-4" />}>
         İptal et
       </Button>
-    </>
+    </div>
   ) : (
     <div className="flex w-full flex-wrap justify-end gap-2">
       {canCancel && (

@@ -32,6 +32,8 @@ interface Draft {
 
 const EMPTY: Draft = { name: '', description: '', price: '', price_max: '', ranged: false, duration_minutes: '45', is_active: true };
 const MAX_PRICE = 1000000;
+/** Set on the upper bound only; a new lower bound can also fix it. */
+const ORDER_ERROR = 'En yüksek fiyat en düşük fiyattan büyük olmalı.';
 
 export default function Services() {
   const { business, reload: reloadBusiness, actor } = useOwnerBusiness();
@@ -197,7 +199,7 @@ function ServiceModal({ draft, businessId, sortOrder, onClose, onSaved }: { draf
     if (max !== null) {
       if (!(max > 0)) v.price_max = 'Geçerli bir en yüksek fiyat girin.';
       else if (max > MAX_PRICE) v.price_max = `En yüksek fiyat en fazla ${formatTRY(MAX_PRICE)} olabilir.`;
-      else if (max < price) v.price_max = 'En yüksek fiyat en düşük fiyattan büyük olmalı.';
+      else if (max < price) v.price_max = ORDER_ERROR;
     }
     if (!(Number.isInteger(duration) && duration >= 5 && duration <= 600)) v.duration_minutes = '5 ile 600 dakika arasında bir süre girin.';
     setErrors(v);
@@ -277,10 +279,11 @@ function ServiceModal({ draft, businessId, sortOrder, onClose, onSaved }: { draf
               value={form.price}
               error={errors.price}
               hint={parsedPrice != null ? `Kaydedilecek: ${formatTRY(parsedPrice)}` : 'ör. 500'}
-              // Either bound can fix a "max below min" error, so a new value clears both; the live hint takes over.
+              // A new value hides this field's error (the live hint takes over), and the "max below min" error on the
+              // upper bound, which a new lower bound can also fix. Other errors stay until the next Kaydet.
               onChange={(e) => {
                 setForm({ ...form, price: e.target.value });
-                setErrors({ ...errors, price: undefined, price_max: undefined });
+                setErrors({ ...errors, price: undefined, price_max: errors.price_max === ORDER_ERROR ? undefined : errors.price_max });
               }}
               placeholder="500"
             />
@@ -293,7 +296,7 @@ function ServiceModal({ draft, businessId, sortOrder, onClose, onSaved }: { draf
                 parsedMax == null
                   ? 'ör. 1.000 veya 1.250,50'
                   : parsedPrice != null && parsedMax < parsedPrice
-                    ? 'En yüksek fiyat en düşük fiyattan büyük olmalı.'
+                    ? ORDER_ERROR
                     : parsedMax > MAX_PRICE
                       ? `En yüksek fiyat en fazla ${formatTRY(MAX_PRICE)} olabilir.`
                       : parsedMax === parsedPrice
@@ -302,7 +305,7 @@ function ServiceModal({ draft, businessId, sortOrder, onClose, onSaved }: { draf
               }
               onChange={(e) => {
                 setForm({ ...form, price_max: e.target.value });
-                setErrors({ ...errors, price: undefined, price_max: undefined });
+                setErrors({ ...errors, price_max: undefined });
               }}
               placeholder="1.000"
             />
@@ -319,7 +322,10 @@ function ServiceModal({ draft, businessId, sortOrder, onClose, onSaved }: { draf
             value={form.price}
             error={errors.price}
             hint={parsedPrice != null ? `Kaydedilecek: ${formatTRY(parsedPrice)}` : 'ör. 750 veya 1.250,50'}
-            onChange={(e) => setForm({ ...form, price: e.target.value })}
+            onChange={(e) => {
+              setForm({ ...form, price: e.target.value });
+              setErrors({ ...errors, price: undefined });
+            }}
             placeholder="750"
           />
         )}

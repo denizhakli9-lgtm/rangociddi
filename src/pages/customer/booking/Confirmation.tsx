@@ -232,7 +232,7 @@ export default function Confirmation() {
             )}
             {/* Cancelled or rejected bookings owe nothing, so the amount is only shown for live or completed ones. */}
             {(active || appt.status === 'completed') && (
-              <div className="flex justify-between gap-4 text-mist"><span>{active ? tx('İşletmede ödenecek', 'To pay at the business') : tx('İşletmede ödenen', 'Paid at the business')}</span><span className="text-right text-white">{atBusinessPrice(appt, testPayment)}</span></div>
+              <div className="flex justify-between gap-4 text-mist"><span>{active ? tx('İşletmede ödenecek', 'To pay at the business') : tx('İşletmede ödenen', 'Paid at the business')}</span><span className="whitespace-nowrap text-right text-white">{atBusinessPrice(appt, testPayment)}</span></div>
             )}
             {active && openRange && <p className="text-xs text-mist-2">{tx('Kesin hizmet bedeli hizmetten sonra belirlenir.', 'The final service fee is set after the service.')}</p>}
             {finalized && (

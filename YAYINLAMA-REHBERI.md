@@ -351,7 +351,7 @@ Yayındaki kodun bu dosyayla birebir aynı olduğu doğrulandı ve fonksiyonun �
 Kod tarafındaki uyum ekranları hazır: aydınlatma metni, kullanım koşulları, çerez politikası, iptal/iade, KVKK başvuru, künye, veri indirme ve hesap silme. Ancak aşağıdakiler **sizin** tarafınızdan yapılmalıdır:
 
 1. **Yurt dışı aktarım (KVKK md. 9):** Supabase, Hostinger ve OpenAI (açarsanız) ile Kurul'un ilan ettiği **standart sözleşmeyi** imzalayın ve imzadan sonra **5 iş günü içinde Kurum'a bildirin**. Aydınlatma metni bu sözleşmelerin yapılmış olmasını varsayar.
-2. **VERBİS:** Kayıt yükümlülüğünüzü değerlendirin. Kayıt olursanız numarayı `src/lib/legal.ts` → `verbis` alanına yazın.
+2. **VERBİS:** Kayıt yükümlülüğünüzü değerlendirin. Künye sayfası Aralık 2026'dan beri vergi, sicil ve VERBİS numaralarını göstermiyor (bkz. 7. madde); kayıt olursanız numarayı talep edene iletin.
 3. **Kişisel veri saklama ve imha politikası** ile **veri ihlali müdahale planı** hazırlayın. İhlali 72 saat içinde Kurul'a bildirme yükümlülüğü vardır.
 4. **İşletmelerle** ayrı bir hizmet sözleşmesi yapın. Kullanım koşullarına temel hükümler eklendi; kapsamlı bir sözleşme önerilir.
 5. **Erişim kayıtları (5651):** Supabase ve Hostinger log saklama sürelerini kontrol edin.
@@ -360,6 +360,7 @@ Kod tarafındaki uyum ekranları hazır: aydınlatma metni, kullanım koşullar�
    - Unvan vergi levhasındakiyle **birebir** aynı olmalı (ör. "… Ltd. Şti.").
    - Açık adres eksiksiz yazılmalı.
    - KEP adresi varsa eklenmeli.
+   - **Künye sayfası (Aralık 2026, işletme sahibinin kararı)** yalnızca unvanı, ili, e-postayı ve WhatsApp destek hattını gösterir. Vergi/sicil numaraları sitede yer almaz; açık adres yalnızca onu gerektiren metinlerde geçer (satış sözleşmesinin tarafları, aydınlatma metni, KVKK başvuru adresi, ödeme ekranındaki ön bilgilendirme). E-ticaret mevzuatı (6563 sayılı Kanun md. 3 ve ilgili yönetmelik) aracı hizmet sağlayıcının tanıtıcı bilgilerini sitede "iletişim" başlığı altında göstermesini ister; bu sadeleştirmeyi avukatınıza teyit ettirin. Eski tabloya dönmek için `src/pages/legal/legalContent.ts` içindeki künye tablosuna satır ekleyin.
    - Telefon eklenmeli.
 
 ---

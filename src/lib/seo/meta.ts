@@ -434,7 +434,7 @@ const LEGAL_DESCRIPTIONS: Record<LegalSlug, string> = {
   'iptal-iade': 'Rango üzerinden alınan kapora ödemeli randevularda iptal, erteleme, cayma hakkı ve iade kuralları.',
   'kvkk-basvuru': 'KVKK md. 11 kapsamındaki haklarınızı kullanmak için Rango’ya başvuru yöntemleri ve başvuru şablonu.',
   'hesap-silme': 'Rango hesabınızı uygulamadan veya web sitesinden nasıl sileceğiniz, hangi verilerin silindiği ve hangilerinin ne kadar süre saklandığı.',
-  kunye: 'Rango’nun hizmet sağlayıcı bilgileri: şirket unvanı, adres, vergi numarası ve iletişim.',
+  kunye: 'Rango ile iletişim: e-posta, WhatsApp destek hattı ve kurumsal iletişim bilgileri.',
 };
 
 export function legalMeta(lang: SeoLang, slug: string): PageMeta | null {

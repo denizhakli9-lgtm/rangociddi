@@ -99,9 +99,11 @@ Apple inceleme ekibi uygulamada **bir randevuyu baştan sona alabilmeli.** Şu a
    `UPDATE businesses SET status = 'approved' WHERE owner_id IS NULL AND status = 'suspended';`
    Hizmeti olmayan gerçek işletmeler (ör. hizmet eklenmemiş onaylı işletmeler) listede boş görünür; hizmet eklenene kadar
    gizlemeyi düşün. Boş kategorileri ("Yakında") listede alta al ya da gizle.
-4. **İletişim bilgisi:** `src/lib/legal.ts` → `COMPANY.address` açık adresle dolduruldu (28 Kasım 2026); `phone` hâlâ boş.
-   Apple'ın **Support URL** kuralı açık adres, e-posta ve telefon istiyor. Bir telefon numarası da yaz.
-   Bunlar https://rango.com.tr/yasal/kunye sayfasında görünür; o adres Support URL olarak kullanılacak.
+4. **İletişim bilgisi:** Support URL olarak https://rango.com.tr/yasal/kunye kullanılıyor. Bu sayfa Aralık 2026'dan beri
+   yalnızca unvanı, ili, e-postayı ve WhatsApp destek hattını gösterir; vergi numarası ve açık adres sitede yazmaz,
+   talep edene ayrıca iletilir (işletme sahibinin kararı). Apple'ın **Support URL** kuralı gerçek iletişim bilgisi ister;
+   e-posta ve WhatsApp hattı bunu karşılar. Apple ayrıca telefon ya da adres isterse `src/lib/legal.ts` → `COMPANY.phone`
+   doldurulur ya da künye tablosuna satır eklenir (`src/pages/legal/legalContent.ts`).
 
 ---
 
@@ -201,7 +203,7 @@ Rango şu anda İzmir'de hizmet veriyor.
 kuaför,berber,randevu,güzellik,manikür,pedikür,cilt bakımı,spa,masaj,salon,izmir,saç,sakal
 ```
 
-- **Support URL:** `https://rango.com.tr/yasal/kunye` (önce Adım 4.4'teki adres/telefonu doldur)
+- **Support URL:** `https://rango.com.tr/yasal/kunye` (e-posta ve WhatsApp destek hattı görünür; bkz. Adım 4.4)
 - **Marketing URL:** `https://rango.com.tr`
 - **Privacy Policy URL** (App Privacy bölümünde): `https://rango.com.tr/yasal/aydinlatma-metni`
 - **Copyright:** `2026 Rango Bilgisayar ve Yazılım Şirketi`

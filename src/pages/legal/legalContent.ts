@@ -273,18 +273,17 @@ const cerez: LegalDocument = {
   summary: `${COMPANY.brand}, reklam veya analitik amaçlı çerez kullanmaz. Tarayıcınızın yerel depolama alanını yalnızca sitenin çalışması ve sizin seçtiğiniz tercihlerin hatırlanması için kullanırız. Sürüm: ${LEGAL_VERSIONS.cookies}.`,
   sections: [
     {
-      title: '1. Kullandığımız depolama kayıtları',
+      // Described by purpose, without the technical record names (the owner's decision, Dec 2026). The
+      // list must still cover everything the site keeps in the browser: session, theme, language,
+      // location, onboarding/notice/slogan marks, the business application draft, the referral code and
+      // the opened-from-app mark (session storage).
+      title: '1. Cihazınızda saklanan bilgiler',
       blocks: [
-        table(
-          ['Kayıt', 'Amaç', 'Tür', 'Süre'],
-          [
-            ['sb-…-auth-token', 'Oturumunuzun açık kalması ve güvenli kimlik doğrulama', 'Zorunlu', 'Çıkış yapana veya oturum süresi dolana kadar'],
-            ['rango-theme', 'Koyu temayı seçtiyseniz bu tercihin hatırlanması (seçim yapmazsanız kayıt oluşmaz)', 'İşlevsel (tercih)', 'Siz silene kadar'],
-            ['veyra.location', 'Seçtiğiniz semt/konum; yakınınızdaki işletmeleri göstermek için', 'İşlevsel (tercih)', 'Siz değiştirene veya silene kadar'],
-            ['veyra.onboarded', 'Tanıtım ekranlarının tekrar gösterilmemesi', 'İşlevsel', 'Siz silene kadar'],
-            ['rango.slogan', 'Her ziyarette farklı bir slogan gösterilmesi (kişisel veri içermez)', 'İşlevsel', 'Siz silene kadar'],
-            ['rango.cookie-notice', 'Bu bilgilendirmeyi kapattığınızın hatırlanması', 'Zorunlu', 'Siz silene kadar'],
-          ],
+        p('Sitenin çalışması ve tercihlerinizin hatırlanması için tarayıcınızın yerel depolama alanında yalnızca aşağıdaki bilgiler tutulur:'),
+        ul(
+          'Oturum bilgisi (zorunlu): giriş yaptığınızda oturumunuzun açık kalmasını ve güvenli kimlik doğrulamayı sağlar; çıkış yapana veya oturum süresi dolana kadar saklanır.',
+          'Tercihleriniz (işlevsel): seçtiğiniz tema, dil ve semt/konum; siz değiştirene veya silene kadar saklanır.',
+          'Kolaylık kayıtları (işlevsel): tanıtım ekranlarının ve bu bilgilendirmenin yeniden gösterilmemesi, ana sayfadaki sloganın her ziyarette değişmesi, yarım kalan işletme başvurunuzun kaldığı yerden sürdürülmesi (başvuru gönderilene kadar), size iletilen davet kodunun kayıt sırasında hatırlanması (kod 30 gün geçerlidir) ve uygulamamızın içinden açılan site sayfalarının tanınması (sekme kapanınca silinir).',
         ),
         p('Bu kayıtlar yalnızca sizin tarayıcınızda tutulur; konum bilginiz giriş yaptıysanız profilinize yaklaşık (yaklaşık 1 km) hassasiyetle kaydedilir. Zorunlu ve sizin talep ettiğiniz tercihleri hatırlayan işlevsel kayıtlar için KVKK Çerez Uygulamaları Hakkında Rehber uyarınca açık rıza aranmaz.'),
       ],
@@ -487,35 +486,39 @@ const basvuru: LegalDocument = {
   ],
 };
 
+// The public imprint lists how to reach Rango, not the company file: tax and registry numbers and the
+// street address are shared on request (the owner's decision, see src/lib/legal.ts). The summary no
+// longer cites 6563 s. Kanun md. 3, because the page does not carry everything that article lists.
 const kunye: LegalDocument = {
   slug: 'kunye',
   eyebrow: 'Künye',
   title: 'Künye ve İletişim',
-  summary: '6563 sayılı Elektronik Ticaretin Düzenlenmesi Hakkında Kanun md. 3 kapsamında hizmet sağlayıcı bilgileri.',
+  summary: `${COMPANY.brand} ile iletişim kanalları ve şirketimize ilişkin temel bilgiler.`,
   sections: [
     {
-      title: 'Hizmet sağlayıcı',
+      title: 'İletişim',
       blocks: [
         table(
           ['Bilgi', 'Değer'],
           (
             [
-              ['Unvan', COMPANY.legalName],
               ['Marka', COMPANY.brand],
-              ['Vergi kimlik no', COMPANY.taxNumber],
-              ['MERSİS no', COMPANY.mersis],
-              ['Vergi dairesi', COMPANY.taxOffice],
-              ['Ticaret sicili', COMPANY.tradeRegistry],
-              ['Adres', COMPANY.address],
+              ['Unvan', COMPANY.legalName],
+              ['Merkez', COMPANY.city],
               ['E-posta', COMPANY.email],
               ['KVKK başvuru e-postası', COMPANY.email === COMPANY.kvkkEmail ? '' : COMPANY.kvkkEmail],
-              ['KEP', COMPANY.kep],
+              ['WhatsApp destek hattı', WHATSAPP_SUPPORT.display],
               ['Telefon', COMPANY.phone],
-              ['VERBİS kayıt no', COMPANY.verbis],
               ['Web sitesi', COMPANY.website],
             ] as [string, string][]
           ).filter(([, value]) => filled(value)),
         ),
+      ],
+    },
+    {
+      title: 'Kurumsal iletişim',
+      blocks: [
+        p(`Şirketimize ilişkin vergi ve sicil bilgileri, açık adres ve diğer kurumsal belgeler talep üzerine paylaşılır. Kurumsal görüşme, iş birliği ve resmî talepleriniz için ${COMPANY.email} adresinden bize ulaşabilirsiniz.`),
       ],
     },
   ],

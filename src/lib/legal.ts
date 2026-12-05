@@ -6,6 +6,11 @@
  * Kullanım Koşulları, Çerez Politikası, İptal/İade Koşulları, Başvuru
  * Formu ve site künyesinde otomatik olarak kullanılır.
  *
+ * Künye sayfası (Aralık 2026, işletme sahibinin kararı) yalnızca unvanı, ili ve iletişim
+ * kanallarını gösterir; vergi/sicil numaraları sitede yer almaz ve talep edene ayrıca iletilir.
+ * Açık adres yalnızca onu gerektiren yasal metinlerde geçer: aydınlatma metni (veri sorumlusu),
+ * satış sözleşmesinin tarafları, KVKK başvuru adresi ve ödeme ekranındaki ön bilgilendirme.
+ *
  * Bir metni esaslı şekilde değiştirdiğinizde ilgili sürümü (`LEGAL_VERSIONS`)
  * ve `LEGAL_UPDATED_AT` tarihini güncelleyin; yeni kayıtlar kabul ettikleri
  * sürümle birlikte saklanır.
@@ -15,16 +20,10 @@ export const COMPANY = {
   legalName: 'Rango Bilgisayar ve Yazılım Şirketi',
   /** Uygulamanın marka adı. */
   brand: 'Rango',
-  /** Açık adres (mahalle, cadde/sokak, no, ilçe/il). */
+  /** Açık adres (mahalle, cadde/sokak, no, ilçe/il). Yalnızca yasal metinlerde kullanılır; künyede gösterilmez. */
   address: 'Limontepe Mahallesi, 9722 Sokak No: 5 Daire: 1, Karabağlar / İzmir',
-  /** Vergi kimlik numarası. */
-  taxNumber: '2930362722',
-  /** MERSİS numarası (16 hane, varsa). Boş bırakılırsa gösterilmez. */
-  mersis: '',
-  /** Vergi dairesi. Boş bırakılırsa gösterilmez. */
-  taxOffice: '',
-  /** Ticaret sicil müdürlüğü ve sicil numarası (varsa). Boş bırakılırsa gösterilmez. */
-  tradeRegistry: '',
+  /** Künyede gösterilen merkez: yalnızca il. */
+  city: 'İzmir, Türkiye',
   /** Genel iletişim e-postası. */
   email: 'deniz.dev@rango.com.tr',
   /** KVKK başvuruları için e-posta adresi. */
@@ -35,8 +34,6 @@ export const COMPANY = {
   phone: '',
   /** Web sitesi. */
   website: 'https://rango.com.tr',
-  /** VERBİS kayıt numarası (kayıt yükümlülüğü varsa). Boş bırakılırsa gösterilmez. */
-  verbis: '',
 } as const;
 
 export const LEGAL_UPDATED_AT = '26 Kasım 2026';

@@ -3,7 +3,10 @@
 Düz renkli ve geçişli alanlarda sıkıştırma bantlaşmasını önlemek için çok hafif,
 tek renkli bir gren ekler; sonra yüksek kaliteli (4:4:4) sRGB JPEG olarak kaydeder.
 
-    python3 son-islem.py <png-klasörü> <çıktı-klasörü>
+    python3 son-islem.py <png-klasörü> <çıktı-klasörü> [--bitisik]
+
+--bitisik: görselleri tek tuvalden kesilen (kesintisiz) gönderiler için; önizlemede görseller
+aralıksız yan yana durur, böylece kaydırırken görünecek bütün resim görülür.
 """
 import struct
 import sys
@@ -12,7 +15,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageCms
 
-src, dst = Path(sys.argv[1]), Path(sys.argv[2])
+yollar = [a for a in sys.argv[1:] if not a.startswith('--')]
+bitisik = '--bitisik' in sys.argv[1:]
+src, dst = Path(yollar[0]), Path(yollar[1])
 dst.mkdir(parents=True, exist_ok=True)
 srgb = bytearray(ImageCms.ImageCmsProfile(ImageCms.createProfile('sRGB')).tobytes())
 # Profilin oluşturulma tarihi sabitlenir; yoksa her çalıştırmada dosyalar bayt düzeyinde değişir.
@@ -38,7 +43,7 @@ for png in sorted(src.glob('*.png')):
 
 # Tümü tek bakışta: 5 sütunluk önizleme.
 if done:
-    tw, th, cols, gap = 432, 540, 5, 14
+    tw, th, cols, gap = (864, 1080, 5, 0) if bitisik else (432, 540, 5, 14)
     rows = (len(done) + cols - 1) // cols
     sheet = Image.new('RGB', (cols * tw + (cols + 1) * gap, rows * th + (rows + 1) * gap), (46, 46, 46))
     for i, im in enumerate(done):

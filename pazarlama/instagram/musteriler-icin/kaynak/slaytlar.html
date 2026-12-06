@@ -2,73 +2,81 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<title>Rango · Müşteriler için · Instagram kaydırmalı gönderi</title>
-<!-- Görselleri üretmek için: ./uret.sh (bkz. ../BENIOKU.md). Bu dosya tarayıcıda da açılabilir. -->
+<title>Rango · Müşteriler için · Instagram kesintisiz slayt</title>
+<!-- Beş görsel tek tuvalde (5400×1350) yan yana durur; alttaki şerit görselden görsele kesintisiz devam eder.
+     Görselleri üretmek için: ./uret.sh (bkz. ../BENIOKU.md). Bu dosya tarayıcıda da açılabilir. -->
 <link rel="stylesheet" href="../../arac/temel.css">
 <style>
-/* ── 01 Kapak ──────────────────────────────────────────────────────────────────────── */
-#s01 .ph{position:absolute;left:0;top:0;width:1080px;height:812px;background:url(".gecici/fotograflar/hair-6.jpg") 0 0/cover no-repeat;filter:saturate(.94) contrast(1.04) brightness(1)}
-#s01 .sc{position:absolute;inset:0;background:
-  linear-gradient(180deg,rgba(10,10,10,.7) 0,rgba(10,10,10,.44) 110px,rgba(10,10,10,.13) 230px,rgba(10,10,10,0) 320px),
-  linear-gradient(180deg,rgba(10,10,10,0) 400px,rgba(10,10,10,.5) 600px,rgba(10,10,10,.92) 740px,#0A0A0A 812px)}
-#s01 .cv{position:absolute;left:var(--M);right:var(--M);bottom:206px}
-#s01 .setup{font:400 46px/1.22 NH;letter-spacing:-.008em;color:rgba(245,244,240,.86);margin-bottom:26px}
-#s01 h1{font:400 136px/1.05 ND;letter-spacing:-.026em;margin-left:-5px}
+/* ── Tuval ─────────────────────────────────────────────────────────────────────────── */
+.pano{position:relative;width:5400px;height:1350px;overflow:hidden}
+.p{position:absolute;top:0;width:1080px;height:1350px}
+.p1{left:0}.p2{left:1080px}.p3{left:2160px}.p4{left:3240px}.p5{left:4320px}
+/* Kesim pencereleri: her biri bir görseldir, tuvalin o bölümünü olduğu gibi alır. */
+.pano .slide{position:absolute;top:0;z-index:30;overflow:visible;pointer-events:none}
 
-/* ── 02 Neden Rango? ───────────────────────────────────────────────────────────────── */
-#s02 dl{position:absolute;left:var(--M);right:var(--M);bottom:84px;border-bottom:1px solid var(--line-l)}
-#s02 dl div{display:flex;align-items:center;height:154px;border-top:1px solid var(--line-l)}
-#s02 dt{width:444px;flex:none;font:italic 400 50px/1 NH;letter-spacing:-.014em}
-#s02 dt .dot{margin-left:.05em}
-#s02 dd{font:400 29px/1.38 Figtree;color:var(--mist-l);text-wrap:balance}
+/* ── Üst satır: uygulamanın üst çubuğu gibi ────────────────────────────────────────── */
+.rule{position:absolute;left:0;right:0;top:156px;height:1.5px;background:var(--line-l)}
+.hd{top:56px}
+.pg{position:absolute;right:var(--M);top:56px;height:48px;display:flex;align-items:center;gap:9px;font:500 24px/1 Figtree;color:var(--mist-l3);font-variant-numeric:tabular-nums}
+.pg b{font-weight:500;margin-right:14px;letter-spacing:.02em}
+.pg i{width:9px;height:9px;border-radius:50%;background:#D5D0C5}
+.pg i.on{width:36px;border-radius:5px;background:var(--gold)}
 
-/* ── 03 İmkânlar ───────────────────────────────────────────────────────────────────── */
-#s03 .stage{height:770px}
-#s03 .steps{position:absolute;left:0;right:0;top:0;padding:2px 36px}
-#s03 .st{display:flex;align-items:center;height:150px;border-top:1.5px solid #E9E6DF}
-#s03 .st:first-child{border-top:0}
-#s03 .k{width:236px;flex:none}
-#s03 .k b{display:block;font:400 45px/1 NH;letter-spacing:-.014em}
-#s03 .k small{display:block;font-size:24px;line-height:1;color:#706B62;margin-top:12px}
-#s03 .v{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
-#s03 .chip{display:inline-flex;align-items:center;gap:10px;height:62px;padding:0 24px;border-radius:31px;border:1.5px solid #DEDAD1;background:#fff;font-size:26px;font-weight:500;color:#5B574E;white-space:nowrap}
-#s03 .chip.on{background:#181714;border-color:#D4AF37;color:#fff}
-#s03 .chip.who{padding:0 24px 0 7px}
-#s03 .chip .av{width:46px;height:46px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:#F4F2ED;border:1.5px solid #DEDAD1;font-size:18px;font-weight:600;color:#181714}
-#s03 .chip .av.any{background:rgba(212,175,55,.14);border-color:rgba(212,175,55,.5);color:#A38326}
-#s03 .chip .av .ico{width:22px;height:22px}
-#s03 .sum{flex:1;font-size:26px}
-#s03 .sum p{display:flex;justify-content:space-between;align-items:baseline;color:#5B574E}
-#s03 .sum p+p{margin-top:14px}
-#s03 .sum b{font-weight:600;color:#181714}
-#s03 .sum .dep b{color:#7A5F14}
-#s03 .act{display:inline-flex;align-items:center;gap:10px;height:62px;padding:0 22px;border-radius:18px;border:1.5px solid #DEDAD1;background:#fff;font-size:26px;font-weight:500;color:#181714;white-space:nowrap}
-#s03 .act .ico{width:26px;height:26px;color:#A38326}
-#s03 .also{position:absolute;left:0;right:0;bottom:0;font:400 29px/1.45 Figtree;color:var(--mist-d);text-wrap:pretty}
-#s03 .also b{font-weight:500;color:var(--fg-d)}
+/* ── Metin ─────────────────────────────────────────────────────────────────────────── */
+.tx{position:absolute;left:var(--M);right:var(--M);top:226px}
+h1{font:400 152px/.99 ND;letter-spacing:-.032em;margin-left:-7px}
+h2{font:400 92px/1.06 ND;letter-spacing:-.024em;margin-left:-4px}
+.kick{font:500 28px/1.3 Figtree;color:var(--mist-l);letter-spacing:.002em}
 
-/* ── 04 Farkımız ───────────────────────────────────────────────────────────────────── */
-#s04 ol{position:absolute;left:var(--M);right:var(--M);bottom:84px;list-style:none;padding:6px 40px;background:#121212;border-radius:30px;color:var(--fg-d)}
-#s04 li{display:flex;gap:28px;padding:30px 0 32px;border-top:1.5px solid #2A2A2A}
-#s04 li:first-child{border-top:0}
-#s04 li i{font:italic 400 54px/.9 ND;color:var(--gold);width:54px;flex:none;letter-spacing:-.02em}
-#s04 li b{display:block;font:400 38px/1.12 NH;letter-spacing:-.01em}
-#s04 li p{font:400 26px/1.42 Figtree;color:var(--mist-d);margin-top:10px;text-wrap:pretty}
+/* 1 · Kapak */
+.p1 .kick{margin-bottom:22px}
+.toc{position:absolute;left:var(--M);top:640px;width:436px;list-style:none}
+.toc p{display:flex;justify-content:space-between;align-items:center;font:500 23px/1 Figtree;color:var(--mist-l3);letter-spacing:.02em;margin-bottom:18px}
+.toc p svg{width:46px;height:17px}
+.toc li{display:flex;justify-content:space-between;align-items:baseline;padding:15px 0 16px;border-top:1.5px solid var(--line-l);font:500 30px/1.2 Figtree}
+.toc li:last-child{border-bottom:1.5px solid var(--line-l)}
+.toc li i{font-style:normal;font-size:24px;color:var(--mist-l3);font-variant-numeric:tabular-nums}
 
-/* ── 05 Çağrı ──────────────────────────────────────────────────────────────────────── */
-#s05 .ph{position:absolute;left:0;top:0;width:1080px;height:700px;background:url(".gecici/fotograflar/nails-3.jpg") 50% 0/auto 760px no-repeat;filter:saturate(.95) contrast(1.04) brightness(1.02)}
-#s05 .sc{position:absolute;inset:0;background:
-  linear-gradient(180deg,rgba(10,10,10,.92) 0,rgba(10,10,10,.6) 56px,rgba(10,10,10,.36) 124px,rgba(10,10,10,.1) 250px,rgba(10,10,10,0) 340px),
-  linear-gradient(180deg,rgba(10,10,10,0) 300px,rgba(10,10,10,.62) 500px,rgba(10,10,10,.95) 630px,#0A0A0A 700px)}
-#s05 h2{position:absolute;left:var(--M);right:var(--M);top:554px;font:400 124px/1 ND;letter-spacing:-.028em;margin-left:-5px}
-#s05 .for{position:absolute;left:var(--M);right:var(--M);top:962px;font:400 33px/1.4 Figtree;color:var(--mist-d)}
-#s05 .cta{position:absolute;left:var(--M);right:var(--M);bottom:84px}
-#s05 .go{display:flex;align-items:center;justify-content:space-between;height:112px;padding:0 40px 0 44px;border-radius:28px;background:var(--gold);color:#0A0A0A}
-#s05 .go b{font:600 37px/1 Figtree;letter-spacing:-.008em}
-#s05 .go svg{width:60px;height:22px}
-#s05 .meta{display:flex;justify-content:space-between;align-items:baseline;margin-top:30px}
-#s05 .meta .url{font:500 30px/1 Figtree;color:var(--fg-d);letter-spacing:.005em}
-#s05 .meta .city{font:400 25px/1 Figtree;color:var(--mist-d)}
+/* 2 · Üç neden */
+.why{list-style:none;counter-reset:n;margin-top:46px}
+.why li{counter-increment:n;position:relative;padding-left:78px}
+.why li+li{margin-top:30px}
+.why li:before{content:counter(n);position:absolute;left:0;top:1px;width:48px;height:48px;border-radius:50%;border:1.5px solid var(--fg-l);display:flex;align-items:center;justify-content:center;font:600 23px/1 Figtree}
+.why b{display:block;font:600 35px/1.3 Figtree;letter-spacing:-.008em}
+.why span{display:block;font:400 29px/1.42 Figtree;color:var(--mist-l);margin-top:5px;text-wrap:pretty}
+
+/* 3 · Sunduklarımız */
+.feat{list-style:none;width:384px;margin-top:38px;border-top:1.5px solid var(--line-l)}
+.feat li{padding:19px 0 20px;border-bottom:1.5px solid var(--line-l);font:400 29px/1.36 Figtree;text-wrap:pretty}
+
+/* 4 · Farkımız */
+.diff{display:grid;grid-template-columns:1fr 1fr;gap:36px 56px;margin-top:44px}
+.diff div{border-top:1.5px solid var(--fg-l);padding-top:20px}
+.diff dt{font:600 33px/1.22 Figtree;letter-spacing:-.008em}
+.diff dd{font:400 27px/1.42 Figtree;color:var(--mist-l);margin-top:9px;text-wrap:pretty}
+
+/* 5 · Çağrı */
+.p5 .lead{font:400 34px/1.4 Figtree;color:var(--mist-l);margin-top:26px}
+.go{display:inline-flex;align-items:center;gap:30px;height:104px;padding:0 40px 0 44px;border-radius:26px;background:var(--fg-l);color:#fff;margin-top:42px}
+.go b{font:600 38px/1 Figtree;letter-spacing:-.005em}
+.go svg{width:56px;height:21px}
+.p5 .city{font:400 27px/1.4 Figtree;color:var(--mist-l3);margin-top:26px}
+
+/* ── Şerit: tuvalin altında kesintisiz akar, alt kenardan taşar ────────────────────── */
+.rib>*{position:absolute;bottom:-70px}
+.ph{border-radius:40px 40px 0 0;background-size:cover;background-repeat:no-repeat;overflow:hidden}
+.ph:after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1.5px rgba(24,23,20,.07)}
+.tag{position:absolute;left:22px;top:22px;z-index:1;height:44px;padding:0 18px;border-radius:22px;background:rgba(255,255,255,.94);display:flex;align-items:center;font:500 22px/1 Figtree;color:var(--fg-l)}
+.uic{border-radius:21px 21px 0 0;overflow:hidden;background:#fff;box-shadow:0 2px 4px rgba(24,23,20,.04),0 30px 60px -34px rgba(24,23,20,.34)}
+.uic img,.phone img{display:block;width:100%}
+/* Telefon */
+.phone{border-radius:66px 66px 0 0;background:#0C0C0C;padding:11px 11px 0;box-shadow:inset 0 0 0 1.5px #3b3b3b,0 2px 6px rgba(24,23,20,.12),0 60px 90px -46px rgba(24,23,20,.6)}
+.phone .scr{position:relative;height:100%;border-radius:55px 55px 0 0;overflow:hidden;background:var(--paper)}
+.phone .sb{position:relative;height:54px}
+.phone .sb:before{content:"";position:absolute;left:50%;top:13px;width:116px;height:33px;margin-left:-58px;border-radius:17px;background:#0C0C0C}
+.phone .sb b{position:absolute;left:42px;top:19px;font:600 18px/1 Figtree;letter-spacing:-.01em}
+.phone .sb svg{position:absolute;right:34px;top:20px;width:72px;height:15px}
+.phone.dim .sb{background:#646462}
 </style>
 </head>
 <body>
@@ -76,116 +84,117 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="mark" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#0a0a0a"/><rect x="4.5" y="4.5" width="55" height="55" rx="11" fill="none" stroke="#D4AF37" stroke-opacity=".35" stroke-width="1.5"/><path d="M22 47V17h11.5a8.5 8.5 0 0 1 0 17H22m11 0l10 13" fill="none" stroke="#D4AF37" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="m18 14 4 4-4 4"/><path d="m18 2 4 4-4 4"/><path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22"/><path d="M2 6h1.972a4 4 0 0 1 3.6 2.2"/><path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45"/></symbol>
-    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
-    <symbol id="i-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></symbol>
-    <symbol id="i-msg" viewBox="0 0 24 24"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></symbol>
     <symbol id="arrow" viewBox="0 0 60 22"><path d="M0 11h57M47 1.5 57.5 11 47 20.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <!-- Telefonun durum çubuğu: sinyal, kablosuz ağ, pil -->
+    <symbol id="durum" viewBox="0 0 72 15"><g fill="#181714"><rect x="0" y="9.5" width="3.4" height="5" rx="1"/><rect x="5.2" y="6.8" width="3.4" height="7.7" rx="1"/><rect x="10.4" y="3.9" width="3.4" height="10.6" rx="1"/><rect x="15.6" y="1" width="3.4" height="13.5" rx="1"/><path d="M33.2 3.1c2.6 0 5 1 6.8 2.7.2.2.5.2.6 0l1-1c.2-.2.2-.5 0-.7a12.3 12.3 0 0 0-16.8 0c-.2.2-.2.5 0 .7l1 1c.2.2.4.2.6 0a9.9 9.9 0 0 1 6.8-2.7Zm0 4c1.5 0 2.9.6 4 1.6.2.2.4.2.6 0l1-1c.2-.2.2-.5 0-.7a8.2 8.2 0 0 0-11.2 0c-.2.2-.2.5 0 .7l1 1c.2.2.4.2.6 0a5.800 5.800 0 0 1 4-1.600Zm2 3.200c.2-.2.2-.5 0-.7a3.100 3.100 0 0 0-4 0c-.2.2-.2.5 0 .7l1.700 1.700c.2.2.4.2.6 0l1.700-1.700Z"/><rect x="47.500" y="1.500" width="20.500" height="12" rx="3.600" fill="none" stroke="#181714" stroke-opacity=".4"/><rect x="49.200" y="3.200" width="17.100" height="8.600" rx="2.200"/><path d="M69.500 5.500v4c.8-.3 1.400-1.100 1.400-2s-.6-1.700-1.400-2Z" fill-opacity=".45"/></g></symbol>
   </defs>
 </svg>
 
-<!-- 01 ─ Kapak -->
-<section class="slide dark onph" id="s01" data-file="01-kapak">
-  <div class="ph"></div><div class="sc"></div>
-  <header class="hd">
-    <div class="logo"><svg><use href="#mark"/></svg><span class="wm">Rango<i>.</i></span></div>
-    <span class="aud">Online randevu</span>
-  </header>
-  <div class="cv">
-    <p class="setup">Berber de kuaför de her yerde.</p>
-    <h1>Peki <em class="g">iyisi</em><br>hangisi<span class="dot">?</span></h1>
-  </div>
-  <footer class="ft">
-    <p>Randevunuzu neden Rango’dan almalısınız?</p>
-    <span class="sw">KAYDIRIN <svg><use href="#arrow"/></svg></span>
-  </footer>
-</section>
+<main class="pano light">
+  <i class="rule"></i>
 
-<!-- 02 ─ Neden Rango? -->
-<section class="slide light r" id="s02" data-file="02-neden-rango">
-  <header class="hd">
-    <div class="logo"><svg><use href="#mark"/></svg><span class="wm">Rango<i>.</i></span></div>
-    <span class="aud">Online randevu</span>
-  </header>
-  <div class="tx">
-    <div class="no"><b>01</b><i></i><span class="eyebrow">NEDEN RANGO?</span></div>
-    <h2>Koltuğa oturmadan<br><em class="g">bilirsiniz</em><span class="dot">.</span></h2>
-    <p class="body">Aklınızdaki soruların cevabını, randevunuzu onaylamadan önce alırsınız.</p>
-  </div>
-  <dl>
-    <div><dt>Kim yapacak<span class="dot">?</span></dt><dd>Uzmanları görür, dilediğinizi seçersiniz.</dd></div>
-    <div><dt>Ne kadar tutacak<span class="dot">?</span></dt><dd>Fiyat, süre ve varsa kapora her hizmetin yanında yazar.</dd></div>
-    <div><dt>Ne zaman müsait<span class="dot">?</span></dt><dd>Yalnızca gerçekten boş olan saatleri görürsünüz.</dd></div>
-    <div><dt>Gidenler ne diyor<span class="dot">?</span></dt><dd>Puanları ve yorumları randevudan önce okursunuz.</dd></div>
-  </dl>
-</section>
-
-<!-- 03 ─ İmkânlar -->
-<section class="slide dark r" id="s03" data-file="03-imkanlar">
-  <header class="hd">
-    <div class="logo"><svg><use href="#mark"/></svg><span class="wm">Rango<i>.</i></span></div>
-    <span class="aud">Online randevu</span>
-  </header>
-  <div class="tx">
-    <div class="no"><b>02</b><i></i><span class="eyebrow">İMKÂNLAR</span></div>
-    <h2>Her adım<br><em class="g">elinizin altında</em><span class="dot">.</span></h2>
-  </div>
-  <div class="stage ui">
-    <div class="steps card sh">
-      <div class="st">
-        <div class="k"><b>Bulun</b><small>Size uyanı süzün</small></div>
-        <div class="v"><span class="chip on">Bugün müsait</span><span class="chip">En yakın</span><span class="chip">4+ yıldız</span></div>
-      </div>
-      <div class="st">
-        <div class="k"><b>Seçin</b><small>Uzmanı ve saati</small></div>
-        <div class="v"><span class="chip who on"><span class="av">EK</span>Elif K.</span><span class="chip who"><span class="av any"><svg class="ico"><use href="#i-shuffle"/></svg></span>Fark etmez</span><span class="chip on">11:00</span></div>
-      </div>
-      <div class="st">
-        <div class="k"><b>Ayırtın</b><small>Tutar baştan belli</small></div>
-        <div class="v"><div class="sum"><p class="dep">Şimdi ödenecek kapora <b>₺110</b></p><p>İşletmede ödenecek <b>₺440</b></p></div></div>
-      </div>
-      <div class="st">
-        <div class="k"><b>Yönetin</b><small>Planınız değişirse</small></div>
-        <div class="v"><span class="act"><svg class="ico"><use href="#i-refresh"/></svg>Ertele</span><span class="act"><svg class="ico"><use href="#i-x"/></svg>İptal et</span><span class="act"><svg class="ico"><use href="#i-msg"/></svg>Mesajlar</span></div>
-      </div>
+  <!-- ── Şerit (soldan sağa; konumlar tuvale göredir) ── -->
+  <div class="rib">
+    <!-- 1 -->
+    <div class="ph" style="left:84px;top:930px;width:1256px;background-image:url('.gecici/fotograflar/hair-5.jpg');background-size:118% auto;background-position:-44px 56%"><span class="tag">Kuaför</span></div>
+    <div class="phone" style="left:596px;top:470px;width:400px">
+      <div class="scr"><div class="sb"><b>9:41</b><svg><use href="#durum"/></svg></div><img src="ekranlar/kesfet.png" alt=""></div>
     </div>
-    <p class="also"><b>Ayrıca:</b> beğendiğiniz işletmeyi favorilerinize ekleyin, yol tarifi alın, aynı hizmet için yeniden randevu oluşturun.</p>
+    <!-- 2 -->
+    <div class="uic" style="left:1368px;top:880px;width:540px"><img src="ekranlar/hizmetler.png" alt=""></div>
+    <div class="ph" style="left:1936px;top:972px;width:698px;background-image:url('.gecici/fotograflar/nails-7.jpg');background-position:30% 50%"><span class="tag">Manikür</span></div>
+    <!-- 3 -->
+    <div class="phone dim" style="left:2662px;top:470px;width:440px">
+      <div class="scr"><div class="sb"><b>9:41</b><svg><use href="#durum"/></svg></div><img src="ekranlar/filtre.png" alt=""></div>
+    </div>
+    <div class="ph" style="left:3130px;top:900px;width:520px;background-image:url('.gecici/fotograflar/beauty-7.jpg');background-size:867px auto;background-position:-121px -65px"><span class="tag" style="left:132px">Güzellik</span></div>
+    <!-- 4 -->
+    <div class="ph" style="left:3678px;top:832px;width:470px;background-image:url('.gecici/fotograflar/barber-3.jpg');background-size:1119px auto;background-position:-576px -96px"><span class="tag">Berber</span></div>
+    <div class="ph" style="left:4176px;top:880px;width:620px;background-image:url('.gecici/fotograflar/spa-8.jpg');background-position:40% 50%"><span class="tag">Spa</span></div>
+    <!-- 5 -->
+    <div class="ph" style="left:4824px;top:760px;width:492px;background-image:url('.gecici/fotograflar/hair-6.jpg');background-position:22% 50%"></div>
   </div>
-</section>
 
-<!-- 04 ─ Farkımız -->
-<section class="slide light r" id="s04" data-file="04-farkimiz">
-  <header class="hd">
-    <div class="logo"><svg><use href="#mark"/></svg><span class="wm">Rango<i>.</i></span></div>
-    <span class="aud">Online randevu</span>
-  </header>
-  <div class="tx">
-    <div class="no"><b>03</b><i></i><span class="eyebrow">FARKIMIZ</span></div>
-    <h2>Farkımız sözde değil,<br><em class="g">kuralda</em><span class="dot">.</span></h2>
-    <p class="body">Rango’da işler şu kurallarla yürür.</p>
-  </div>
-  <ol>
-    <li><i>1</i><div><b>Her işletme, yayına girmeden incelenir.</b><p>Doğrulanan işletmelerin adının yanında onay rozeti görünür.</p></div></li>
-    <li><i>2</i><div><b>Yorumu yalnızca randevusu tamamlanan yazar.</b><p>Her randevu için yalnızca bir kez.</p></div></li>
-    <li><i>3</i><div><b>Kapora ve iptal süresi baştan bellidir.</b><p>İkisi de ödemeden önce gösterilir. Ücretsiz iptal süresi dolmadan iptal ederseniz kapora tamamen iade edilir.</p></div></li>
-    <li><i>4</i><div><b>Rango, müşteriden ücret almaz.</b><p>Ödediğiniz toplam, işletmenin belirlediği hizmet fiyatıdır.</p></div></li>
-  </ol>
-</section>
+  <!-- ── 1 · Kapak ── -->
+  <article class="p p1">
+    <header class="hd"><div class="logo"><svg><use href="#mark"/></svg><span class="wm">Rango<i>.</i></span></div></header>
+    <div class="pg"><b>1 / 5</b><i class="on"></i><i></i><i></i><i></i><i></i></div>
+    <div class="tx">
+      <p class="kick">İzmir’de online kuaför, berber ve güzellik randevusu</p>
+      <h1>Neden<br>Rango?</h1>
+    </div>
+    <ul class="toc">
+      <p>Bu gönderide<svg><use href="#arrow"/></svg></p>
+      <li><span>Üç neden</span><i>2</i></li>
+      <li><span>Sunduklarımız</span><i>3</i></li>
+      <li><span>Farkımız</span><i>4</i></li>
+    </ul>
+  </article>
 
-<!-- 05 ─ Çağrı -->
-<section class="slide dark onph" id="s05" data-file="05-emin-olun">
-  <div class="ph"></div><div class="sc"></div>
-  <header class="hd">
-    <div class="logo"><svg><use href="#mark"/></svg><span class="wm">Rango<i>.</i></span></div>
-    <span class="aud">Online randevu</span>
-  </header>
-  <h2>İyisini bulun.<br>Bulduğunuzdan<br><em class="g">emin</em> olun<span class="dot">.</span></h2>
-  <p class="for">Kuaför, berber, güzellik merkezi ve spa randevularınız için.</p>
-  <div class="cta">
-    <div class="go"><b>İzmir’deki işletmeleri keşfedin</b><svg><use href="#arrow"/></svg></div>
-    <div class="meta"><span class="url">rango.com.tr</span><span class="city">Hesap açmak ve randevu almak ücretsiz</span></div>
-  </div>
-</section>
+  <!-- ── 2 · Üç neden ── -->
+  <article class="p p2">
+    <header class="hd"><div class="logo"><svg><use href="#mark"/></svg><span class="wm">Rango<i>.</i></span></div></header>
+    <div class="pg"><b>2 / 5</b><i></i><i class="on"></i><i></i><i></i><i></i></div>
+    <div class="tx">
+      <h2>Bizi tercih etmeniz<br>için üç neden</h2>
+      <ol class="why">
+        <li><b>Hepsi tek yerde</b><span>İzmir’de kuaför, berber ve güzellik salonları bir arada.</span></li>
+        <li><b>Fiyat baştan belli</b><span>Hizmetin fiyatını, süresini ve varsa kaporasını randevu almadan önce görürsünüz.</span></li>
+        <li><b>Telefon açmadan</b><span>Boş saatlerden birini seçer, randevunuzu oluşturursunuz.</span></li>
+      </ol>
+    </div>
+  </article>
+
+  <!-- ── 3 · Sunduklarımız ── -->
+  <article class="p p3">
+    <header class="hd"><div class="logo"><svg><use href="#mark"/></svg><span class="wm">Rango<i>.</i></span></div></header>
+    <div class="pg"><b>3 / 5</b><i></i><i></i><i class="on"></i><i></i><i></i></div>
+    <div class="tx">
+      <h2>Size sunduklarımız</h2>
+      <ul class="feat">
+        <li>Mesafeye, fiyata, puana ve müsaitliğe göre arayın.</li>
+        <li>Dilediğiniz uzmanı ve saati seçin.</li>
+        <li>Randevunuzu erteleyin ya da iptal edin.</li>
+        <li>İşletmeyle mesajlaşın.</li>
+        <li>Yol tarifi alın, takviminize ekleyin.</li>
+      </ul>
+    </div>
+  </article>
+
+  <!-- ── 4 · Farkımız ── -->
+  <article class="p p4">
+    <header class="hd"><div class="logo"><svg><use href="#mark"/></svg><span class="wm">Rango<i>.</i></span></div></header>
+    <div class="pg"><b>4 / 5</b><i></i><i></i><i></i><i class="on"></i><i></i></div>
+    <div class="tx">
+      <h2>Farkımız</h2>
+      <dl class="diff">
+        <div><dt>İncelenen işletmeler</dt><dd>Her işletme, yayına alınmadan önce incelenir.</dd></div>
+        <div><dt>Gerçek yorumlar</dt><dd>Yorumu yalnızca randevusu tamamlanan müşteriler yazabilir.</dd></div>
+        <div><dt>Açık koşullar</dt><dd>Kapora tutarı ve ücretsiz iptal süresi, ödemeden önce gösterilir.</dd></div>
+        <div><dt>Ücretsiz ve reklamsız</dt><dd>Sizden hizmet bedeli almıyoruz; reklam veya analitik çerezi kullanmıyoruz.</dd></div>
+      </dl>
+    </div>
+  </article>
+
+  <!-- ── 5 · Çağrı ── -->
+  <article class="p p5">
+    <header class="hd"><div class="logo"><svg><use href="#mark"/></svg><span class="wm">Rango<i>.</i></span></div></header>
+    <div class="pg"><b>5 / 5</b><i></i><i></i><i></i><i></i><i class="on"></i></div>
+    <div class="tx">
+      <h2>Randevunuzu<br>Rango’dan alın.</h2>
+      <p class="lead">Amacımız, iyisini bulmanız ve bulduğunuzdan emin olmanız.</p>
+      <div class="go"><b>rango.com.tr</b><svg><use href="#arrow"/></svg></div>
+      <p class="city">Şu anda İzmir’de hizmet veriyoruz.</p>
+    </div>
+  </article>
+
+  <!-- ── Kesim pencereleri ── -->
+  <section class="slide" data-file="01-kapak" style="left:0"></section>
+  <section class="slide" data-file="02-uc-neden" style="left:1080px"></section>
+  <section class="slide" data-file="03-sunduklarimiz" style="left:2160px"></section>
+  <section class="slide" data-file="04-farkimiz" style="left:3240px"></section>
+  <section class="slide" data-file="05-cagri" style="left:4320px"></section>
+</main>
 
 </body>
 </html>

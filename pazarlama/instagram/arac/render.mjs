@@ -1,6 +1,7 @@
 // Bir slayt dosyasındaki her .slide bölümünü ayrı bir PNG'ye çevirir.
-//   node render.mjs <slaytlar.html> [slayt-no ...] [--scale=2] [--out=.gecici/png]
+//   node render.mjs <slaytlar.html> [slayt-no ...] [--scale=2] [--out=.gecici/png] [--width=1080]
 // Yollar, komutun çalıştırıldığı klasöre göredir. Playwright (Chromium) gerekir. Ölçek 2 → 2160×2700 px.
+// --width: sayfa genişliği. Slaytları tek tuvalde yan yana duran (kesintisiz) gönderilerde tuvalin genişliği verilir.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
@@ -12,16 +13,17 @@ const { chromium } = require('playwright');
 const args = process.argv.slice(2);
 const html = args.find((a) => a.endsWith('.html'));
 if (!html) {
-  console.error('Kullanım: node render.mjs <slaytlar.html> [slayt-no ...] [--scale=2] [--out=.gecici/png]');
+  console.error('Kullanım: node render.mjs <slaytlar.html> [slayt-no ...] [--scale=2] [--out=.gecici/png] [--width=1080]');
   process.exit(2);
 }
 const scale = Number((args.find((a) => a.startsWith('--scale=')) || '--scale=2').split('=')[1]);
 const outDir = path.resolve((args.find((a) => a.startsWith('--out=')) || '--out=.gecici/png').split('=')[1]);
+const width = Number((args.find((a) => a.startsWith('--width=')) || '--width=1080').split('=')[1]);
 const only = args.filter((a) => /^\d+$/.test(a)).map(Number);
 fs.mkdirSync(outDir, { recursive: true });
 
 const browser = await chromium.launch({ args: ['--font-render-hinting=none', '--disable-lcd-text'] });
-const page = await browser.newPage({ viewport: { width: 1080, height: 1350 }, deviceScaleFactor: scale });
+const page = await browser.newPage({ viewport: { width, height: 1350 }, deviceScaleFactor: scale });
 const failed = [];
 page.on('requestfailed', (r) => failed.push(r.url()));
 await page.goto(pathToFileURL(path.resolve(html)).href);

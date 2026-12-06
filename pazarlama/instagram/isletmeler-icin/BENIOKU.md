@@ -58,4 +58,6 @@ pazarlama/instagram/isletmeler-icin/kaynak/uret.sh
 
 Gerekenler: Node 20+, Playwright (Chromium), Python 3 ile Pillow ve NumPy. Betik fotoğrafları `public/` altından hazırlar, görselleri çizer ve `gorseller/` ile `onizleme.jpg` dosyalarını yeniden yazar.
 
-Yazı tipleri uygulamadakiyle aynıdır (Newsreader, Figtree). İkisi de SIL Open Font License 1.1 ile dağıtılır; lisans metinleri `kaynak/fonts/` klasöründedir.
+Ortak stil (`temel.css`), yazı tipleri ve üretim betikleri `pazarlama/instagram/arac/` klasöründedir; “Müşteriler için” gönderisiyle aynı araçlar kullanılır.
+
+Yazı tipleri uygulamadakiyle aynıdır (Newsreader, Figtree). İkisi de SIL Open Font License 1.1 ile dağıtılır; lisans metinleri `pazarlama/instagram/arac/fonts/` klasöründedir.

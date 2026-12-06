@@ -1,18 +1,22 @@
-// slaytlar.html içindeki her .slide bölümünü ayrı bir PNG'ye çevirir.
-//   node render.mjs [slayt-no ...] [--scale=2] [--out=.gecici/png]
-// Playwright (Chromium) gerekir. Ölçek 2 → 2160×2700 px.
+// Bir slayt dosyasındaki her .slide bölümünü ayrı bir PNG'ye çevirir.
+//   node render.mjs <slaytlar.html> [slayt-no ...] [--scale=2] [--out=.gecici/png]
+// Yollar, komutun çalıştırıldığı klasöre göredir. Playwright (Chromium) gerekir. Ölçek 2 → 2160×2700 px.
 import { createRequire } from 'node:module';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
-const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
+const html = args.find((a) => a.endsWith('.html'));
+if (!html) {
+  console.error('Kullanım: node render.mjs <slaytlar.html> [slayt-no ...] [--scale=2] [--out=.gecici/png]');
+  process.exit(2);
+}
 const scale = Number((args.find((a) => a.startsWith('--scale=')) || '--scale=2').split('=')[1]);
-const outDir = path.resolve(here, (args.find((a) => a.startsWith('--out=')) || '--out=.gecici/png').split('=')[1]);
+const outDir = path.resolve((args.find((a) => a.startsWith('--out=')) || '--out=.gecici/png').split('=')[1]);
 const only = args.filter((a) => /^\d+$/.test(a)).map(Number);
 fs.mkdirSync(outDir, { recursive: true });
 
@@ -20,7 +24,7 @@ const browser = await chromium.launch({ args: ['--font-render-hinting=none', '--
 const page = await browser.newPage({ viewport: { width: 1080, height: 1350 }, deviceScaleFactor: scale });
 const failed = [];
 page.on('requestfailed', (r) => failed.push(r.url()));
-await page.goto(pathToFileURL(path.join(here, 'slaytlar.html')).href);
+await page.goto(pathToFileURL(path.resolve(html)).href);
 await page.evaluate(() => document.fonts.ready);
 // Arka plan fotoğraflarının çözülmesini bekle.
 await page.waitForLoadState('networkidle');
@@ -41,7 +45,7 @@ const badFonts = await page.evaluate(() => [...document.fonts].filter((f) => f.s
 await browser.close();
 if (failed.length || badFonts.length) {
   console.error('Yüklenemeyen dosyalar:', [...failed, ...badFonts]);
-  console.error('Fotoğraflar eksikse önce: python3 fotograflar.py');
+  console.error('Fotoğraflar eksikse önce fotograflar.py çalıştırılmalı (bkz. uret.sh).');
   process.exit(1);
 }
 console.log(`${count} slayt → ${outDir} (ölçek ${scale})`);

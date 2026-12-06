@@ -4,61 +4,8 @@
 <meta charset="utf-8">
 <title>Rango · İşletmeler için · Instagram kaydırmalı gönderi</title>
 <!-- Görselleri üretmek için: ./uret.sh (bkz. ../BENIOKU.md). Bu dosya tarayıcıda da açılabilir. -->
+<link rel="stylesheet" href="../../arac/temel.css">
 <style>
-/* ── Yazı tipleri: uygulamadakiyle aynı aileler (Newsreader + Figtree) ───────────────── */
-@font-face{font-family:"ND";font-weight:400;font-style:normal;src:url("fonts/Newsreader-opsz72-400.ttf")}
-@font-face{font-family:"ND";font-weight:400;font-style:italic;src:url("fonts/Newsreader-opsz72-400-italic.ttf")}
-@font-face{font-family:"NH";font-weight:400;font-style:normal;src:url("fonts/Newsreader-opsz36-400.ttf")}
-@font-face{font-family:"NH";font-weight:400;font-style:italic;src:url("fonts/Newsreader-opsz36-400-italic.ttf")}
-@font-face{font-family:"NT";font-weight:600;font-style:normal;src:url("fonts/Newsreader-opsz16-600.ttf")}
-@font-face{font-family:"Figtree";font-weight:400;font-style:normal;src:url("fonts/Figtree-400.ttf")}
-@font-face{font-family:"Figtree";font-weight:500;font-style:normal;src:url("fonts/Figtree-500.ttf")}
-@font-face{font-family:"Figtree";font-weight:600;font-style:normal;src:url("fonts/Figtree-600.ttf")}
-
-:root{
-  --ink:#0A0A0A; --coal:#141414; --coal2:#1B1B1B; --line-d:#2E2E2E;
-  --paper:#F9F8F5; --paper2:#F4F2ED; --paper3:#EBE8E1; --line-l:#DEDAD1;
-  --fg-d:#F5F4F0; --fg-l:#181714;
-  --mist-d:#ADADA8; --mist-l:#5B574E; --mist-l3:#706B62;
-  --gold:#D4AF37; --gold-l:#B8952A; --gold-t:#8F7321; --gold-ink:#7A5F14;
-  --M:84px;
-}
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{background:#2a2a2a}
-body{font-family:Figtree,Inter,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision;font-kerning:normal;font-variant-ligatures:no-common-ligatures}
-svg{display:block}
-
-/* ── Slayt ─────────────────────────────────────────────────────────────────────────── */
-.slide{width:1080px;height:1350px;position:relative;overflow:hidden;isolation:isolate}
-.dark{background:var(--ink);color:var(--fg-d)}
-.light{background:var(--paper);color:var(--fg-l)}
-
-.hd{position:absolute;left:var(--M);top:74px;height:48px;display:flex;align-items:center;z-index:6}
-.logo{display:flex;align-items:center;gap:14px}
-.logo svg{width:46px;height:46px}
-.wm{font-family:NT;font-weight:600;font-size:40px;letter-spacing:-.01em;line-height:1;padding-top:2px}
-.wm i{font-style:normal;color:var(--gold)}
-.light .wm i{color:#A38326}
-.aud{display:flex;align-items:center;font:500 23px/1 Figtree;letter-spacing:.012em;color:var(--mist-d);margin-left:22px;padding-top:4px}
-.aud:before{content:"";width:1.5px;height:28px;background:currentColor;opacity:.42;margin:-4px 22px 0 0}
-.light .aud{color:var(--mist-l3)}
-.onph .aud{color:rgba(245,244,240,.84)}
-
-.eyebrow{font:600 21px/1 Figtree;letter-spacing:.2em;color:var(--mist-d)}
-.light .eyebrow{color:var(--mist-l3)}
-.eyebrow.g{color:var(--gold)}
-.light .eyebrow.g{color:var(--gold-ink)}
-
-em.g{font-style:italic;color:var(--gold)}
-.light em.g{color:var(--gold-t)}
-.dot{color:var(--gold)}
-.light .dot{color:var(--gold-l)}
-
-.body{font:400 33px/1.46 Figtree;color:var(--mist-d);text-wrap:pretty}
-.light .body{color:var(--mist-l)}
-.body b{font-weight:500;color:var(--fg-d)}
-.light .body b{color:var(--fg-l)}
-
 /* ── 01 Kapak ──────────────────────────────────────────────────────────────────────── */
 #s01 .ph{position:absolute;left:0;top:0;width:1080px;height:812px;background:url(".gecici/fotograflar/barber-6.jpg") 50% 100%/auto 924px no-repeat;filter:saturate(.9) contrast(1.05) brightness(.98)}
 #s01 .sc{position:absolute;inset:0;background:
@@ -67,10 +14,6 @@ em.g{font-style:italic;color:var(--gold)}
 #s01 .cv{position:absolute;left:var(--M);right:var(--M);bottom:206px}
 #s01 .setup{font:400 46px/1.22 NH;letter-spacing:-.008em;color:rgba(245,244,240,.86);margin-bottom:26px}
 #s01 h1{font:400 136px/.97 ND;letter-spacing:-.026em;margin-left:-5px}
-.ft{position:absolute;left:var(--M);right:var(--M);bottom:78px;display:flex;justify-content:space-between;align-items:center;padding-top:30px;border-top:1px solid rgba(245,244,240,.18)}
-.ft p{font:500 31px/1.2 Figtree;letter-spacing:-.004em;color:rgba(245,244,240,.92)}
-.sw{display:flex;align-items:center;gap:16px;font:600 21px/1 Figtree;letter-spacing:.2em;color:var(--gold)}
-.sw svg{width:54px;height:20px}
 
 /* ── 02 İçgörü ─────────────────────────────────────────────────────────────────────── */
 #s02 .big{position:absolute;left:74px;top:204px;font:400 258px/.86 ND;letter-spacing:-.036em}
@@ -96,39 +39,6 @@ em.g{font-style:italic;color:var(--gold)}
 #s04 li i{font:italic 400 34px/1 NH;color:var(--gold-t);width:44px;font-variant-numeric:tabular-nums}
 #s04 li b{font:500 35px/1 Figtree;letter-spacing:-.005em}
 #s04 li span{margin-left:auto;font:400 27px/1 Figtree;color:var(--mist-l3)}
-
-/* ── Neden slaytları ───────────────────────────────────────────────────────────────── */
-.r .tx{position:absolute;left:var(--M);right:var(--M);top:196px}
-.r .no{display:flex;align-items:center;gap:20px;height:44px}
-.r .no b{font:italic 400 46px/1 NH;color:var(--gold);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
-.light.r .no b{color:var(--gold-t)}
-.r .no i{width:54px;height:1.5px;background:var(--mist-d);opacity:.5}
-.light.r .no i{background:var(--mist-l3)}
-.r h2{font:400 82px/1.03 ND;letter-spacing:-.023em;margin:30px 0 0 -3px}
-.r .body{margin-top:30px;max-width:880px}
-.stage{position:absolute;left:var(--M);right:var(--M);bottom:84px}
-
-/* ── Arayüz parçaları (uygulamanın açık temasıyla aynı ölçü ve renkler) ─────────────── */
-.ui{font-family:Figtree,Inter,sans-serif;color:#181714;font-size:30px;line-height:1.25;letter-spacing:0}
-.card{background:#fff;border:1.5px solid #DEDAD1;border-radius:30px}
-.sh{box-shadow:0 2px 4px rgba(24,23,20,.05),0 34px 70px -34px rgba(24,23,20,.42)}
-.dark .sh{box-shadow:0 2px 8px rgba(0,0,0,.5),0 44px 90px -30px rgba(0,0,0,.9)}
-.btn{display:inline-flex;align-items:center;justify-content:center;height:78px;padding:0 36px;border-radius:22px;background:#181714;color:#fff;font-weight:600;font-size:30px;white-space:nowrap}
-.btn.out{background:#fff;color:#181714;border:1.5px solid #DEDAD1}
-.btn.sm{height:64px;padding:0 28px;font-size:27px;border-radius:20px}
-.ico{width:1em;height:1em;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.gold{color:#D4AF37}
-.photo{border-radius:30px;background-size:cover;background-repeat:no-repeat;position:relative;overflow:hidden}
-
-.seg{display:flex;gap:6px;padding:8px;border:1.5px solid #DEDAD1;background:#F4F2ED;border-radius:24px}
-.seg span{display:flex;align-items:center;gap:12px;height:66px;padding:0 26px;border-radius:17px;font-size:28px;font-weight:500;color:#5B574E;white-space:nowrap}
-.seg span.on{background:#181714;color:#fff}
-.seg em{font-style:normal;font-size:23px;line-height:1;padding:6px 12px;border-radius:8px;background:#EBE8E1;font-variant-numeric:tabular-nums}
-.seg .on em{background:rgba(255,255,255,.16)}
-
-.avatar{width:84px;height:84px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;border:1.5px solid #DEDAD1;background:#F4F2ED;font-weight:600;font-size:29px;color:#181714}
-.stars{display:flex;gap:4px}
-.stars svg{width:30px;height:30px;fill:#D4AF37;stroke:#D4AF37;stroke-width:2;stroke-linejoin:round}
 
 /* 05 · 01 Onay */
 #s05 .photo{height:470px;background-image:url(".gecici/fotograflar/barber-3.jpg");background-size:1190px auto;background-position:100% 42%;filter:saturate(.88) contrast(1.03) brightness(.97)}

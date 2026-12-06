@@ -5,6 +5,7 @@ tek renkli bir gren ekler; sonra yüksek kaliteli (4:4:4) sRGB JPEG olarak kayde
 
     python3 son-islem.py <png-klasörü> <çıktı-klasörü>
 """
+import struct
 import sys
 from pathlib import Path
 
@@ -13,7 +14,10 @@ from PIL import Image, ImageCms
 
 src, dst = Path(sys.argv[1]), Path(sys.argv[2])
 dst.mkdir(parents=True, exist_ok=True)
-srgb = ImageCms.ImageCmsProfile(ImageCms.createProfile('sRGB')).tobytes()
+srgb = bytearray(ImageCms.ImageCmsProfile(ImageCms.createProfile('sRGB')).tobytes())
+# Profilin oluşturulma tarihi sabitlenir; yoksa her çalıştırmada dosyalar bayt düzeyinde değişir.
+srgb[24:36] = struct.pack('>6H', 2026, 12, 3, 11, 36, 7)
+srgb = bytes(srgb)
 rng = np.random.default_rng(20261203)  # sabit tohum: her çalıştırmada aynı çıktı
 
 done = []

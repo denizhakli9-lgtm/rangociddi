@@ -18,9 +18,15 @@ export function safeInternalPath(raw: string | null | undefined): string | null 
   if (raw[0] !== '/' || raw[1] === '/') return null;
   if (UNSAFE_CHARS.test(raw) || /javascript:/i.test(raw)) return null;
   try {
-    const origin = window.location.origin;
-    const url = new URL(raw, origin);
-    if (url.origin !== origin) return null;
+    // Compared by scheme and host rather than `URL.origin`: the iOS app runs at capacitor://localhost, and
+    // the URL standard gives a non-special scheme the opaque origin "null", which would reject every path
+    // there. A relative path that starts with a single '/' can only resolve to this scheme and host anyway;
+    // the check stays as a second line of defence.
+    const { protocol, host } = window.location;
+    const url = new URL(raw, `${protocol}//${host}/`);
+    if (url.protocol !== protocol || url.host !== host) return null;
+    // '/..//evil.tld' normalises to the path '//evil.tld', which a router or browser reads as another host.
+    if (url.pathname.startsWith('//')) return null;
     if (AUTH_PAGES.test(url.pathname)) return null;
     return url.pathname + url.search + url.hash;
   } catch {

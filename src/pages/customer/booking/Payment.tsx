@@ -2,12 +2,15 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
-import { AlertTriangle, CalendarClock, CreditCard, Loader2, Lock, MapPin, Timer, X } from 'lucide-react';
+import { AlertTriangle, CalendarClock, CreditCard, Loader2, Lock, MapPin, Phone, Timer, User, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { fetchSettings } from '@/lib/api';
 import { useAsync } from '@/lib/useAsync';
 import { friendlyError } from '@/lib/errors';
-import { dateKey, formatDateTime, formatDuration, formatTRY } from '@/lib/format';
+import { dateKey, formatDateTime, formatDuration, formatTRY, toKurus } from '@/lib/format';
+import { isPriceChanged, preparePayment, priceBreakdown } from '@/lib/pricing';
+import { formatTrPhone } from '@/lib/validation';
+import { isTrMobile } from '@/lib/phoneLogin';
 import { fullAddress } from '@/lib/maps';
 import { businessCover } from '@/lib/placeholderImages';
 import { PlaceholderTag } from '@/components/ui/PlaceholderTag';
@@ -22,10 +25,14 @@ import {
   legalPath,
 } from '@/lib/legal';
 import { useToast } from '@/contexts/ToastContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { useT } from '@/i18n/I18nProvider';
 import { Input } from '@/components/ui/Field';
+import { Modal } from '@/components/ui/Modal';
+import { PriceSummary } from '@/components/PriceSummary';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState, PageLoader } from '@/components/ui/Feedback';
-import type { Appointment } from '@/lib/types';
+import type { Appointment, PaymentQuote } from '@/lib/types';
 import { locale, tx } from '@/i18n/locale';
 import { isIOS, isNative, newTabClick } from '@/lib/platform';
 import { closeInAppBrowser } from '@/lib/native';
@@ -59,11 +66,15 @@ const PAYTR_FRAME_HEIGHTS: Record<string, number> = { shrink: 1000, fastpay: 110
  * server: by PayTR's notification (paytr-callback) or PayTR's status service (paytr-status), never by this
  * page or by PayTR's return URL.
  */
-async function startPaytrCheckout(appointmentId: string): Promise<{ url: string; test: boolean }> {
+async function startPaytrCheckout(appointmentId: string, expectedKurus: number, expectedTotal: number): Promise<{ url: string; test: boolean }> {
   const data = await invokeEdge<{ url?: unknown; test?: unknown }>('paytr-token', {
     appointment: appointmentId,
     platform: isNative ? 'app' : 'web',
     lang: locale(),
+    // The deposit the customer saw; the server refuses (409 VEYRA_INVALID_STATE_PRICE_CHANGED) if it moved.
+    expected_kurus: expectedKurus,
+    // The total it showed: a changed total with an unchanged deposit is refused the same way.
+    expected_total: expectedTotal,
   });
   if (!data || typeof data.url !== 'string' || !data.url.startsWith('https://www.paytr.com/')) throw new Error('VEYRA_PAYMENT_PROVIDER');
   return { url: data.url, test: data.test === true };
@@ -104,7 +115,7 @@ function LegalTabLink({ slug, children }: { slug: Parameters<typeof legalPath>[0
  * (pay_deposit and PayTR orders refuse it). In the platform's test mode nothing is charged, so the
  * customer confirms the test wording instead of authorising a card charge.
  */
-function SaleConsent({ checked, onChange, testMode, disabled = false }: { checked: boolean; onChange: (v: boolean) => void; testMode: boolean; disabled?: boolean }) {
+function SaleConsent({ checked, onChange, testMode, disabled = false, docsId = 'satis-onayi-belgeler' }: { checked: boolean; onChange: (v: boolean) => void; testMode: boolean; disabled?: boolean; docsId?: string }) {
   return (
     <div className="rounded-xl border border-line bg-coal px-4 py-3">
       <label className={`flex items-start gap-3 text-base leading-relaxed text-mist ${disabled ? 'cursor-default' : 'cursor-pointer'}`}>
@@ -113,7 +124,7 @@ function SaleConsent({ checked, onChange, testMode, disabled = false }: { checke
           checked={checked}
           disabled={disabled}
           onChange={(e) => onChange(e.target.checked)}
-          aria-describedby="on-bilgilendirme satis-onayi-belgeler"
+          aria-describedby={`on-bilgilendirme ${docsId}`}
           className="mt-1 h-5 w-5 shrink-0 accent-[#D4AF37]"
         />
         <span>
@@ -121,7 +132,7 @@ function SaleConsent({ checked, onChange, testMode, disabled = false }: { checke
           {testMode ? tx(SALE_CONSENT_TEXT_TEST, SALE_CONSENT_TEXT_TEST_EN) : tx(SALE_CONSENT_TEXT, SALE_CONSENT_TEXT_EN)}
         </span>
       </label>
-      <p id="satis-onayi-belgeler" className="mt-2 pl-8 text-sm text-mist-2">
+      <p id={docsId} className="mt-2 pl-8 text-sm text-mist-2">
         <LegalTabLink slug="satis-sozlesmesi">{tx('Mesafeli Hizmet Satış Sözleşmesi', 'Distance Service Sales Agreement')}</LegalTabLink> ·{' '}
         <LegalTabLink slug="iptal-iade">{tx('İptal ve İade Koşulları', 'Cancellation & Refund Policy')}</LegalTabLink> ·{' '}
         <LegalTabLink slug="aydinlatma-metni">{tx('KVKK Aydınlatma Metni', 'Privacy Notice')}</LegalTabLink>
@@ -159,6 +170,7 @@ function InfoRow({ label, children }: { label: string; children: ReactNode }) {
  */
 function PreContractInfo({ appt, address, testMode, policyHours, needsApproval }: { appt: Appointment; address: string; testMode: boolean; policyHours: number; needsApproval: boolean }) {
   const b = appt.businesses;
+  const price = priceBreakdown(appt);
   return (
     <section aria-labelledby="on-bilgilendirme" className="mt-6 rounded-2xl border border-line bg-coal p-5 text-base">
       <h2 id="on-bilgilendirme" className="text-base font-semibold text-white">{tx('Ön bilgilendirme', 'Pre-contract information')}</h2>
@@ -178,6 +190,13 @@ function PreContractInfo({ appt, address, testMode, policyHours, needsApproval }
         </InfoRow>
         <InfoRow label={tx('Hizmet', 'Service')}>{appt.service_name} · {formatDuration(appt.duration_minutes)} · {appt.employee_name}</InfoRow>
         <InfoRow label={tx('Tarih ve saat', 'Date and time')}>{formatDateTime(appt.starts_at)}</InfoRow>
+        {price.discount > 0 && (
+          <InfoRow label={tx('Kampanya indirimi', 'Campaign discount')}>
+            {tx(`Hizmet bedeli ${formatTRY(price.listPrice)}, indirim −${formatTRY(price.discount)}`, `Service price ${formatTRY(price.listPrice)}, discount −${formatTRY(price.discount)}`)}
+            {price.campaignName ? ` (${price.campaignName})` : ''}
+          </InfoRow>
+        )}
+        <InfoRow label={tx('Rango hizmet bedeli', 'Rango service fee')}>{price.serviceFee > 0 ? formatTRY(price.serviceFee) : tx('Ücretsiz (0,00 ₺)', 'Free (₺0.00)')}</InfoRow>
         <InfoRow label={tx('Toplam hizmet bedeli (tüm vergiler dahil)', 'Total service price (all taxes included)')}>{formatTRY(appt.total_price)}</InfoRow>
         <InfoRow label={tx('Kapora', 'Deposit')}>{testMode ? `${formatTRY(appt.deposit_amount)} ${tx('(test modu, tahsil edilmez)', '(test mode, not charged)')}` : formatTRY(appt.deposit_amount)}</InfoRow>
         <InfoRow label={tx('İşletmede ödenecek', 'To pay at the business')}>{formatTRY(testMode ? appt.total_price : appt.remaining_amount)}</InfoRow>
@@ -213,7 +232,27 @@ export default function Payment() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const t = useT();
+  const { profile, refreshProfile } = useAuth();
+  const [saleAccepted, setSaleAccepted] = useState(false);
+  /** The server repriced the booking (campaign started, ended or changed): show the notice; consent was dropped. */
+  const [priceUpdated, setPriceUpdated] = useState(false);
+  /** Approval dialog for new amounts, and which payment it continues. */
+  const [approval, setApproval] = useState<'test' | 'paytr' | null>(null);
   const { data, loading, error, reload } = useAsync(async () => {
+    // Re-checks the campaign first, so the summary shows the amounts the server will charge. An error here is
+    // not fatal: paying re-validates on the server anyway.
+    let quote: PaymentQuote | null = null;
+    try {
+      quote = await preparePayment(id);
+    } catch (prepareErr) {
+      console.error(prepareErr);
+    }
+    if (quote?.changed) {
+      // The server dropped the sale consent: the customer has to confirm the new amounts again.
+      setSaleAccepted(false);
+      setPriceUpdated(true);
+    }
     const [{ data: appt, error: err }, settings] = await Promise.all([
       supabase.from('appointments').select('*, businesses(id, name, slug, cover_url, address, district, city, latitude, longitude, cancellation_hours, auto_confirm, categories(name, slug))').eq('id', id).maybeSingle(),
       fetchSettings(),
@@ -224,7 +263,11 @@ export default function Payment() {
 
   const [paying, setPaying] = useState(false);
   const [releasing, setReleasing] = useState(false);
-  const [saleAccepted, setSaleAccepted] = useState(false);
+  /** OAuth accounts may lack a name or phone, which PayTR needs: filled in inline on this page. */
+  const [contactNeeded, setContactNeeded] = useState(false);
+  const [contact, setContact] = useState(() => ({ full_name: profile?.full_name ?? '', phone: profile?.phone ? formatTrPhone(profile.phone) : '' }));
+  const [contactErrors, setContactErrors] = useState<{ full_name?: string; phone?: string }>({});
+  const [savingContact, setSavingContact] = useState(false);
   const [remaining, setRemaining] = useState<number | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const paytrReturn = searchParams.get('paytr');
@@ -353,6 +396,7 @@ export default function Payment() {
   const testMode = settings.payment_mode === 'test';
   const paytrReady = settings.payment_provider === 'paytr';
   const paytrTest = paytrReady && settings.paytr_test_mode !== false;
+  const showContact = !testMode && paytrReady && (contactNeeded || !profile?.full_name?.trim() || !profile?.phone?.trim());
   const expired = remaining === 0;
   const b = appt.businesses;
   const cover = b ? businessCover(b) : null;
@@ -375,13 +419,15 @@ export default function Payment() {
     if (consentErr) throw consentErr;
   };
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!testMode || paying) return;
-    if (!saleAccepted) {
-      consentMissing();
-      return;
-    }
+  /** New amounts after a campaign change: reload the booking and ask the customer to approve them. */
+  const askApproval = async (kind: 'test' | 'paytr') => {
+    setSaleAccepted(false);
+    setPriceUpdated(true);
+    await reload();
+    setApproval(kind);
+  };
+
+  const runTestPayment = async () => {
     setPaying(true);
     try {
       await recordSaleConsent();
@@ -391,10 +437,13 @@ export default function Payment() {
       if (/VEYRA_(INVALID_STATE|NOT_FOUND)/.test(errorMessage(consentErr))) reload();
       return;
     }
-    const { error: err } = await supabase.rpc('pay_deposit', {
+    const { data: result, error: err } = await supabase.rpc('pay_deposit', {
       p_appointment: appt.id,
       p_card_last4: TEST_CARD.number.replace(/\D/g, '').slice(-4),
       p_card_brand: 'Test',
+      // The deposit shown; the server answers 'price_changed' (and records nothing) if it moved.
+      p_expected_deposit: Number(appt.deposit_amount),
+      p_expected_total: Number(appt.total_price),
     });
     setPaying(false);
     if (err) {
@@ -402,7 +451,21 @@ export default function Payment() {
       if (/VEYRA_(PAYMENT_EXPIRED|INVALID_STATE|PROVIDER_REQUIRED)/.test(err.message ?? '')) reload();
       return;
     }
+    if (result === 'price_changed') {
+      await askApproval('test');
+      return;
+    }
     navigate(`/onay/${appt.id}`, { replace: true });
+  };
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!testMode || paying) return;
+    if (!saleAccepted) {
+      consentMissing();
+      return;
+    }
+    await runTestPayment();
   };
 
   // Releases an unpaid hold only; if PayTR confirmed it meanwhile, the confirmation page is shown instead.
@@ -418,18 +481,14 @@ export default function Payment() {
     return false;
   };
 
-  const payWithPaytr = async () => {
+  const runPaytr = async () => {
     if (startingCheckout) return;
-    if (!saleAccepted) {
-      consentMissing();
-      return;
-    }
     failureShown.current = false;
     setStartingCheckout(true);
     try {
       // The satış onayı is recorded first; the server refuses to start a PayTR order without it.
       await recordSaleConsent();
-      const { url } = await startPaytrCheckout(appt.id);
+      const { url } = await startPaytrCheckout(appt.id, toKurus(appt.deposit_amount), Number(appt.total_price));
       setUnpaidReason(null);
       setFrameHeight(null);
       if (isNative) {
@@ -440,7 +499,13 @@ export default function Payment() {
       setPhase('open');
     } catch (err) {
       const code = errorMessage(err);
-      if (/VEYRA_ALREADY_PAID/.test(code)) {
+      if (isPriceChanged(err)) {
+        // The booking was repriced on the server and its consent dropped: show the new amounts for approval.
+        await askApproval('paytr');
+      } else if (/VEYRA_PROFILE_INCOMPLETE/.test(code)) {
+        setContactNeeded(true);
+        toast(tx('Ödeme için ad soyad ve cep telefonu bilgileriniz gerekli. Lütfen aşağıdan ekleyin.', 'Your full name and mobile number are needed for the payment. Please add them below.'), 'info');
+      } else if (/VEYRA_ALREADY_PAID/.test(code)) {
         void checkPaid();
       } else if (/VEYRA_PAYMENT_TOO_LATE/.test(code)) {
         // Too little time left to pay: free the slot right away and let the customer pick a time again.
@@ -456,6 +521,72 @@ export default function Payment() {
       setStartingCheckout(false);
     }
   };
+
+  const payWithPaytr = () => {
+    if (!saleAccepted) {
+      consentMissing();
+      return;
+    }
+    if (showContact) {
+      toast(tx('Önce ad soyad ve cep telefonu bilgilerinizi kaydedin.', 'Please save your full name and mobile number first.'), 'error');
+      return;
+    }
+    void runPaytr();
+  };
+
+  const approveNewPrice = () => {
+    if (!saleAccepted) {
+      consentMissing();
+      return;
+    }
+    const kind = approval;
+    setApproval(null);
+    if (kind === 'test') void runTestPayment();
+    else if (kind === 'paytr') void runPaytr();
+  };
+
+  const cancelApproval = () => setApproval(null);
+
+  /** Saves the name and phone PayTR needs (own profile row), then continues to the payment if it was confirmed. */
+  const saveContact = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!profile || savingContact) return;
+    const next: typeof contactErrors = {};
+    if (contact.full_name.trim().length < 3) next.full_name = t.validation.name;
+    if (!isTrMobile(contact.phone)) next.phone = t.validation.mobile;
+    setContactErrors(next);
+    if (Object.keys(next).length) return;
+    setSavingContact(true);
+    const { error: err } = await supabase
+      .from('profiles')
+      .update({ full_name: contact.full_name.trim(), phone: formatTrPhone(contact.phone) })
+      .eq('id', profile.id);
+    if (err) {
+      setSavingContact(false);
+      toast(friendlyError(err), 'error');
+      return;
+    }
+    await refreshProfile();
+    setSavingContact(false);
+    setContactNeeded(false);
+    toast(tx('Bilgileriniz kaydedildi.', 'Your details have been saved.'), 'success');
+    // The held time is untouched; continue straight to PayTR when the purchase was already confirmed.
+    if (saleAccepted) void runPaytr();
+  };
+
+  const contactForm = showContact && (
+    <form onSubmit={saveContact} className="space-y-4 rounded-2xl border border-info-500/30 bg-info-500/5 p-5" noValidate>
+      <div>
+        <p className="font-semibold text-white">{tx('Ödeme için iletişim bilgileriniz', 'Your contact details for the payment')}</p>
+        <p className="mt-1 text-sm leading-relaxed text-mist-2">{tx('Ödeme kuruluşu kart sahibinin ad soyad ve cep telefonu bilgisini ister. Bilgileriniz profilinize kaydedilir; ayrılan saatiniz korunur.', 'The payment institution needs the payer’s full name and mobile number. They are saved to your profile; your held time is kept.')}</p>
+      </div>
+      <Input label={tx('Ad Soyad', 'Full name')} name="full_name" autoComplete="name" value={contact.full_name} onChange={(e) => setContact({ ...contact, full_name: e.target.value })} error={contactErrors.full_name} icon={<User className="h-4 w-4" />} />
+      <Input label={tx('Cep telefonu', 'Mobile phone')} name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="05XX XXX XX XX" value={contact.phone} onChange={(e) => setContact({ ...contact, phone: formatTrPhone(e.target.value) })} error={contactErrors.phone} icon={<Phone className="h-4 w-4" />} />
+      <Button type="submit" full loading={savingContact}>
+        {saleAccepted ? tx('Kaydet ve ödemeye geç', 'Save and continue to payment') : tx('Kaydet', 'Save')}
+      </Button>
+    </form>
+  );
 
   const closeCheckout = () => {
     startChecking();
@@ -504,6 +635,19 @@ export default function Payment() {
           <Timer className="h-4 w-4 shrink-0" />
           {expired ? tx('Ödeme süresi doldu. Saat başka müşterilere açıldı.', 'The payment time ran out. The slot is open to other customers again.') : <>{tx('Saatiniz ', 'Your time is held for you for ')}<span className="font-semibold">{mm}:{ss}</span>{tx(' boyunca sizin için ayrıldı.', '.')}</>}
         </div>
+
+        {priceUpdated && !expired && (
+          <div role="alert" className="mt-6 rounded-2xl border border-warning-500/40 bg-warning-500/10 px-4 py-3 text-sm leading-relaxed text-warning-300">
+            <p className="flex items-center gap-2 font-semibold">
+              <AlertTriangle className="h-4 w-4 shrink-0" /> {tx('Kampanya değiştiği için tutar güncellendi', 'The amount was updated because a campaign changed')}
+            </p>
+            <p className="mt-1">
+              {tx('Yeni toplam: ', 'New total: ')}<span className="font-semibold text-white">{formatTRY(appt.total_price)}</span>
+              {Number(appt.deposit_amount) > 0 && <>{' · '}{testMode ? tx('Kapora (test, tahsil edilmez): ', 'Deposit (test, not charged): ') : tx('Şimdi ödenecek kapora: ', 'Deposit to pay now: ')}<span className="font-semibold text-white">{formatTRY(appt.deposit_amount)}</span></>}
+              {'. '}{tx('Devam etmek için satış onayını yeniden işaretleyin.', 'Tick the purchase confirmation again to continue.')}
+            </p>
+          </div>
+        )}
 
         {!expired && <PreContractInfo appt={appt} address={address} testMode={testMode} policyHours={policyHours} needsApproval={needsApproval} />}
 
@@ -566,8 +710,9 @@ export default function Payment() {
               <p className="font-semibold">{tx('Ödeme tamamlanmadı', 'The payment was not completed')}</p>
               <p className="mt-1">{unpaidReason ?? tx('Ödeme onayı gelmedi. Kartınızdan çekim yapıldıysa randevunuz birkaç dakika içinde otomatik olarak onaylanır; bu sayfayı açık tutabilirsiniz.', 'No confirmation arrived. If your card was charged, the booking is confirmed automatically within a few minutes; you can keep this page open.')}</p>
             </div>
+            {contactForm}
             {!saleAccepted && <SaleConsent checked={saleAccepted} onChange={setSaleAccepted} testMode={false} disabled={startingCheckout} />}
-            <Button type="button" full size="lg" disabled={!saleAccepted} loading={startingCheckout} icon={<Lock className="h-4 w-4" />} onClick={payWithPaytr}>
+            <Button type="button" full size="lg" disabled={!saleAccepted || showContact} loading={startingCheckout} icon={<Lock className="h-4 w-4" />} onClick={payWithPaytr}>
               {tx('Tekrar dene', 'Try again')}
             </Button>
             <Button full size="lg" variant="outline" loading={releasing} onClick={releaseHold}>{tx('Ayrılan saati serbest bırak', 'Release the held time')}</Button>
@@ -588,8 +733,9 @@ export default function Payment() {
                 {tx('Ödemeniz PayTR güvenli ödeme sayfasında, 3D Secure ile alınır.', 'You pay on PayTR’s secure page with 3D Secure.')}
               </p>
             )}
+            {contactForm}
             <SaleConsent checked={saleAccepted} onChange={setSaleAccepted} testMode={false} disabled={startingCheckout} />
-            <Button type="button" full size="lg" disabled={!saleAccepted || !paytrReady} loading={startingCheckout} icon={<Lock className="h-4 w-4" />} onClick={payWithPaytr}>
+            <Button type="button" full size="lg" disabled={!saleAccepted || !paytrReady || showContact} loading={startingCheckout} icon={<Lock className="h-4 w-4" />} onClick={payWithPaytr}>
               {tx('Kaporayı öde', 'Pay deposit')}
             </Button>
             <ProviderNotice />
@@ -620,15 +766,7 @@ export default function Payment() {
             <div className="flex justify-between gap-4 text-mist"><span>{tx('Uzman', 'Specialist')}</span><span className="text-right text-white">{appt.employee_name}</span></div>
             <div className="flex justify-between gap-4 text-mist"><span>{tx('Tarih', 'Date')}</span><span className="text-right text-white">{formatDateTime(appt.starts_at)}</span></div>
           </div>
-          <div className="space-y-2 border-t border-line pt-4 text-sm">
-            <div className="flex justify-between gap-4 text-mist"><span>{tx('Toplam', 'Total')}</span><span className="text-white">{formatTRY(appt.total_price)}</span></div>
-            {testMode ? (
-              <div className="flex justify-between gap-4 text-mist"><span>{tx('Kapora (test, tahsil edilmez)', 'Deposit (test, not charged)')}</span><span className="font-semibold text-gold-400">{formatTRY(appt.deposit_amount)}</span></div>
-            ) : (
-              <div className="flex justify-between gap-4 text-mist"><span>{tx('Kapora', 'Deposit')}</span><span className="font-semibold text-gold-400">{formatTRY(appt.deposit_amount)}</span></div>
-            )}
-            <div className="flex justify-between gap-4 text-mist"><span>{tx('İşletmede ödenecek', 'To pay at the business')}</span><span className="text-white">{formatTRY(testMode ? appt.total_price : appt.remaining_amount)}</span></div>
-          </div>
+          <PriceSummary appt={appt} testMode={testMode} className="border-t border-line pt-4" />
           {b && (
             <p className="flex items-start gap-2 border-t border-line pt-4 text-xs leading-relaxed text-mist">
               <CalendarClock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold-500" />
@@ -641,6 +779,29 @@ export default function Payment() {
           )}
         </div>
       </aside>
+
+      <Modal
+        open={approval !== null}
+        onClose={cancelApproval}
+        title={tx('Tutar güncellendi', 'The amount has changed')}
+        subtitle={tx('Kampanya değiştiği için tutar güncellendi', 'The amount was updated because a campaign changed')}
+        footer={
+          <div className="flex flex-col-reverse gap-3 sm:flex-row">
+            <Button full variant="outline" onClick={cancelApproval}>{tx('Vazgeç', 'Cancel')}</Button>
+            <Button full disabled={!saleAccepted} onClick={approveNewPrice} icon={<Lock className="h-4 w-4" />}>{tx('Onayla', 'Approve')}</Button>
+          </div>
+        }
+      >
+        <div className="space-y-4 text-left">
+          <p className="text-sm leading-relaxed text-mist">
+            {tx('Randevunuzun tutarı değişti; ödeme alınmadı. Yeni tutarları kontrol edip onaylarsanız ödemeye devam edilir.', 'The amount of your booking changed; nothing was charged. If you approve the new amounts, the payment continues.')}
+          </p>
+          <div className="rounded-xl border border-line bg-coal-2 p-4">
+            <PriceSummary appt={appt} testMode={testMode} />
+          </div>
+          <SaleConsent checked={saleAccepted} onChange={setSaleAccepted} testMode={testMode} docsId="satis-onayi-belgeler-guncel" />
+        </div>
+      </Modal>
     </div>
   );
 }

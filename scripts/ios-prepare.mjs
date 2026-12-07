@@ -17,9 +17,14 @@
  * 5. Build settings: iPhone only, version / build number from IOS_VERSION / IOS_BUILD_NUMBER,
  *    signing team from IOS_TEAM_ID (all optional; Xcode keeps whatever was set there before).
  *    App Store Connect only accepts a build number higher than every one uploaded for that version.
+ * 6. Google / Apple sign-in (src/lib/socialAuth.ts): the "Sign in with Apple" entitlement
+ *    (App/App.entitlements, CODE_SIGN_ENTITLEMENTS) and Google Sign-In's URL scheme, the reversed
+ *    VITE_GOOGLE_IOS_CLIENT_ID (read like Vite does: environment, then .env files). Without that
+ *    variable the scheme stays a placeholder and the app shows no Google button.
  */
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, copyFileSync, readdirSync, unlinkSync } from 'node:fs';
+import { loadEnv } from 'vite';
 
 const run = (cmd) => execSync(cmd, { stdio: 'inherit' });
 const fail = (msg) => {
@@ -96,6 +101,42 @@ const PLIST = {
   UIRequiredDeviceCapabilities: arr(['arm64']),
 };
 for (const [key, value] of Object.entries(PLIST)) setKey(key, value);
+
+// Google Sign-In returns to the app through its reversed iOS client id as a URL scheme. The same build-time
+// variable turns the Google button on in the web bundle (`vite build` reads it), so they always agree.
+// Managed as its own entry in CFBundleURLTypes (setKey cannot handle nested arrays).
+const GOOGLE_URL_NAME = 'google-sign-in';
+const GOOGLE_SCHEME_PLACEHOLDER = 'com.googleusercontent.apps.REPLACE-WITH-GOOGLE-IOS-CLIENT-ID';
+const viteEnv = loadEnv('production', process.cwd(), 'VITE_');
+const googleIosClientId = (viteEnv.VITE_GOOGLE_IOS_CLIENT_ID ?? '').trim();
+let googleScheme = GOOGLE_SCHEME_PLACEHOLDER;
+if (googleIosClientId) {
+  if (!/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(googleIosClientId)) {
+    fail(`Geçersiz VITE_GOOGLE_IOS_CLIENT_ID: ${googleIosClientId} (ör. 1234-abcd.apps.googleusercontent.com)`);
+  }
+  googleScheme = googleIosClientId.split('.').reverse().join('.');
+} else {
+  console.warn('[ios] VITE_GOOGLE_IOS_CLIENT_ID yok: uygulamada "Google ile devam et" gösterilmez (Apple ile giriş çalışır).');
+}
+const googleUrlType = [
+  '\t\t<dict>',
+  '\t\t\t<key>CFBundleURLName</key>',
+  `\t\t\t<string>${GOOGLE_URL_NAME}</string>`,
+  '\t\t\t<key>CFBundleURLSchemes</key>',
+  '\t\t\t<array>',
+  `\t\t\t\t${str(googleScheme)}`,
+  '\t\t\t</array>',
+  '\t\t</dict>',
+].join('\n');
+const ownUrlType = new RegExp(`[ \\t]*<dict>\\s*<key>CFBundleURLName</key>\\s*<string>${GOOGLE_URL_NAME}</string>[\\s\\S]*?</array>\\s*</dict>`);
+if (ownUrlType.test(plist)) {
+  plist = plist.replace(ownUrlType, googleUrlType);
+} else if (/<key>CFBundleURLTypes<\/key>\s*<array>/.test(plist)) {
+  plist = plist.replace(/(<key>CFBundleURLTypes<\/key>\s*<array>)/, `$1\n${googleUrlType}`);
+} else {
+  const end = plist.lastIndexOf('</dict>');
+  plist = `${plist.slice(0, end)}\t<key>CFBundleURLTypes</key>\n\t<array>\n${googleUrlType}\n\t</array>\n${plist.slice(end)}`;
+}
 writeFileSync(plistPath, plist);
 
 // ---------------------------------------------------------------- Swipe back
@@ -165,6 +206,37 @@ if (!pbx.includes('PrivacyInfo.xcprivacy')) {
   insertAfter(resources[0], `\t\t\t\t${BUILD_FILE} /* PrivacyInfo.xcprivacy in Resources */,`);
 }
 
+// ---------------------------------------------------------------- Sign in with Apple entitlement
+// Automatic signing turns the capability on for the App ID from this file at the next build / archive.
+const entitlementsPath = 'ios/App/App/App.entitlements';
+const APPLE_SIGN_IN = '\t<key>com.apple.developer.applesignin</key>\n\t<array>\n\t\t<string>Default</string>\n\t</array>\n';
+if (!existsSync(entitlementsPath)) {
+  writeFileSync(
+    entitlementsPath,
+    `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n${APPLE_SIGN_IN}</dict>\n</plist>\n`,
+  );
+} else {
+  const entitlements = readFileSync(entitlementsPath, 'utf8');
+  if (!entitlements.includes('com.apple.developer.applesignin')) {
+    const end = entitlements.lastIndexOf('</dict>');
+    if (end < 0) fail(`${entitlementsPath} beklenen biçimde değil.`);
+    writeFileSync(entitlementsPath, `${entitlements.slice(0, end)}${APPLE_SIGN_IN}${entitlements.slice(end)}`);
+  }
+}
+// Listed in the App group so Xcode shows it (not a resource: it is only read by code signing).
+const ENTITLEMENTS_REF = 'A1B2C3D40000000000000003';
+if (!pbx.includes('App.entitlements */ = {isa = PBXFileReference')) {
+  const ref = pbx.indexOf('/* Begin PBXFileReference section */');
+  const group = pbx.match(/\/\* App \*\/ = \{\s*isa = PBXGroup;\s*children = \(/);
+  if (ref < 0 || !group) fail('project.pbxproj beklenen biçimde değil (App.entitlements eklenemedi).');
+  const refMarker = '/* Begin PBXFileReference section */';
+  pbx = pbx.replace(
+    refMarker,
+    `${refMarker}\n\t\t${ENTITLEMENTS_REF} /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };`,
+  );
+  pbx = pbx.replace(group[0], `${group[0]}\n\t\t\t\t${ENTITLEMENTS_REF} /* App.entitlements */,`);
+}
+
 // ---------------------------------------------------------------- Build settings
 /** Sets a build setting in every build configuration of the app target (the ones with a bundle id). */
 function setSetting(name, value) {
@@ -182,6 +254,7 @@ setSetting('TARGETED_DEVICE_FAMILY', '1');
 setSetting('SUPPORTS_MACCATALYST', 'NO');
 setSetting('SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD', 'NO');
 setSetting('SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD', 'NO');
+setSetting('CODE_SIGN_ENTITLEMENTS', 'App/App.entitlements');
 
 const version = process.env.IOS_VERSION;
 const build = process.env.IOS_BUILD_NUMBER;

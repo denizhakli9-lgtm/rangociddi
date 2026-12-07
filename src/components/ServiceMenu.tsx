@@ -1,0 +1,180 @@
+import { useMemo, useState, type ReactNode } from 'react';
+import { Clock, Search, Tag, X } from 'lucide-react';
+import type { Business, Service, ServiceCategory, ServicePrice } from '@/lib/types';
+import { depositFor, formatDuration, formatTRY } from '@/lib/format';
+import { discountLabel } from '@/lib/pricing';
+import { foldSearch, groupServices } from '@/lib/serviceCategories';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Field';
+import { EmptyState } from '@/components/ui/Feedback';
+import { tx } from '@/i18n/locale';
+
+/** The search box appears with categories, or when a flat list is longer than this. */
+const SEARCH_FROM = 8;
+
+interface Props {
+  services: Service[];
+  categories: ServiceCategory[];
+  /** Server prices after campaigns (fetchServicePrices); an empty map shows the normal prices. */
+  prices: Map<string, ServicePrice>;
+  business: Pick<Business, 'deposit_type' | 'deposit_value'>;
+  /** Sample business: the buttons are disabled. */
+  disabled?: boolean;
+  disabledTitle?: string;
+  onSelect: (serviceId: string) => void;
+}
+
+const headingId = (category: ServiceCategory | null) => `hizmetler-${category?.id ?? 'diger'}`;
+const otherLabel = () => tx('Diğer hizmetler', 'Other services');
+
+/**
+ * The service list of a business profile. Without categories it is the flat list it always was;
+ * with categories the services sit under their headings (uncategorised last under "Diğer hizmetler"),
+ * with a chip row to jump to a heading and a search across all of them.
+ */
+export function ServiceMenu({ services, categories, prices, business, disabled, disabledTitle, onSelect }: Props) {
+  const [query, setQuery] = useState('');
+  const groups = useMemo(() => groupServices(services, categories), [services, categories]);
+  // Only real headings count: a business whose categories are all empty still gets the flat list.
+  const grouped = groups.some((g) => g.category);
+  const showSearch = grouped || services.length > SEARCH_FROM;
+
+  const index = useMemo(
+    () =>
+      groups.flatMap((g) =>
+        g.services.map((s) => {
+          const label = grouped ? (g.category?.name ?? otherLabel()) : null;
+          return { service: s, label, key: foldSearch(`${s.name} ${label ?? ''}`) };
+        }),
+      ),
+    [groups, grouped],
+  );
+  const q = foldSearch(query);
+  const results = q ? index.filter((r) => r.key.includes(q)) : [];
+
+  const jump = (id: string) => {
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    document.getElementById(id)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  };
+
+  const row = (s: Service, label?: string | null) => (
+    <ServiceRow key={s.id} service={s} price={prices.get(s.id)} label={label} business={business} disabled={disabled} disabledTitle={disabledTitle} onSelect={onSelect} />
+  );
+  const list = (children: ReactNode) => <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-coal">{children}</div>;
+
+  return (
+    <div>
+      {showSearch && (
+        <div className="mb-4">
+          <Input
+            type="text"
+            inputMode="search"
+            enterKeyHint="search"
+            autoComplete="off"
+            aria-label={tx('Hizmet ara', 'Search services')}
+            placeholder={tx('Hizmet ara (ör. saç, manikür)', 'Search services (e.g. hair, manicure)')}
+            icon={<Search className="h-4 w-4" />}
+            value={query}
+            maxLength={80}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
+            trailing={
+              query ? (
+                <button type="button" onClick={() => setQuery('')} className="flex h-9 w-9 items-center justify-center rounded-lg text-mist-2 transition-colors hover:bg-white/5 hover:text-white" aria-label={tx('Aramayı temizle', 'Clear search')}>
+                  <X className="h-4 w-4" />
+                </button>
+              ) : undefined
+            }
+          />
+        </div>
+      )}
+
+      {q ? (
+        <div>
+          <p className="mb-3 text-xs text-mist-2" aria-live="polite">
+            {results.length ? tx(`${results.length} hizmet bulundu`, results.length === 1 ? '1 service found' : `${results.length} services found`) : ''}
+          </p>
+          {results.length ? (
+            list(results.map((r) => row(r.service, r.label)))
+          ) : (
+            <EmptyState
+              icon={<Search className="h-6 w-6" />}
+              title={tx('Hizmet bulunamadı', 'No services found')}
+              text={tx(`“${query.trim()}” ile eşleşen bir hizmet yok. Farklı bir kelime deneyin.`, `No service matches “${query.trim()}”. Try another word.`)}
+              action={<Button variant="outline" size="sm" onClick={() => setQuery('')}>{tx('Tüm hizmetleri göster', 'Show all services')}</Button>}
+            />
+          )}
+        </div>
+      ) : grouped ? (
+        <>
+          <nav
+            aria-label={tx('Hizmet kategorileri', 'Service categories')}
+            className="no-scrollbar sticky top-[calc(4rem+env(safe-area-inset-top))] z-20 -mx-4 mb-4 flex gap-2 overflow-x-auto bg-ink/95 px-4 py-2 backdrop-blur-md sm:-mx-6 sm:px-6"
+          >
+            {groups.map((g) => (
+              <button
+                key={headingId(g.category)}
+                type="button"
+                onClick={() => jump(headingId(g.category))}
+                className="flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-coal px-3.5 py-2 text-[13px] font-medium text-mist transition-colors hover:border-white/40 hover:text-white"
+              >
+                {g.category?.name ?? otherLabel()}
+                <span className="rounded bg-coal-3 px-1.5 text-[11px] tabular-nums">{g.services.length}</span>
+              </button>
+            ))}
+          </nav>
+          <div className="space-y-8">
+            {groups.map((g) => (
+              <div key={headingId(g.category)}>
+                <h3 id={headingId(g.category)} className="mb-3 scroll-mt-[calc(8rem+env(safe-area-inset-top))] text-lg font-semibold tracking-tight text-white">
+                  {g.category?.name ?? otherLabel()}
+                </h3>
+                {list(g.services.map((s) => row(s)))}
+              </div>
+            ))}
+          </div>
+        </>
+      ) : (
+        list(services.map((s) => row(s)))
+      )}
+    </div>
+  );
+}
+
+function ServiceRow({ service: s, price, label, business, disabled, disabledTitle, onSelect }: { service: Service; price?: ServicePrice; label?: string | null } & Pick<Props, 'business' | 'disabled' | 'disabledTitle' | 'onSelect'>) {
+  const discounted = !!price && price.discount_amount > 0 && price.final_price < price.list_price;
+  const listPrice = discounted ? price.list_price : Number(s.price);
+  const finalPrice = discounted ? price.final_price : Number(s.price);
+  const offer = discounted ? discountLabel(price.discount_type, price.discount_value) : '';
+  const badge = discounted ? [price.campaign_name, offer && tx(`${offer} indirim`, `${offer} off`)].filter(Boolean).join(' · ') || tx('Kampanya', 'Offer') : '';
+  return (
+    <div className="flex items-center gap-4 px-5 py-4 transition hover:bg-white/[0.02]">
+      <div className="min-w-0 flex-1">
+        {label && <p className="mb-0.5 text-[11px] font-medium text-mist-2">{label}</p>}
+        <p className="text-[15px] font-medium text-white">{s.name}</p>
+        {s.description && <p className="mt-0.5 line-clamp-2 text-xs text-mist-2">{s.description}</p>}
+        <p className="mt-1.5 flex items-center gap-1 text-xs text-mist"><Clock className="h-3 w-3" />{formatDuration(s.duration_minutes)}</p>
+        {badge && (
+          <span className="mt-1.5 inline-flex max-w-full items-center gap-1 rounded-md border border-gold-500/40 bg-gold-500/10 px-2 py-0.5 text-[11px] font-medium text-gold-300">
+            <Tag className="h-3 w-3 shrink-0" />
+            <span className="truncate">{badge}</span>
+          </span>
+        )}
+      </div>
+      <div className="text-right">
+        {discounted && (
+          <p className="text-xs text-mist-2 line-through">
+            <span className="sr-only">{tx('Liste fiyatı', 'List price')} </span>
+            {formatTRY(listPrice)}
+          </p>
+        )}
+        <p className={`font-semibold ${discounted ? 'text-gold-300' : 'text-white'}`}>
+          {discounted && <span className="sr-only">{tx('İndirimli fiyat', 'Discounted price')} </span>}
+          {formatTRY(finalPrice)}
+        </p>
+        <p className="text-[11px] text-mist-2">{tx('Kapora', 'Deposit')} {formatTRY(depositFor(finalPrice, business.deposit_type, Number(business.deposit_value)))}</p>
+      </div>
+      <Button size="sm" variant="outline" disabled={disabled} title={disabled ? disabledTitle : undefined} onClick={() => onSelect(s.id)}>{tx('Seç', 'Select')}</Button>
+    </div>
+  );
+}

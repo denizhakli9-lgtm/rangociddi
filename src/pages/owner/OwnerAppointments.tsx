@@ -1,6 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { CalendarDays, Search } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
 import { useAsync } from '@/lib/useAsync';
+import { friendlyError } from '@/lib/errors';
+import { useToast } from '@/contexts/ToastContext';
 import { addDays, dateKey, formatDate } from '@/lib/format';
 import { Input, Select } from '@/components/ui/Field';
 import { Segmented } from '@/components/ui/Brand';
@@ -9,19 +13,89 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import type { Appointment } from '@/lib/types';
 import { useOwnerBusiness } from './OwnerContext';
 import { awaitsOwnerDecision, fetchOwnerAppointments, istanbulDayStart } from './ownerApi';
-import { fetchUnreadMessageCounts } from '@/lib/appointmentMessages';
+import { useUnreadCounts } from '@/lib/appointmentMessages';
 import { OwnerApptRow } from './OwnerApptRow';
 import { AppointmentDetailModal } from './AppointmentDetailModal';
 
 type Tab = 'pending' | 'upcoming' | 'past' | 'cancelled';
 const CLOSED = ['cancelled', 'rejected', 'no_show'];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * One appointment of the business by id, with the customer contact the business may see (same
+ * shape as fetchOwnerAppointments). Used for notification links, which may point outside the
+ * list's date range or filters. Row level security limits it to the owner's own business.
+ */
+async function fetchOwnerAppointmentById(businessId: string, id: string): Promise<Appointment | null> {
+  const { data, error } = await supabase
+    .from('appointments')
+    .select('*, payments(id, status, amount, provider_payment_id, payment_type)')
+    .eq('id', id)
+    .eq('business_id', businessId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const appt = data as Appointment;
+  const { data: contacts, error: contactError } = await supabase.rpc('business_customer_contacts', { p_business: businessId });
+  if (contactError) console.error(contactError);
+  const c = ((contacts ?? []) as { customer_id: string; full_name: string | null; phone: string | null; email: string | null }[]).find(
+    (row) => row.customer_id === appt.customer_id,
+  );
+  return { ...appt, profiles: c ? { full_name: c.full_name, phone: c.phone, email: c.email } : null } as Appointment;
+}
 
 export default function OwnerAppointments() {
   const { business } = useOwnerBusiness();
+  const { toast } = useToast();
+  const [params, setParams] = useSearchParams();
   const [tab, setTab] = useState<Tab>('upcoming');
   const [query, setQuery] = useState('');
   const [employee, setEmployee] = useState('');
   const [open, setOpen] = useState<Appointment | null>(null);
+
+  // /isletme/randevular?randevu=<id> (message notifications) opens that appointment directly.
+  const target = params.get('randevu');
+  const clearTarget = useCallback(() => {
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('randevu');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [setParams]);
+  useEffect(() => {
+    if (!target) return;
+    if (!UUID.test(target)) {
+      clearTarget();
+      return;
+    }
+    let alive = true;
+    fetchOwnerAppointmentById(business.id, target).then(
+      (appt) => {
+        if (!alive) return;
+        if (appt) setOpen(appt);
+        else {
+          toast('Randevu bulunamadı.', 'error');
+          clearTarget();
+        }
+      },
+      (err) => {
+        if (!alive) return;
+        toast(friendlyError(err), 'error');
+        clearTarget();
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [target, business.id, clearTarget, toast]);
+
+  const closeModal = () => {
+    setOpen(null);
+    if (target) clearTarget();
+  };
 
   const { data, loading, error, reload } = useAsync(
     () =>
@@ -32,7 +106,7 @@ export default function OwnerAppointments() {
       ),
     [business.id],
   );
-  const unread = useAsync(() => fetchUnreadMessageCounts('business'), [business.id]);
+  const { counts: unread, reload: reloadUnread } = useUnreadCounts('business');
 
   const groups = useMemo(() => {
     const now = Date.now();
@@ -116,7 +190,7 @@ export default function OwnerAppointments() {
               </h3>
               <div className="space-y-2">
                 {list.map((a) => (
-                  <OwnerApptRow key={a.id} appt={a} onOpen={setOpen} unread={unread.data?.get(a.id) ?? 0} />
+                  <OwnerApptRow key={a.id} appt={a} onOpen={setOpen} unread={unread.get(a.id) ?? 0} />
                 ))}
               </div>
             </section>
@@ -126,10 +200,10 @@ export default function OwnerAppointments() {
 
       <AppointmentDetailModal
         appt={open}
-        onClose={() => setOpen(null)}
-        onMessagesRead={unread.reload}
+        onClose={closeModal}
+        onMessagesRead={reloadUnread}
         onDone={() => {
-          setOpen(null);
+          closeModal();
           reload();
         }}
       />

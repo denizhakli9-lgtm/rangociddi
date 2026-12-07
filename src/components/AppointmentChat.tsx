@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Ban, MessageCircle, Send } from 'lucide-react';
+import { ArrowLeft, Ban, CalendarClock, MessageCircle, Send } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { fetchChatBlocked, setChatBlocked } from '@/lib/api';
 import { friendlyError } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
 import { useToast } from '@/contexts/ToastContext';
-import type { AppointmentMessage } from '@/lib/types';
-import type { ChatRole } from '@/lib/appointmentMessages';
+import type { AppointmentChatInfo, AppointmentMessage } from '@/lib/types';
+import { announceMessagesRead, type ChatRole } from '@/lib/appointmentMessages';
 import { tx } from '@/i18n/locale';
 import { ReportButton } from '@/components/ReportContent';
 
@@ -19,9 +19,18 @@ interface Props {
   otherName: string;
   /** Called after the other side's messages were marked read, so badges can refresh. */
   onRead?: () => void;
+  /** Which booking the conversation is about, shown in the header (from appointment_chat_info). */
+  info?: Pick<AppointmentChatInfo, 'title' | 'service_name' | 'starts_at' | 'booking_code'> | null;
+  /** Customer only: opens the existing reschedule flow (shown when rescheduling is allowed). */
+  onReschedule?: () => void;
+  /** Shows a back button in the header (full-screen chat on small screens). */
+  onClose?: () => void;
+  /** Grow to the parent's height instead of the compact inline size. */
+  fill?: boolean;
+  className?: string;
 }
 
-export function AppointmentChat({ appointmentId, role, canSend, otherName, onRead }: Props) {
+export function AppointmentChat({ appointmentId, role, canSend, otherName, onRead, info, onReschedule, onClose, fill = false, className = '' }: Props) {
   const { toast } = useToast();
   const [messages, setMessages] = useState<AppointmentMessage[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -53,7 +62,10 @@ export function AppointmentChat({ appointmentId, role, canSend, otherName, onRea
     setMessages(rows);
     if (rows.some((m) => m.sender_role !== role && !m.read_at)) {
       const { error: markError } = await supabase.rpc('mark_appointment_messages_read', { p_appointment: appointmentId });
-      if (!markError) onReadRef.current?.();
+      if (!markError) {
+        onReadRef.current?.();
+        announceMessagesRead();
+      }
     }
   }, [appointmentId, role]);
 
@@ -132,11 +144,35 @@ export function AppointmentChat({ appointmentId, role, canSend, otherName, onRea
   };
 
   return (
-    <section className="rounded-xl border border-line bg-ink/40" aria-label={tx('Randevu mesajları', 'Booking messages')}>
+    <section
+      className={`flex flex-col border-line bg-ink/40 ${fill ? 'h-full min-h-0 sm:rounded-xl sm:border' : 'rounded-xl border'} ${className}`}
+      aria-label={tx('Randevu mesajları', 'Booking messages')}
+    >
       <header className="flex items-center gap-2 border-b border-line px-3 py-2">
-        <MessageCircle className="h-3.5 w-3.5 text-gold-400" />
-        <p className="text-xs font-medium text-white">{tx('Mesajlar', 'Messages')}</p>
-        <p className="ml-auto truncate text-[10px] text-mist-2">{otherName}</p>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={tx('Mesajları kapat', 'Close messages')}
+            className="-my-1 -ml-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-mist transition-colors hover:bg-white/5 hover:text-white"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+        )}
+        {info ? (
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-white">{info.title}</p>
+            <p className="truncate text-[11px] text-mist-2">
+              {info.service_name} · {formatDateTime(info.starts_at)} · <span className="font-mono tracking-wider">{info.booking_code}</span>
+            </p>
+          </div>
+        ) : (
+          <>
+            <MessageCircle className="h-3.5 w-3.5 text-gold-400" />
+            <p className="text-xs font-medium text-white">{tx('Mesajlar', 'Messages')}</p>
+            <p className="ml-auto truncate text-[10px] text-mist-2">{otherName}</p>
+          </>
+        )}
         {blocked === false && !confirmBlock && (
           <button
             type="button"
@@ -168,7 +204,33 @@ export function AppointmentChat({ appointmentId, role, canSend, otherName, onRea
         </div>
       )}
 
-      <div ref={listRef} className="max-h-56 min-h-[4.5rem] space-y-2 overflow-y-auto px-3 py-3" aria-live="polite">
+      {canSend && !blocked && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line px-3 py-2">
+          <p className="flex min-w-0 flex-1 items-start gap-1.5 text-[11px] leading-snug text-mist-2">
+            <CalendarClock className="mt-px h-3.5 w-3.5 shrink-0 text-gold-400" />
+            <span>
+              {role === 'customer'
+                ? tx('Sohbette yeni bir saatte anlaşmanız randevunuzu değiştirmez; saati Rango üzerinden değiştirmeniz gerekir.', 'Agreeing on a new time in the chat does not change your booking; the time must be changed on Rango.')
+                : tx('Sohbette yeni bir saatte anlaşmak randevuyu değiştirmez; saati müşteri Rango üzerinden değiştirebilir.', 'Agreeing on a new time in the chat does not change the booking; the customer can change the time on Rango.')}
+            </span>
+          </p>
+          {onReschedule && (
+            <button
+              type="button"
+              onClick={onReschedule}
+              className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border border-line px-2.5 text-[11px] font-medium text-white transition hover:border-white/30"
+            >
+              {tx('Saati değiştir', 'Change time')}
+            </button>
+          )}
+        </div>
+      )}
+
+      <div
+        ref={listRef}
+        className={`min-h-[4.5rem] space-y-2 overflow-y-auto px-3 py-3 ${fill ? 'flex-1' : 'max-h-56'}`}
+        aria-live="polite"
+      >
         {failed ? (
           <p className="text-xs text-error-300">{tx('Mesajlar yüklenemedi.', 'Messages could not be loaded.')}</p>
         ) : messages === null ? (

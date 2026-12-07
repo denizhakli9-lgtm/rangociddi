@@ -21,7 +21,11 @@ export interface BasicsForm {
 
 export type BasicsErrors = Partial<Record<keyof BasicsForm, string>>;
 
-export function validateBasics(f: BasicsForm): BasicsErrors {
+/**
+ * `contact: false` while the business's phone and e-mail are not loaded (they come from
+ * business_private_contact, not the list columns): those fields are then neither checked nor saved.
+ */
+export function validateBasics(f: BasicsForm, { contact = true }: { contact?: boolean } = {}): BasicsErrors {
   const e: BasicsErrors = {};
   if (f.name.trim().length < 2) e.name = 'İşletme adı en az 2 karakter olmalıdır.';
   if (!f.category_id) e.category_id = 'Bir kategori seçin.';
@@ -29,8 +33,8 @@ export function validateBasics(f: BasicsForm): BasicsErrors {
   if (!f.city) e.city = 'Bir şehir seçin.';
   if (!f.district || !findCityDistrict(f.city, f.district)) e.district = 'Bir ilçe seçin.';
   if (f.address.trim().length < 5) e.address = 'Açık adres girin.';
-  if (!isPhone(f.phone)) e.phone = 'Geçerli bir telefon numarası girin.';
-  if (f.email && !isEmail(f.email)) e.email = 'Geçerli bir e-posta adresi girin.';
+  if (contact && !isPhone(f.phone)) e.phone = 'Geçerli bir telefon numarası girin.';
+  if (contact && f.email && !isEmail(f.email)) e.email = 'Geçerli bir e-posta adresi girin.';
   if (f.description.length > 1000) e.description = 'Açıklama en fazla 1000 karakter olabilir.';
   return e;
 }
@@ -45,9 +49,11 @@ interface Props {
   errors: BasicsErrors;
   categories: Category[];
   onChange: <K extends keyof BasicsForm>(key: K, value: BasicsForm[K]) => void;
+  /** Set while the phone and e-mail are loading or failed to load: both inputs are locked and show this note. */
+  contactNote?: string;
 }
 
-export function BasicsFields({ form, errors, categories, onChange }: Props) {
+export function BasicsFields({ form, errors, categories, onChange, contactNote }: Props) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="sm:col-span-2">
@@ -90,12 +96,12 @@ export function BasicsFields({ form, errors, categories, onChange }: Props) {
           </option>
         ))}
       </Select>
-      <Input label="Telefon" name="phone" type="tel" value={form.phone} error={errors.phone} onChange={(e) => onChange('phone', e.target.value)} placeholder="0232 123 45 67" />
+      <Input label="Telefon" name="phone" type="tel" value={form.phone} error={errors.phone} hint={contactNote} disabled={!!contactNote} onChange={(e) => onChange('phone', e.target.value)} placeholder="0232 123 45 67" />
       <div className="sm:col-span-2">
         <Input label="Açık adres" name="address" value={form.address} error={errors.address} maxLength={200} onChange={(e) => onChange('address', e.target.value)} placeholder="Mahalle, cadde, no" />
       </div>
       <div className="sm:col-span-2">
-        <Input label="E-posta (isteğe bağlı)" name="email" type="email" value={form.email} error={errors.email} onChange={(e) => onChange('email', e.target.value)} />
+        <Input label="E-posta (isteğe bağlı)" name="email" type="email" value={form.email} error={errors.email} hint={contactNote} disabled={!!contactNote} onChange={(e) => onChange('email', e.target.value)} />
       </div>
       <div className="sm:col-span-2">
         <Textarea

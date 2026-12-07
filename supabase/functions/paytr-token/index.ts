@@ -2,7 +2,9 @@ import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
 
 /**
  * PayTR iFrame API, step 1: creates a PayTR payment token for the signed-in customer's pending deposit.
- * The amount always comes from the database (paytr_begin_order), never from the browser.
+ * The amount always comes from the database (paytr_begin_order), never from the browser. The browser may send
+ * `expected_kurus` (the deposit it showed): if the server's deposit differs, or a campaign change repriced the booking,
+ * the reply is 409 { error: 'VEYRA_INVALID_STATE_PRICE_CHANGED', quote } and no PayTR token is created.
  * Secrets: PAYTR_MERCHANT_ID, PAYTR_MERCHANT_KEY, PAYTR_MERCHANT_SALT. Optional: SITE_URL.
  * Supabase provides SUPABASE_URL, SUPABASE_PUBLISHABLE_KEYS and SUPABASE_SECRET_KEYS itself.
  */
@@ -96,12 +98,22 @@ Deno.serve(async (req: Request) => {
     const { data: auth, error: authError } = await client.auth.getUser();
     if (authError || !auth.user || auth.user.is_anonymous) return reply({ error: 'VEYRA_AUTH_REQUIRED' }, 401);
 
-    const body = await req.json().catch(() => null) as { appointment?: unknown; platform?: unknown; lang?: unknown } | null;
+    const body = await req.json().catch(() => null) as { appointment?: unknown; platform?: unknown; lang?: unknown; expected_kurus?: unknown; expected_total?: unknown } | null;
     const appointment = typeof body?.appointment === 'string' ? body.appointment : '';
     if (!UUID.test(appointment)) return reply({ error: 'VEYRA_INVALID_INPUT' }, 400);
     const native = body?.platform === 'app';
     // PayTR's payment and 3-D Secure pages exist in Turkish and English.
     const lang = body?.lang === 'en' ? 'en' : 'tr';
+    // The deposit (kuruş) the customer saw. Older app bundles do not send it; the server still reprices for them.
+    const expectedKurus = typeof body?.expected_kurus === 'number' && Number.isSafeInteger(body.expected_kurus)
+      && body.expected_kurus >= 0 && body.expected_kurus <= 2147483647
+      ? body.expected_kurus
+      : null;
+    // The total (TL) the customer saw: a changed total with the same deposit also needs approval.
+    const expectedTotal = typeof body?.expected_total === 'number' && Number.isFinite(body.expected_total)
+      && body.expected_total >= 0 && body.expected_total <= 10_000_000
+      ? Math.round(body.expected_total * 100) / 100
+      : null;
 
     const userIp = clientIp(req);
     if (!userIp) return reply({ error: 'VEYRA_PAYMENT_PROVIDER' }, 400);
@@ -130,12 +142,20 @@ Deno.serve(async (req: Request) => {
 
     const merchantOid = newMerchantOid();
     const { data: order, error: orderError } = await admin.rpc('paytr_begin_order', {
-      p_user: auth.user.id, p_appointment: appointment, p_oid: merchantOid,
+      p_user: auth.user.id, p_appointment: appointment, p_oid: merchantOid, p_expected_kurus: expectedKurus,
+      // Only sent when the page sent it, so the call also matches the 4-argument function of the previous release.
+      ...(expectedTotal !== null ? { p_expected_total: expectedTotal } : {}),
     });
     if (orderError) {
       const code = orderError.message?.match(/VEYRA_[A-Z0-9_]+/)?.[0];
       if (!code) console.error('paytr-token: begin_order failed', orderError);
       return reply({ error: code ?? 'VEYRA_PAYMENT_PROVIDER' }, code ? 400 : 500);
+    }
+    // Campaign changed (the booking now has the new amounts, its sale consent dropped) or the deposit differs from
+    // what the customer saw: no PayTR order; the customer approves the new amounts first.
+    if (typeof order?.error === 'string') {
+      const { error: priceError, ...quote } = order as Record<string, unknown>;
+      return reply({ error: priceError, quote }, 409);
     }
 
     // PayTR needs the payer's real name and phone (fraud checks, disputes); nothing is invented.

@@ -1,0 +1,23 @@
+# Tarayıcı senaryoları (taklit Supabase)
+
+7 Aralık 2026 özelliklerinin dört doğrulama senaryosu, gerçek ön yüz Chromium'da çalıştırılarak denenir.
+Supabase'e giden her istek (REST, RPC, Auth, Edge Function) `harness.cjs` içinde taklit edilir; gerçek
+veritabanına, PayTR'ye, Google'a veya Apple'a bağlanılmaz.
+
+| Dosya | Senaryo |
+|---|---|
+| `s1_campaign_booking.cjs` | "Saç Boyama" kategorisine %20: profilde ve ödemede 1000 → 800 ₺, ödeme sırasında fiyat değişince onay |
+| `s1b_variants.cjs` | Test modu ödemesi ve randevu adımında fiyat değişimi |
+| `s2_search_bulk.cjs` | 120 hizmet: telefonda "ombre" araması ve randevuya geçiş, işletme panelinde toplu kategori taşıma |
+| `s3_chat.cjs` | Ödeme sonrası sohbet, işletme telefonunun sayfada görünmemesi, başka müşterinin erişememesi |
+| `s4_social.cjs` | Google/Apple ile kayıt, çıkış ve aynı hesaba tekrar giriş, Apple gizli e-posta, randevuya dönüş, e-posta koduyla hesap bağlama |
+
+Çalıştırma (proje klasöründe):
+
+```bash
+npm i -g playwright && npx playwright install chromium   # bir kere
+bash tests/e2e/run_all.sh
+```
+
+Betik geliştirme sunucusunu sahte Supabase adresiyle kendisi başlatır ve sonunda kapatır. Son satır `exit=0` ise
+tüm senaryolar geçmiştir. Veritabanı testleri ayrıdır: `supabase/tests/run.sh`.

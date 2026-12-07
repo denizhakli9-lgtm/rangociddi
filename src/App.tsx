@@ -27,6 +27,7 @@ const BookingWizard = lazy(() => import('@/pages/customer/booking/BookingWizard'
 const Payment = lazy(() => import('@/pages/customer/booking/Payment'));
 const Confirmation = lazy(() => import('@/pages/customer/booking/Confirmation'));
 const Appointments = lazy(() => import('@/pages/customer/Appointments'));
+const AppointmentDetail = lazy(() => import('@/pages/customer/AppointmentDetail'));
 const Favorites = lazy(() => import('@/pages/customer/Favorites'));
 const Profile = lazy(() => import('@/pages/customer/Profile'));
 const SupportCenter = lazy(() => import('@/pages/support/SupportCenter'));
@@ -121,10 +122,11 @@ export default function App() {
             <Route path="/ara" element={<SearchPage />} />
             <Route path="/kategoriler" element={<Categories />} />
             <Route path="/i/:slug" element={<BusinessDetail />} />
-            <Route path="/i/:slug/randevu" element={<RequireAuth roles={['customer']}><BookingWizard /></RequireAuth>} />
+            <Route path="/i/:slug/randevu" element={<RequireAuth roles={['customer']} allowGuest><BookingWizard /></RequireAuth>} />
             <Route path="/odeme/:id" element={<RequireAuth roles={['customer']}><Payment /></RequireAuth>} />
             <Route path="/onay/:id" element={<RequireAuth roles={['customer']}><Confirmation /></RequireAuth>} />
             <Route path="/randevularim" element={<RequireAuth roles={['customer']}><Appointments /></RequireAuth>} />
+            <Route path="/randevularim/:id" element={<RequireAuth roles={['customer']}><AppointmentDetail /></RequireAuth>} />
             <Route path="/favoriler" element={<RequireAuth roles={['customer']}><Favorites /></RequireAuth>} />
             <Route path="/destek" element={<RequireAuth><SupportCenter /></RequireAuth>} />
             <Route path="/profil" element={<RequireAuth><Profile /></RequireAuth>} />

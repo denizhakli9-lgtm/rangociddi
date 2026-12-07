@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import type { Profile } from '@/lib/types';
 import { dict, tx } from '@/i18n/locale';
+import { deleteAccountRevokingApple } from '@/lib/socialAuth';
 
 function isMissingFunction(err: { code?: string; message?: string } | null): boolean {
   if (!err) return false;
@@ -89,7 +90,12 @@ export function DeleteAccount({ profile }: { profile: Profile }) {
     setError('');
     try {
       if (canSelfDelete) {
-        const { error: rpcError } = await supabase.rpc('delete_my_account');
+        // Sign in with Apple accounts are deleted by the apple-revoke function, which revokes the Apple token
+        // (App Store 5.1.1(v)) only once delete_my_account has succeeded. If it cannot be reached, the RPC
+        // deletes as before: deletion never depends on Apple.
+        const viaApple = await deleteAccountRevokingApple();
+        let rpcError: { code?: string; message?: string } | null = viaApple.kind === 'refused' ? viaApple.error : null;
+        if (viaApple.kind === 'unavailable') rpcError = (await supabase.rpc('delete_my_account')).error;
         if (!rpcError) {
           await signOut();
           toast(tx('Hesabınız silindi. Kişisel verileriniz anonim hale getirildi.', 'Your account has been deleted and your personal data anonymised.'), 'success');

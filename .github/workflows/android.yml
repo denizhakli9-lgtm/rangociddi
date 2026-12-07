@@ -41,6 +41,10 @@ jobs:
         run: npm ci
 
       - name: Web derlemesi
+        # Google ile giriş (Android): Google Cloud "Web application" OAuth istemci kimliği. Gizli değildir;
+        # GitHub → Settings → Secrets and variables → Actions → Variables altına eklenir. Yoksa düğme gizlenir.
+        env:
+          VITE_GOOGLE_WEB_CLIENT_ID: ${{ vars.VITE_GOOGLE_WEB_CLIENT_ID }}
         run: npm run build
 
       - name: Android projesi (simge, açılış ekranı, izinler, sürüm)

@@ -133,6 +133,21 @@ GitHub → **Actions** → "Android uygulaması" → **Run workflow** ile elle d
 
 ---
 
+## 3c. Google ve Apple ile giriş: derleme ayarları (7 Aralık 2026)
+
+Uygulamadaki "Google ile devam et" ve "Apple ile devam et" düğmeleri telefonun kendi giriş penceresini açar (`@capgo/capacitor-social-login`). Derlemede iki **gizli olmayan** değer gerekir. Panel ayarları için: `YAYINLAMA-REHBERI.md` → 7 Aralık 2026 bölümü.
+
+| Değişken | Nerede gerekli | Nereden |
+|---|---|---|
+| `VITE_GOOGLE_IOS_CLIENT_ID` | iOS (Google girişi + URL şeması) | Google Cloud → Credentials → iOS istemcisi |
+| `VITE_GOOGLE_WEB_CLIENT_ID` | Android (Google girişi) | Google Cloud → Credentials → Web istemcisi |
+
+- **iOS:** `VITE_GOOGLE_IOS_CLIENT_ID=… npm run ios`. Değer yoksa Apple ile giriş çalışır, Google düğmesi gizlenir.
+- **Android (GitHub Actions):** depo → Settings → Secrets and variables → Actions → **Variables** → `VITE_GOOGLE_WEB_CLIENT_ID`. Android'de Apple ile giriş sunulmaz; Apple'ın Android için yerel girişi yok.
+- Düğmeler ayrıca Supabase'te sağlayıcı açılana kadar görünmez. Uygulama bunu açılışta sunucuya sorar.
+
+---
+
 ## 4. Simge ve açılış ekranı
 
 Android'de bu adım `scripts/android-prepare.mjs` ile kendiliğinden yapılır. `assets/` klasöründe sitedeki logodan üretilmiş 1024×1024 `icon.png`, 2732×2732 `splash.png` (açık zemin `#f8f7f3`) ve `splash-dark.png` (koyu tema) var. Değiştirmek için bu dosyaları aynı boyutta yenileriyle değiştir.

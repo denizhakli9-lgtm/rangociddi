@@ -1,0 +1,30 @@
+#!/bin/bash
+# Rango – taklit (mock) Supabase ile tarayıcı senaryoları (7 Aralık 2026 özellikleri).
+# Gerçek sunucuya, PayTR'ye, Google'a veya Apple'a bağlanmaz; tüm Supabase istekleri Playwright ile yanıtlanır.
+#
+# Gerekenler: Node 20+, Playwright ve Chromium (bir kere: `npm i -g playwright && npx playwright install chromium`).
+# Kullanım (proje klasöründe): bash tests/e2e/run_all.sh
+# Ekran görüntüleri tests/e2e/shots/ altına yazılır (depoya eklenmez).
+set -u
+DIR=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(cd "$DIR/../.." && pwd)
+PORT=5199
+mkdir -p "$DIR/shots"
+
+# Geliştirme sunucusu: sahte Supabase adresi ve anahtarı ile (gerçek projeye istek gitmez).
+(cd "$ROOT" && VITE_SUPABASE_URL=https://mock.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_dummykey123 \
+  npx vite --port $PORT --strictPort >"$DIR/shots/vite.log" 2>&1) &
+VITE_PID=$!
+trap 'pkill -P $VITE_PID 2>/dev/null; kill $VITE_PID 2>/dev/null' EXIT
+for _ in $(seq 1 60); do curl -s -o /dev/null "http://localhost:$PORT/" && break; sleep 1; done
+
+# Playwright genel (global) kuruluysa da bulunsun.
+export NODE_PATH="${NODE_PATH:-}:$(npm root -g)"
+rc=0
+for s in s1_campaign_booking s1b_variants s2_search_bulk s3_chat s4_social; do
+  echo "== $s"
+  timeout 180 node "$DIR/$s.cjs" 2>&1 | grep -v "^\s*'\|^\s*at \|Warning: React" || true
+  [ "${PIPESTATUS[0]}" = 0 ] || rc=1
+done
+echo "exit=$rc"
+exit $rc

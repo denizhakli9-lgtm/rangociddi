@@ -13,6 +13,44 @@ Apple incelemesi genelde 1–2 gün.
 
 ---
 
+## Yeni sürüm: Google/Apple ile giriş, kampanyalar, kategoriler, ödeme sonrası mesajlaşma (7 Aralık 2026)
+
+Bu sürüm **yeni bir derleme ister**, çünkü uygulamaya yerel giriş eklentisi (`@capgo/capacitor-social-login`) ve Sign in with Apple yetkisi eklendi. Eski sürüm yeni sunucuyla çalışmaya devam eder.
+
+**Göndermeden önce, sırayla:**
+1. `YAYINLAMA-REHBERI.md` → "Kampanyalar, hizmet kategorileri, ödeme sonrası mesajlaşma, Google/Apple ile giriş (7 Aralık 2026)" bölümündeki veritabanı, Edge Function ve **Apple, Google, Supabase panel ayarlarını** tamamla.
+2. Mac'te:
+   ```bash
+   git pull && npm ci
+   VITE_GOOGLE_IOS_CLIENT_ID=<Google iOS istemci kimliği> IOS_BUILD_NUMBER=<öncekinden büyük> npm run ios
+   ```
+   `npm run ios`, `Info.plist` içine Google URL şemasını yazar, `App.entitlements` dosyasını bağlar ve eklentiyi Swift Package Manager ile ekler.
+3. Xcode → App target → **Signing & Capabilities**: listede **Sign in with Apple** görünmeli. Görünmüyorsa "+ Capability" ile ekle.
+4. Gerçek iPhone'da dene:
+   - Apple ile kayıt ol ("E-postamı gizle" seçeneğiyle de dene), çıkış yap, tekrar gir. Aynı hesap ve randevular görünmeli.
+   - Aynısını Google ile dene.
+   - Randevu sırasında girişe yönlendirildiğinde aynı hizmete ve adıma dönmeli.
+   - Hesabı sil. Ayarlar → Apple Kimliği → Apple ile Giriş listesinden Rango kalkmalı.
+5. Değişen `ios/App/App/Info.plist`, `project.pbxproj`, `App.entitlements` ve `CapApp-SPM/Package.swift` dosyalarını commit et. Gerçek istemci kimliği gizli değildir; Info.plist'te kalabilir.
+
+**Apple kuralları:**
+- **4.8 (Login Services):** Google ile girişin yanında Apple ile giriş de sunuluyor. Apple düğmesi Apple'ın renk ve logo kurallarına uygun (açık temada siyah, koyu temada beyaz) ve Google'dan önce. E-postayı gizleme desteklenir; ek form istenmez.
+- **5.1.1(v) (hesap silme):** Apple ile açılmış hesap silinince Apple yetkisi sunucudan iptal edilir (`apple-revoke`).
+- **App Privacy:** yeni veri türü yok. Google/Apple'dan yalnızca ad ve e-posta alınır; bunlar zaten "Contact Info → Name, Email Address" altında beyan edildi. Kampanya ve mesaj verisi mevcut "Purchase History" ve "Emails or Text Messages" kalemlerine girer. Formu değiştirmen gerekmez.
+
+**Inceleme notlarına (Notes) ekle** (İngilizce):
+```
+New in this version:
+- Sign in with Apple and Google for customers ("Apple ile devam et" / "Google ile devam et" on the sign-in screen).
+  Hide My Email is supported. Deleting an account that signed in with Apple revokes the Apple token.
+- Campaigns (discounts) shown per service on the salon page and in the payment summary.
+- Chat with the salon opens after the deposit is paid: Randevularım > booking > "İşletmeye mesaj gönder".
+  The existing demo booking already has an open chat; the demo salon takes no deposit, so new demo
+  bookings do not open a new chat.
+```
+
+---
+
 ## Adım 1 – Apple Developer Program üyeliği (hemen başlat, onay bekletir)
 
 **Bireysel mi, şirket mi?**

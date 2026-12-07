@@ -54,6 +54,10 @@ export interface Business {
   name: string;
   slug: string;
   description: string;
+  /**
+   * Registered contact of the business. NOT loaded by BUSINESS_LIST_COLUMNS / PUBLIC_BUSINESS_COLUMNS:
+   * panels read it with fetchBusinessContact() and customers never receive it.
+   */
   phone: string | null;
   email: string | null;
   address: string;
@@ -89,6 +93,91 @@ export interface Service {
   duration_minutes: number;
   is_active: boolean;
   sort_order: number;
+  /** Business-defined service category (20261207100000). Undefined before that migration; null = uncategorised. */
+  category_id?: string | null;
+}
+
+/** A business's own service heading (not the platform business category). */
+export interface ServiceCategory {
+  id: string;
+  business_id: string;
+  name: string;
+  sort_order: number;
+  created_at: string;
+}
+
+/** One row of the business_service_prices RPC: server-computed price after the single best campaign. */
+export interface ServicePrice {
+  service_id: string;
+  list_price: number;
+  discount_amount: number;
+  final_price: number;
+  campaign_id: string | null;
+  campaign_name: string | null;
+  campaign_ends_at: string | null;
+  discount_type: DiscountType | null;
+  discount_value: number | null;
+  funded_by: CampaignOwnerType | null;
+}
+
+export type DiscountType = 'percentage' | 'fixed';
+export type CampaignOwnerType = 'business' | 'platform';
+export type CampaignScope = 'business' | 'selected' | 'platform';
+export type CampaignServiceScope = 'all' | 'category' | 'services';
+
+export interface Campaign {
+  id: string;
+  name: string;
+  owner_type: CampaignOwnerType;
+  scope: CampaignScope;
+  business_id: string | null;
+  discount_type: DiscountType;
+  discount_value: number;
+  service_scope: CampaignServiceScope;
+  service_category_id: string | null;
+  starts_at: string;
+  ends_at: string;
+  status: 'active' | 'stopped';
+  stopped_at: string | null;
+  created_at: string;
+  updated_at: string;
+  campaign_businesses?: { business_id: string }[];
+  campaign_services?: { service_id: string }[];
+}
+
+/** Derived display state of a campaign. */
+export type CampaignState = 'scheduled' | 'active' | 'ended' | 'stopped';
+
+/** Result of prepare_payment / the price-changed answer of paytr-token. */
+export interface PaymentQuote {
+  changed: boolean;
+  status: AppointmentStatus;
+  list_price: number;
+  discount_amount: number;
+  service_fee: number;
+  total_price: number;
+  deposit_amount: number;
+  remaining_amount: number;
+  campaign_name: string | null;
+}
+
+/** appointment_chat_info RPC. Never contains the business phone or e-mail. */
+export interface AppointmentChatInfo {
+  appointment_id: string;
+  booking_code: string;
+  role: 'customer' | 'business';
+  title: string;
+  business_name: string;
+  business_slug: string;
+  business_logo_url: string | null;
+  service_name: string;
+  employee_name: string;
+  starts_at: string;
+  ends_at: string;
+  status: AppointmentStatus;
+  conversation_open: boolean;
+  can_send: boolean;
+  unread: number;
 }
 
 export interface Employee {
@@ -156,6 +245,18 @@ export interface Appointment {
    * Undefined before the 20261124150000 migration runs.
    */
   approved_at?: string | null;
+  /**
+   * Campaign snapshot taken when the booking was made / paid (20261207110000). total_price,
+   * deposit_amount and remaining_amount are already the discounted, payable amounts.
+   * list_price is null on older bookings: use total_price + discount_amount (see priceBreakdown()).
+   */
+  list_price?: number | null;
+  discount_amount?: number;
+  campaign_id?: string | null;
+  campaign_name?: string | null;
+  campaign_funded_by?: CampaignOwnerType | null;
+  /** Rango service fee charged to the customer: 0 today, kept as its own line in the summary. */
+  service_fee?: number;
   created_at: string;
   businesses?: Pick<Business, 'id' | 'name' | 'slug' | 'cover_url' | 'address' | 'district' | 'city' | 'latitude' | 'longitude' | 'cancellation_hours'> & Partial<Pick<Business, 'owner_id' | 'phone' | 'auto_confirm'>> | null;
   profiles?: Pick<Profile, 'full_name' | 'phone' | 'email' | 'gender'> | null;
@@ -228,6 +329,9 @@ export interface CommissionRecord {
   commission_amount: number;
   status: CommissionStatus;
   created_at: string;
+  /** Rango-funded campaign discount owed to the business (never deducted automatically). */
+  platform_discount_amount?: number;
+  platform_discount_status?: 'none' | 'pending' | 'settled';
 }
 
 export interface PayoutAccount {

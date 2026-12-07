@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { CalendarDays, CalendarX2, Clock, CreditCard, MapPin, MessageCircle, RefreshCw, Repeat, Star, XCircle } from 'lucide-react';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { CalendarDays, CalendarX2, ChevronRight, Clock, CreditCard, MapPin, MessageCircle, RefreshCw, Repeat, Star, XCircle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { fetchSettings } from '@/lib/api';
 import { useAsync } from '@/lib/useAsync';
@@ -16,20 +16,32 @@ import type { Appointment } from '@/lib/types';
 import { DirectionsButton } from '@/components/DirectionsSheet';
 import { CancelModal, RescheduleModal, ReviewModal } from './AppointmentModals';
 import { tx } from '@/i18n/locale';
-import { AppointmentChat } from '@/components/AppointmentChat';
-import { canMessage, fetchUnreadMessageCounts, hasChat } from '@/lib/appointmentMessages';
+import { canMessage, hasChat, useUnreadCounts } from '@/lib/appointmentMessages';
 
 type Tab = 'upcoming' | 'past';
 const ACTIVE = ['pending_payment', 'pending_approval', 'confirmed'];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * Message notifications link to /randevularim?randevu=<id>&mesaj=1 (older app versions ignore the
+ * query and show this list); here they lead to the booking's detail page with the chat open.
+ */
 export default function Appointments() {
+  const [params] = useSearchParams();
+  const target = params.get('randevu');
+  if (target && UUID.test(target)) {
+    return <Navigate to={`/randevularim/${target}${params.get('mesaj') === '1' ? '?mesaj=1' : ''}`} replace />;
+  }
+  return <AppointmentList />;
+}
+
+function AppointmentList() {
   const { profile } = useAuth();
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>('upcoming');
   const [cancelling, setCancelling] = useState<Appointment | null>(null);
   const [rescheduling, setRescheduling] = useState<Appointment | null>(null);
   const [reviewing, setReviewing] = useState<Appointment | null>(null);
-  const [chatOpen, setChatOpen] = useState<string | null>(null);
 
   const { data, loading, error, reload } = useAsync(async () => {
     const [{ data: rows, error: err }, settings] = await Promise.all([
@@ -45,7 +57,15 @@ export default function Appointments() {
     return { rows: (rows ?? []) as Appointment[], settings };
   }, [profile?.id]);
   const settings = data?.settings ?? null;
-  const unread = useAsync(() => fetchUnreadMessageCounts('customer'), [profile?.id]);
+  const { counts: unread } = useUnreadCounts('customer');
+  // Bookings with a conversation (opened by the server after a verified deposit payment).
+  // Null on an older backend without the table: then any paid booking may have one.
+  const conversations = useAsync(async () => {
+    const { data: rows, error: err } = await supabase.from('appointment_conversations').select('appointment_id').eq('customer_id', profile!.id);
+    if (err) return null;
+    return new Set(((rows ?? []) as { appointment_id: string }[]).map((r) => r.appointment_id));
+  }, [profile?.id]);
+  const hasConversation = (a: Appointment) => (conversations.data ? conversations.data.has(a.id) : hasChat(a));
 
   const { upcoming, past } = useMemo(() => {
     const now = Date.now();
@@ -103,7 +123,8 @@ export default function Appointments() {
                 && (settings ? a.reschedule_count < settings.max_reschedules : true);
               return (
                 <article key={a.id} style={{ animationDelay: `${i * 40}ms` }} className="card animate-fade-up overflow-hidden transition hover:border-white/30">
-                  <div className="flex gap-4 p-4 sm:p-5">
+                  {/* The whole upper part opens the booking's detail page; the business name keeps its own link. */}
+                  <div className="relative flex gap-4 p-4 sm:p-5">
                     <div className="flex w-16 shrink-0 flex-col items-center justify-center rounded-xl border border-line bg-gold-500/5 py-2 text-center">
                       <span className="text-[10px] uppercase tracking-wider text-gold-500">{formatDate(a.starts_at, { month: 'short' })}</span>
                       <span className="text-xl font-semibold tracking-tight leading-none text-white">{formatDate(a.starts_at, { day: 'numeric' })}</span>
@@ -111,10 +132,15 @@ export default function Appointments() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-start justify-between gap-2">
-                        <Link to={`/i/${a.businesses?.slug ?? ''}`} className="text-base font-semibold text-white hover:text-gold-300">{a.businesses?.name}</Link>
+                        <Link to={`/i/${a.businesses?.slug ?? ''}`} className="relative z-10 text-base font-semibold text-white hover:text-gold-300">{a.businesses?.name}</Link>
                         {expiredHold ? <Badge tone="neutral">{tx('Ödeme süresi doldu', 'Payment time ran out')}</Badge> : <AppointmentStatusBadge status={a.status} />}
                       </div>
-                      <p className="mt-1 text-sm text-mist">{a.service_name} · {a.employee_name}</p>
+                      <Link
+                        to={`/randevularim/${a.id}`}
+                        className="mt-1 block text-sm text-mist after:absolute after:inset-0 after:content-[''] hover:text-white"
+                      >
+                        {a.service_name} · {a.employee_name}
+                      </Link>
                       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-mist-2">
                         <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{formatTime(a.starts_at)}</span>
                         <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{a.businesses?.district}</span>
@@ -151,17 +177,16 @@ export default function Appointments() {
                     {ACTIVE.includes(a.status) && !expiredHold && tab === 'upcoming' && (
                       <Button size="sm" variant="ghost" icon={<XCircle className="h-3.5 w-3.5" />} onClick={() => setCancelling(a)}>{tx('İptal et', 'Cancel')}</Button>
                     )}
-                    {hasChat(a) && (canMessage(a) || (unread.data?.get(a.id) ?? 0) > 0 || chatOpen === a.id) && (
+                    {hasConversation(a) && (canMessage(a) || (unread.get(a.id) ?? 0) > 0) && (
                       <Button
                         size="sm"
-                        variant={chatOpen === a.id ? 'outline' : 'dark'}
+                        variant="dark"
                         icon={<MessageCircle className="h-3.5 w-3.5" />}
-                        aria-expanded={chatOpen === a.id}
-                        onClick={() => setChatOpen(chatOpen === a.id ? null : a.id)}
+                        onClick={() => navigate(`/randevularim/${a.id}?mesaj=1`)}
                       >
                         {tx('Mesajlar', 'Messages')}
-                        {(unread.data?.get(a.id) ?? 0) > 0 && (
-                          <span className="ml-1 rounded-full bg-gold-500 px-1.5 text-[10px] font-bold text-ink">{unread.data?.get(a.id)}</span>
+                        {(unread.get(a.id) ?? 0) > 0 && (
+                          <span className="ml-1 rounded-full bg-gold-500 px-1.5 text-[10px] font-bold text-ink">{unread.get(a.id)}</span>
                         )}
                       </Button>
                     )}
@@ -171,18 +196,13 @@ export default function Appointments() {
                     {tab === 'past' && a.businesses?.slug && !demo && (
                       <Button size="sm" variant="ghost" icon={<Repeat className="h-3.5 w-3.5" />} onClick={() => navigate(`/i/${a.businesses!.slug}/randevu${a.service_id ? `?hizmet=${a.service_id}` : ''}`)}>{tx('Tekrar randevu al', 'Book again')}</Button>
                     )}
+                    <Link
+                      to={`/randevularim/${a.id}`}
+                      className="ml-auto inline-flex h-9 items-center gap-1 rounded-xl px-2 text-xs text-mist transition hover:text-white"
+                    >
+                      {tx('Randevu detayı', 'Booking details')} <ChevronRight className="h-3.5 w-3.5" />
+                    </Link>
                   </div>
-                  {chatOpen === a.id && (
-                    <div className="border-t border-line p-3 sm:p-4">
-                      <AppointmentChat
-                        appointmentId={a.id}
-                        role="customer"
-                        canSend={canMessage(a)}
-                        otherName={a.businesses?.name ?? tx('İşletme', 'Business')}
-                        onRead={unread.reload}
-                      />
-                    </div>
-                  )}
                 </article>
               );
             })}

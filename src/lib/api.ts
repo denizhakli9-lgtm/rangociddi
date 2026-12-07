@@ -1,11 +1,25 @@
 import { supabase, MEDIA_BUCKET } from '@/lib/supabase';
-import type { Business, Category, Employee, PlatformSettings, ReportReason, ReportTargetType, Review, Service, Slot, WorkingHours } from '@/lib/types';
+import type { Business, Category, Employee, PlatformSettings, ReportReason, ReportTargetType, Review, Service, ServiceCategory, Slot, WorkingHours } from '@/lib/types';
 import { PUBLIC_BUSINESS_FIELDS, PUBLIC_REVIEW_FIELDS } from '@/lib/seo/queries';
 import { withoutAppSamples } from '@/lib/demo';
+import { fetchServiceCategories } from '@/lib/serviceCategories';
 
-/** Keep owner_id: isDemoBusiness() (src/lib/demo.ts) uses owner_id === null to mark seeded sample businesses. */
+/**
+ * Keep owner_id: isDemoBusiness() (src/lib/demo.ts) uses owner_id === null to mark seeded sample businesses.
+ * phone and email are NOT selected here any more: panels that show or edit them read them with
+ * fetchBusinessContact() (RPC business_private_contact), so the column grant on businesses.phone/email
+ * can later be revoked from customers (supabase/bekleyen/hide_business_phone_from_customers.sql).
+ */
 export const BUSINESS_LIST_COLUMNS =
-  'id, owner_id, category_id, extra_category_ids, name, slug, description, address, district, city, latitude, longitude, logo_url, cover_url, gallery, gender_focus, deposit_type, deposit_value, cancellation_hours, auto_confirm, status, is_verified, is_featured, rating_avg, review_count, booking_count, min_price, created_at, phone, email, categories(name, slug, icon)';
+  'id, owner_id, category_id, extra_category_ids, name, slug, description, address, district, city, latitude, longitude, logo_url, cover_url, gallery, gender_focus, deposit_type, deposit_value, cancellation_hours, auto_confirm, status, is_verified, is_featured, rating_avg, review_count, booking_count, min_price, created_at, categories(name, slug, icon)';
+
+/** A business's registered phone and e-mail, for its owner, admins and its field agent only. */
+export async function fetchBusinessContact(businessId: string): Promise<{ phone: string | null; email: string | null }> {
+  const { data, error } = await supabase.rpc('business_private_contact', { p_business: businessId });
+  if (error) throw error;
+  const row = (Array.isArray(data) ? data[0] : data) as { phone: string | null; email: string | null } | undefined;
+  return { phone: row?.phone ?? null, email: row?.email ?? null };
+}
 
 /**
  * What customers and visitors get: the same, minus the business's phone and e-mail.
@@ -106,6 +120,8 @@ export interface BusinessDetail {
   services: Service[];
   employees: Employee[];
   hours: WorkingHours[];
+  /** The business's own service headings in display order; empty when it has none (flat service list). */
+  categories: ServiceCategory[];
 }
 
 export async function fetchBusinessDetail(slug: string): Promise<BusinessDetail | null> {
@@ -113,10 +129,15 @@ export async function fetchBusinessDetail(slug: string): Promise<BusinessDetail 
   if (error) throw error;
   if (!business) return null;
   const b = business as unknown as Business;
-  const [services, employees, hours] = await Promise.all([
+  const [services, employees, hours, categories] = await Promise.all([
     supabase.from('services').select('*').eq('business_id', b.id).eq('is_active', true).order('sort_order'),
     supabase.from('employees').select('*, employee_services(service_id)').eq('business_id', b.id).eq('is_active', true).order('sort_order'),
     supabase.from('working_hours').select('*').eq('business_id', b.id).order('weekday'),
+    // Headings are optional: if they cannot be read the profile shows the flat list as before.
+    fetchServiceCategories(b.id).catch((err: unknown) => {
+      console.error(err);
+      return [] as ServiceCategory[];
+    }),
   ]);
   if (services.error) throw services.error;
   if (employees.error) throw employees.error;
@@ -126,6 +147,7 @@ export async function fetchBusinessDetail(slug: string): Promise<BusinessDetail 
     services: (services.data ?? []) as Service[],
     employees: (employees.data ?? []) as Employee[],
     hours: (hours.data ?? []) as WorkingHours[],
+    categories,
   };
 }
 

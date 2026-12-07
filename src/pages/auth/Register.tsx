@@ -14,6 +14,7 @@ import type { Gender } from '@/lib/types';
 import { AuthShell } from './AuthShell';
 import { newTabClick, publicUrl } from '@/lib/platform';
 import { chosenLocale, tx } from '@/i18n/locale';
+import { SocialLoginButtons } from '@/components/SocialLoginButtons';
 
 type AccountType = 'customer' | 'business';
 /** How a business owner signs up; customers always use e-mail (payments need a real address). */
@@ -169,6 +170,10 @@ export default function Register() {
     else navigate(safe ?? '/kesfet', { replace: true });
   };
 
+  // Keeps the return path (e.g. the booking being made) when switching to the login page.
+  const sonra = safeInternalPath(params.get('sonra'));
+  const loginPath = `/giris${sonra ? `?sonra=${encodeURIComponent(sonra)}` : ''}`;
+
   const types: { value: AccountType; title: string; text: string; icon: typeof User }[] = [
     { value: 'customer', title: tx('Müşteri', 'Customer'), text: tx('Randevu almak istiyorum', 'I want to book appointments'), icon: User },
     { value: 'business', title: tx('İşletme', 'Business'), text: tx('Salonumu listelemek istiyorum', 'I want to list my salon'), icon: Store },
@@ -225,6 +230,19 @@ export default function Register() {
             </li>
           ))}
         </ol>
+      )}
+
+      {/* Google / Apple create customer accounts only; business owners always use the form. */}
+      {type === 'customer' && (
+        <SocialLoginButtons
+          next={sonra}
+          onSignedIn={(path) => navigate(path, { replace: true })}
+          // The e-mail already has an account: the login page asks for its password, then links.
+          onLinkRequired={() => navigate(loginPath, { replace: true })}
+          onError={setFormError}
+          divider={tx('veya e-postayla kaydolun', 'or sign up with email')}
+          className="mb-6"
+        />
       )}
 
       <form onSubmit={submit} className="space-y-4" noValidate>
@@ -341,7 +359,7 @@ export default function Register() {
       </form>
       <p className="mt-8 text-center text-sm text-mist">
         {tx('Zaten hesabınız var mı?', 'Already have an account?')}{' '}
-        <Link to="/giris" className="font-semibold text-gold-400 hover:text-gold-300">{tx('Giriş yapın', 'Sign in')}</Link>
+        <Link to={loginPath} className="font-semibold text-gold-400 hover:text-gold-300">{tx('Giriş yapın', 'Sign in')}</Link>
       </p>
     </AuthShell>
   );

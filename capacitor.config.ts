@@ -41,6 +41,18 @@ const config: CapacitorConfig = {
       overlaysWebView: true,
       style: 'LIGHT',
     },
+    // "Google ile devam et" / "Apple ile devam et" (@capgo/capacitor-social-login, src/lib/socialAuth.ts).
+    // Yalnızca kullanılan sağlayıcılar pakete girer; Facebook ve X (Twitter) SDK'ları eklenmez
+    // (`npx cap sync` bu ayara göre eklentinin Package.swift ve Gradle bağımlılıklarını düzenler).
+    SocialLogin: {
+      providers: {
+        google: true,
+        apple: true,
+        facebook: false,
+        twitter: false,
+      },
+      logLevel: 1,
+    },
   },
 };
 

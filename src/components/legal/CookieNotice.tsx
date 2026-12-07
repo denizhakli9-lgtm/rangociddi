@@ -38,7 +38,7 @@ export function CookieNotice() {
       role="region"
       data-cookie-notice
       aria-label={tx('Çerez bilgilendirmesi', 'Cookie notice')}
-      className="fixed inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] z-[80] animate-fade-up rounded-xl border border-line bg-coal p-4 shadow-pop md:inset-x-auto md:bottom-[calc(1.25rem+env(safe-area-inset-bottom))] md:left-5 md:max-w-sm [body:has([data-booking-bar])_&]:bottom-[calc(156px+env(safe-area-inset-bottom))] lg:[body:has([data-booking-bar])_&]:bottom-[calc(1.25rem+env(safe-area-inset-bottom))]"
+      className="fixed inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] z-[80] animate-fade-up rounded-xl border border-line bg-coal p-4 shadow-pop md:inset-x-auto md:bottom-[calc(1.25rem+env(safe-area-inset-bottom))] md:left-5 md:max-w-sm [body:has([data-booking-bar])_&]:bottom-[calc(156px+env(safe-area-inset-bottom))] lg:[body:has([data-booking-bar])_&]:bottom-[calc(1.25rem+env(safe-area-inset-bottom))] [body:has([data-bulk-bar])_&]:hidden"
     >
       <div className="flex items-end gap-4 md:flex-col md:items-start md:gap-3">
         <p className="flex-1 text-xs leading-relaxed text-mist">

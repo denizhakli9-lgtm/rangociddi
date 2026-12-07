@@ -33,3 +33,4 @@ ios/App/Pods
 ios/App/App/public
 android/app/src/main/assets/public
 seo-changed.txt
+tests/e2e/shots/

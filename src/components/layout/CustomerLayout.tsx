@@ -10,6 +10,7 @@ import { LanguageToggle } from '@/components/ui/LanguageToggle';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUserLocation } from '@/contexts/LocationContext';
 import { useUnreadCount } from '@/lib/useUnreadCount';
+import { useUnreadCounts } from '@/lib/appointmentMessages';
 import { useT } from '@/i18n/I18nProvider';
 import { useHomePath } from '@/lib/homePath';
 import { tx } from '@/i18n/locale';
@@ -23,6 +24,17 @@ export function CustomerLayout() {
   const { session, profile } = useAuth();
   const { location } = useUserLocation();
   const unread = useUnreadCount();
+  // Unread booking messages, shown on "Randevularım" (customers only).
+  const { counts: messageCounts } = useUnreadCounts('customer', !!session && profile?.role === 'customer');
+  const unreadMessages = Array.from(messageCounts.values()).reduce((sum, n) => sum + n, 0);
+  const messagesBadge = unreadMessages > 0 ? (
+    <span
+      className="flex h-4 min-w-4 items-center justify-center rounded-full bg-gold-500 px-1 text-[10px] font-semibold leading-none text-ink"
+      aria-label={tx(`${unreadMessages} okunmamış mesaj`, `${unreadMessages} unread messages`)}
+    >
+      {unreadMessages > 9 ? '9+' : unreadMessages}
+    </span>
+  ) : null;
 
   const tabs = [
     { to: homePath, label: t.nav.home, icon: Compass },
@@ -65,6 +77,7 @@ export function CustomerLayout() {
                 }}
               >
                 {item.label}
+                {item.to === '/randevularim' && messagesBadge && <span className="ml-1.5">{messagesBadge}</span>}
               </NavLink>
             ))}
           </nav>
@@ -124,7 +137,10 @@ export function CustomerLayout() {
             >
               {({ isActive }) => (
                 <>
-                  <Icon className="h-[21px] w-[21px]" strokeWidth={isActive || (to === homePath && isHome) ? 2 : 1.6} />
+                  <span className="relative">
+                    <Icon className="h-[21px] w-[21px]" strokeWidth={isActive || (to === homePath && isHome) ? 2 : 1.6} />
+                    {to === '/randevularim' && messagesBadge && <span className="absolute -right-2.5 -top-1.5">{messagesBadge}</span>}
+                  </span>
                   {label}
                 </>
               )}

@@ -1,0 +1,598 @@
+import { Capacitor } from '@capacitor/core';
+import type { Session } from '@supabase/supabase-js';
+import { supabase } from '@/lib/supabase';
+import { invokeEdge } from '@/lib/functions';
+import { friendlyError } from '@/lib/errors';
+import { LEGAL_VERSIONS } from '@/lib/legal';
+import { fetchFieldAgentMe } from '@/lib/fieldAgent';
+import { homePathFor } from '@/contexts/AuthContext';
+import { chosenLocale, tx } from '@/i18n/locale';
+import type { Profile } from '@/lib/types';
+
+/**
+ * "Google ile devam et" / "Apple ile devam et" for customers.
+ *
+ * Website: Supabase's redirect flow (signInWithOAuth, Apple's official web flow through Supabase). The page
+ * leaves for the provider and comes back to /giris with the session in the URL hash; the return path and
+ * what was being done are kept in sessionStorage (PENDING_KEY) because the redirect URL is a fixed
+ * /giris (it must match Supabase's Redirect URLs list exactly).
+ *
+ * App: native sheets through @capgo/capacitor-social-login (Sign in with Apple via AuthenticationServices,
+ * Google Sign-In on iOS, Credential Manager on Android), then supabase.auth.signInWithIdToken. A random raw
+ * nonce stays here; the provider gets its SHA-256 (hex) and Supabase checks that hash against the token.
+ * Android offers Google only: Sign in with Apple has no native API there and the plugin's Android flow needs
+ * a redirect server and a way back into the app that Rango does not have (no App Links). Apple users can
+ * still sign in on Android with a password set through "Şifremi unuttum".
+ *
+ * The first successful sign-in creates a customer account (handle_new_user). Signing in with a Google or
+ * Apple account whose e-mail already belongs to a password account is refused by the database
+ * (VEYRA_IDENTITY_LINK_REQUIRED, see 20261207130000_social_login.sql): the person signs in with the password
+ * first, and only then is the identity linked (begin_identity_link + linkIdentity). Never silently.
+ */
+
+export type SocialProvider = 'google' | 'apple';
+
+export const PROVIDER_NAMES: Record<SocialProvider, string> = { google: 'Google', apple: 'Apple' };
+
+const PLATFORM = Capacitor.getPlatform();
+const NATIVE = PLATFORM === 'ios' || PLATFORM === 'android';
+const env = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+/** Google OAuth "Web application" client: audience of Android ID tokens and Supabase's Google Client ID. */
+const GOOGLE_WEB_CLIENT_ID = env(import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID);
+/** Google OAuth "iOS" client for bundle tr.com.rango.app (its reversed form is the app's URL scheme). */
+const GOOGLE_IOS_CLIENT_ID = env(import.meta.env.VITE_GOOGLE_IOS_CLIENT_ID);
+/** capacitor.config.ts appId: the audience of native Sign in with Apple tokens and the Apple client id. */
+const APPLE_BUNDLE_ID = 'tr.com.rango.app';
+
+/** Providers this build can offer at all, before asking Supabase which ones are switched on. */
+function buildProviders(): SocialProvider[] {
+  if (!NATIVE) return ['apple', 'google'];
+  if (!Capacitor.isPluginAvailable('SocialLogin')) return [];
+  if (PLATFORM === 'ios') return GOOGLE_IOS_CLIENT_ID ? ['apple', 'google'] : ['apple'];
+  return GOOGLE_WEB_CLIENT_ID ? ['google'] : [];
+}
+
+// ------------------------------------------------------------------ Which providers are enabled
+const ENABLED_KEY = 'rango.social-providers';
+let enabledRequest: Promise<SocialProvider[]> | null = null;
+
+function storedEnabled(): SocialProvider[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(ENABLED_KEY) ?? '[]') as unknown;
+    return Array.isArray(list) ? list.filter((p): p is SocialProvider => p === 'google' || p === 'apple') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Last known answer (shown at once, so the buttons do not pop in on every visit). */
+export function cachedSocialProviders(): SocialProvider[] {
+  const enabled = storedEnabled();
+  return buildProviders().filter((p) => enabled.includes(p));
+}
+
+/**
+ * Providers shown on this device: offered by this build and switched on in Supabase (Auth → Providers).
+ * Read from Auth's public settings, so the buttons only appear once the dashboard set-up is done.
+ */
+export function loadSocialProviders(): Promise<SocialProvider[]> {
+  enabledRequest ??= (async () => {
+    const base = String(import.meta.env.VITE_SUPABASE_URL ?? '').replace(/\/+$/, '');
+    const key = String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '');
+    const res = await fetch(`${base}/auth/v1/settings`, { headers: { apikey: key } });
+    if (!res.ok) throw new Error(`auth settings ${res.status}`);
+    const json = (await res.json()) as { external?: Record<string, unknown> };
+    const enabled = (['apple', 'google'] as const).filter((p) => json.external?.[p] === true);
+    try {
+      localStorage.setItem(ENABLED_KEY, JSON.stringify(enabled));
+    } catch {
+      /* storage blocked */
+    }
+    return enabled;
+  })().catch(() => {
+    enabledRequest = null;
+    return storedEnabled();
+  });
+  return enabledRequest.then((enabled) => buildProviders().filter((p) => enabled.includes(p)));
+}
+
+// ------------------------------------------------------------------ Session storage records
+const PENDING_KEY = 'rango.social-pending';
+const LINK_KEY = 'rango.social-link';
+const PENDING_TTL = 15 * 60_000;
+
+/** A website redirect in flight: what to do when the browser comes back to /giris. */
+export interface PendingSocial {
+  provider: SocialProvider;
+  mode: 'signin' | 'link';
+  next: string | null;
+  at: number;
+}
+
+/** Waiting for a password sign-in, after which the provider is linked to that account. */
+export interface LinkIntent {
+  provider: SocialProvider;
+  next: string | null;
+  email: string | null;
+  at: number;
+}
+
+function readRecord<T extends { provider: unknown; at: unknown }>(key: string): T | null {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(key) ?? 'null') as T | null;
+    if (!value || (value.provider !== 'google' && value.provider !== 'apple')) return null;
+    if (typeof value.at !== 'number' || Date.now() - value.at > PENDING_TTL) {
+      sessionStorage.removeItem(key);
+      return null;
+    }
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+function writeRecord(key: string, value: unknown) {
+  try {
+    sessionStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* storage blocked: the flow still works, only the return path is lost */
+  }
+}
+
+function removeRecord(key: string) {
+  try {
+    sessionStorage.removeItem(key);
+  } catch {
+    /* storage blocked */
+  }
+}
+
+export const peekPendingSocial = () => readRecord<PendingSocial>(PENDING_KEY);
+export function takePendingSocial(): PendingSocial | null {
+  const pending = readRecord<PendingSocial>(PENDING_KEY);
+  removeRecord(PENDING_KEY);
+  return pending;
+}
+export const clearPendingSocial = () => removeRecord(PENDING_KEY);
+
+export const readLinkIntent = () => readRecord<LinkIntent>(LINK_KEY);
+export const clearLinkIntent = () => removeRecord(LINK_KEY);
+export function saveLinkIntent(provider: SocialProvider, next: string | null, email: string | null): LinkIntent {
+  const intent: LinkIntent = { provider, next, email, at: Date.now() };
+  writeRecord(LINK_KEY, intent);
+  return intent;
+}
+
+// ------------------------------------------------------------------ Errors
+/** The person closed the Google / Apple sheet. Not an error worth showing. */
+export class SocialCancelledError extends Error {
+  constructor() {
+    super('cancelled');
+    this.name = 'SocialCancelledError';
+  }
+}
+
+/** The e-mail already belongs to a password account: sign in with the password first, then link. */
+export class LinkRequiredError extends Error {
+  provider: SocialProvider;
+  email: string | null;
+  constructor(provider: SocialProvider, email: string | null) {
+    super('VEYRA_IDENTITY_LINK_REQUIRED');
+    this.name = 'LinkRequiredError';
+    this.provider = provider;
+    this.email = email;
+  }
+}
+
+function errorParts(err: unknown): { message: string; code: string; status: number } {
+  const o = (err ?? {}) as { message?: unknown; code?: unknown; status?: unknown };
+  return { message: String(o.message ?? ''), code: String(o.code ?? ''), status: Number(o.status ?? 0) };
+}
+
+/**
+ * The database trigger refuses to attach a Google/Apple identity to an existing account. Auth passes the
+ * code through only sometimes; otherwise it answers "Database error …" (HTTP 500, unexpected_failure).
+ */
+export function isLinkRequired(err: unknown): boolean {
+  const { message, code, status } = errorParts(err);
+  if (/VEYRA_IDENTITY_LINK_REQUIRED/.test(message)) return true;
+  if (/VEYRA_[A-Z]/.test(message)) return false;
+  return /database error/i.test(message) || (code === 'unexpected_failure' && status >= 500);
+}
+
+function isCancelled(err: unknown): boolean {
+  const { message, code } = errorParts(err);
+  return code === 'USER_CANCELLED' || /cancel|AuthorizationError error 1001/i.test(message);
+}
+
+/** Text for a failed link / sign-in attempt. */
+export function socialErrorMessage(err: unknown, provider: SocialProvider): string {
+  const { message, code } = errorParts(err);
+  if (/VEYRA_CUSTOMER_ONLY/.test(message)) {
+    return tx(
+      'Google ve Apple ile giriş yalnızca müşteri hesaplarında kullanılabilir. İşletme hesabınıza e-posta (veya telefon) ve şifrenizle giriş yapmaya devam edin.',
+      'Google and Apple sign-in is only available for customer accounts. Keep signing in to your business account with your email (or phone) and password.',
+    );
+  }
+  if (code === 'identity_already_exists' || /already linked|identity is already/i.test(message)) {
+    return tx(
+      `Bu ${PROVIDER_NAMES[provider]} hesabı başka bir Rango hesabına bağlı.`,
+      `This ${PROVIDER_NAMES[provider]} account is already linked to another Rango account.`,
+    );
+  }
+  if (code === 'manual_linking_disabled' || /manual linking/i.test(message)) {
+    return tx('Hesap bağlama şu anda kullanılamıyor. Lütfen daha sonra tekrar deneyin.', 'Account linking is not available right now. Please try again later.');
+  }
+  if (isLinkRequired(err)) return friendlyError({ message: 'VEYRA_IDENTITY_LINK_REQUIRED' });
+  if (/access_denied|user_cancelled/i.test(`${message} ${code}`)) {
+    return tx(`${PROVIDER_NAMES[provider]} ile giriş tamamlanmadı.`, `Signing in with ${PROVIDER_NAMES[provider]} was not completed.`);
+  }
+  return friendlyError(err);
+}
+
+// ------------------------------------------------------------------ Nonce
+function hex(bytes: Uint8Array): string {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function randomNonce(): string {
+  return hex(crypto.getRandomValues(new Uint8Array(32)));
+}
+
+/** Plain SHA-256, used only if the WebView offers no crypto.subtle (it is a secure context, so normally it does). */
+function sha256Fallback(text: string): string {
+  const frac = (x: number) => ((x - Math.floor(x)) * 2 ** 32) >>> 0;
+  const primes: number[] = [];
+  for (let n = 2; primes.length < 64; n++) if (primes.every((p) => n % p)) primes.push(n);
+  const K = primes.map((p) => frac(Math.cbrt(p)));
+  const H = primes.slice(0, 8).map((p) => frac(Math.sqrt(p)));
+  const bytes = new TextEncoder().encode(text);
+  const padded = new Uint8Array(((bytes.length + 9 + 63) >> 6) << 6);
+  padded.set(bytes);
+  padded[bytes.length] = 0x80;
+  const view = new DataView(padded.buffer);
+  const bits = bytes.length * 8;
+  view.setUint32(padded.length - 8, Math.floor(bits / 2 ** 32));
+  view.setUint32(padded.length - 4, bits >>> 0);
+  const rotr = (x: number, n: number) => (x >>> n) | (x << (32 - n));
+  const W = new Array<number>(64);
+  for (let off = 0; off < padded.length; off += 64) {
+    for (let i = 0; i < 16; i++) W[i] = view.getUint32(off + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(W[i - 15], 7) ^ rotr(W[i - 15], 18) ^ (W[i - 15] >>> 3);
+      const s1 = rotr(W[i - 2], 17) ^ rotr(W[i - 2], 19) ^ (W[i - 2] >>> 10);
+      W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + W[i]) >>> 0;
+      const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g;
+      g = f;
+      f = e;
+      e = (d + t1) >>> 0;
+      d = c;
+      c = b;
+      b = a;
+      a = (t1 + t2) >>> 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((v, i) => (H[i] = (H[i] + v) >>> 0));
+  }
+  return H.map((v) => v.toString(16).padStart(8, '0')).join('');
+}
+
+async function sha256Hex(text: string): Promise<string> {
+  try {
+    if (crypto.subtle) return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))));
+  } catch {
+    /* fall through */
+  }
+  return sha256Fallback(text);
+}
+
+/** The `email` claim of an ID token, only to pre-fill the password form (the token is verified by Supabase, not here). */
+function emailFromIdToken(token: string): string | null {
+  try {
+    const part = token.split('.')[1] ?? '';
+    const json = decodeURIComponent(
+      Array.from(atob(part.replace(/-/g, '+').replace(/_/g, '/')), (ch) => `%${ch.charCodeAt(0).toString(16).padStart(2, '0')}`).join(''),
+    );
+    const email = (JSON.parse(json) as { email?: unknown }).email;
+    return typeof email === 'string' && email.includes('@') ? email.toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+// ------------------------------------------------------------------ Native sheets
+interface NativeCredential {
+  provider: SocialProvider;
+  token: string;
+  /** Raw nonce for Supabase (the provider got its SHA-256). */
+  nonce: string;
+  accessToken?: string;
+  /** Sign in with Apple authorization code, exchanged by the apple-token function for a revocable refresh token. */
+  authorizationCode?: string;
+  givenName?: string | null;
+  familyName?: string | null;
+  email?: string | null;
+}
+
+let pluginReady: Promise<typeof import('@capgo/capacitor-social-login').SocialLogin> | null = null;
+
+function socialPlugin() {
+  pluginReady ??= (async () => {
+    const { SocialLogin } = await import('@capgo/capacitor-social-login');
+    await SocialLogin.initialize({
+      ...(PLATFORM === 'ios'
+        ? {
+            // redirectUrl '' keeps the plugin from posting the result anywhere; the authorization code is
+            // returned to JS (useProperTokenExchange) and exchanged server-side by apple-token.
+            apple: { clientId: APPLE_BUNDLE_ID, redirectUrl: '', useProperTokenExchange: true },
+            ...(GOOGLE_IOS_CLIENT_ID ? { google: { iOSClientId: GOOGLE_IOS_CLIENT_ID, mode: 'online' as const } } : {}),
+          }
+        : {}),
+      ...(PLATFORM === 'android' && GOOGLE_WEB_CLIENT_ID
+        ? {
+            // Only the ID token is needed; skipping the extra authorize step avoids a known hang on a stock
+            // BridgeActivity (plugin README).
+            google: { webClientId: GOOGLE_WEB_CLIENT_ID, mode: 'online' as const, skipAuthOnlyAuthorizationAfterSignIn: true },
+          }
+        : {}),
+    });
+    return SocialLogin;
+  })().catch((err) => {
+    pluginReady = null;
+    throw err;
+  });
+  return pluginReady;
+}
+
+async function nativeCredential(provider: SocialProvider): Promise<NativeCredential> {
+  const SocialLogin = await socialPlugin();
+  const nonce = randomNonce();
+  const hashedNonce = await sha256Hex(nonce);
+  try {
+    if (provider === 'apple') {
+      const res = await SocialLogin.login({ provider: 'apple', options: { scopes: ['email', 'name'], nonce: hashedNonce } });
+      if (res.provider !== 'apple' || !res.result.idToken) throw new Error('Apple returned no identity token');
+      const r = res.result;
+      return {
+        provider,
+        token: r.idToken as string,
+        nonce,
+        authorizationCode: r.authorizationCode || r.accessToken?.token || undefined,
+        givenName: r.profile?.givenName ?? null,
+        familyName: r.profile?.familyName ?? null,
+        email: r.profile?.email ?? null,
+      };
+    }
+    // A login with a nonce always shows the Google sheet on iOS (a restored sign-in would carry an old nonce).
+    const res = await SocialLogin.login({ provider: 'google', options: { nonce: hashedNonce } });
+    if (res.provider !== 'google' || res.result.responseType !== 'online' || !res.result.idToken) {
+      throw new Error('Google returned no ID token');
+    }
+    return {
+      provider,
+      token: res.result.idToken,
+      nonce,
+      // iOS ID tokens carry an at_hash claim, which Supabase checks against the access token.
+      accessToken: res.result.accessToken?.token || undefined,
+      email: res.result.profile?.email ?? null,
+    };
+  } catch (err) {
+    if (isCancelled(err)) throw new SocialCancelledError();
+    throw err;
+  }
+}
+
+// ------------------------------------------------------------------ Sign-in
+/** True when sign-in runs through native sheets (app), false for the website's redirect flow. */
+export const socialIsNative = NATIVE;
+
+function webReturnUrl(): string {
+  return `${window.location.origin}/giris`;
+}
+
+/** Website: leaves the page for Google / Apple. Resolves only if starting the redirect failed (then it throws). */
+export async function startWebSocialSignIn(provider: SocialProvider, next: string | null): Promise<void> {
+  writeRecord(PENDING_KEY, { provider, mode: 'signin', next, at: Date.now() } satisfies PendingSocial);
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider,
+    options: {
+      redirectTo: webReturnUrl(),
+      ...(provider === 'google' ? { queryParams: { prompt: 'select_account' } } : {}),
+    },
+  });
+  if (error) {
+    clearPendingSocial();
+    throw error;
+  }
+}
+
+export interface SocialExtras {
+  authorizationCode?: string;
+  givenName?: string | null;
+  familyName?: string | null;
+}
+
+/** App: native sheet, then a Supabase session. Throws SocialCancelledError or LinkRequiredError. */
+export async function nativeSocialSignIn(provider: SocialProvider): Promise<{ session: Session; extras: SocialExtras }> {
+  const credential = await nativeCredential(provider);
+  const { data, error } = await supabase.auth.signInWithIdToken({
+    provider,
+    token: credential.token,
+    nonce: credential.nonce,
+    ...(credential.accessToken ? { access_token: credential.accessToken } : {}),
+  });
+  if (error || !data.session) {
+    if (isLinkRequired(error)) throw new LinkRequiredError(provider, credential.email || emailFromIdToken(credential.token));
+    throw error ?? new Error('No session');
+  }
+  return { session: data.session, extras: credential };
+}
+
+/**
+ * Keeps the Apple refresh token server-side so account deletion can revoke it (App Store 5.1.1(v)).
+ * App: the authorization code is exchanged by apple-token. Website: Supabase already exchanged the code and
+ * hands the refresh token over once, in the session it returned. Best-effort: sign-in never waits on it.
+ */
+function storeAppleToken(session: Session, code: string | undefined) {
+  const body = code
+    ? { code, client_id: APPLE_BUNDLE_ID }
+    : session.provider_refresh_token
+      ? { refresh_token: session.provider_refresh_token }
+      : null;
+  if (!body) return;
+  void invokeEdge('apple-token', body).catch((err) => console.warn('apple-token failed', err));
+}
+
+/**
+ * After a Google / Apple sign-in or link: records the legal texts the person accepted by continuing (only once,
+ * like Register.tsx does at sign-up), saves the name Apple returns on the first authorisation when the
+ * profile has none, and keeps the Apple token for revocation. Returns true when the profile row changed.
+ */
+export async function finishSocialSignIn(session: Session, provider: SocialProvider, extras: SocialExtras = {}): Promise<boolean> {
+  const user = session.user;
+  if (!user.user_metadata?.terms_version) {
+    const { error } = await supabase.auth.updateUser({
+      data: {
+        terms_version: LEGAL_VERSIONS.terms,
+        privacy_notice_version: LEGAL_VERSIONS.privacy,
+        terms_accepted_at: new Date().toISOString(),
+        signup_method: provider,
+        preferred_language: chosenLocale(),
+      },
+    });
+    if (error) console.warn('recording terms acceptance failed', error);
+  }
+
+  let profileChanged = false;
+  const name = [extras.givenName, extras.familyName].map((s) => (s ?? '').trim()).filter(Boolean).join(' ').slice(0, 120);
+  if (name) {
+    const { data } = await supabase.from('profiles').select('full_name').eq('id', user.id).maybeSingle();
+    if (data && !String(data.full_name ?? '').trim()) {
+      const { error } = await supabase.from('profiles').update({ full_name: name }).eq('id', user.id);
+      if (error) console.warn('saving Apple name failed', error);
+      else profileChanged = true;
+    }
+  }
+
+  if (provider === 'apple') storeAppleToken(session, extras.authorizationCode);
+  return profileChanged;
+}
+
+/** Where to go after a social sign-in: the saved return path, else the account's home. */
+export async function socialDestination(userId: string, next: string | null): Promise<string> {
+  if (next) return next;
+  const { data: profile } = await supabase.from('profiles').select('role').eq('id', userId).maybeSingle();
+  const home = homePathFor(profile as Profile | null);
+  // Field agents have ordinary customer accounts; send them to their own panel (as Login does).
+  if (home === '/kesfet' && (await fetchFieldAgentMe().catch(() => null))) return '/saha';
+  return home;
+}
+
+// ------------------------------------------------------------------ Secure linking
+export type LinkResult = 'linked' | 'redirecting' | 'cancelled';
+
+/**
+ * Links Google / Apple to the signed-in customer account. Only ever called after the person proved the
+ * account (password sign-in, or an existing session on the profile page): begin_identity_link opens a
+ * 10-minute window in which the database accepts exactly one such identity for this account.
+ */
+export async function linkSocialProvider(provider: SocialProvider, next: string | null): Promise<LinkResult> {
+  if (!NATIVE) {
+    const { error: intentError } = await supabase.rpc('begin_identity_link', { p_provider: provider });
+    if (intentError) throw intentError;
+    writeRecord(PENDING_KEY, { provider, mode: 'link', next, at: Date.now() } satisfies PendingSocial);
+    const { error } = await supabase.auth.linkIdentity({ provider, options: { redirectTo: webReturnUrl() } });
+    if (error) {
+      clearPendingSocial();
+      throw error;
+    }
+    return 'redirecting';
+  }
+
+  // The native sheet first, so a cancelled sheet leaves no open link window behind.
+  let credential: NativeCredential;
+  try {
+    credential = await nativeCredential(provider);
+  } catch (err) {
+    if (err instanceof SocialCancelledError) return 'cancelled';
+    throw err;
+  }
+  const { error: intentError } = await supabase.rpc('begin_identity_link', { p_provider: provider });
+  if (intentError) throw intentError;
+  const { data, error } = await supabase.auth.linkIdentity({
+    provider,
+    token: credential.token,
+    nonce: credential.nonce,
+    ...(credential.accessToken ? { access_token: credential.accessToken } : {}),
+  });
+  if (error) throw error;
+  if (data.session) await finishSocialSignIn(data.session, provider, credential);
+  return 'linked';
+}
+
+/** Providers linked to the signed-in account. */
+export async function linkedSocialProviders(): Promise<SocialProvider[]> {
+  const { data, error } = await supabase.auth.getUserIdentities();
+  if (error) throw error;
+  return (data?.identities ?? [])
+    .map((i) => i.provider)
+    .filter((p): p is SocialProvider => p === 'google' || p === 'apple');
+}
+
+/**
+ * Before a customer account is deleted: revokes the stored Sign in with Apple token at Apple (App Store
+ * 5.1.1(v)). Best-effort and time-boxed; deletion goes ahead whatever happens here.
+ */
+export async function revokeAppleBeforeDeletion(): Promise<void> {
+  try {
+    const linked = await linkedSocialProviders();
+    if (!linked.includes('apple')) return;
+    await Promise.race([
+      invokeEdge('apple-revoke', {}),
+      new Promise((resolve) => setTimeout(resolve, 8000)),
+    ]);
+  } catch (err) {
+    console.warn('apple-revoke failed', err);
+  }
+}
+
+// ------------------------------------------------------------------ Website return
+/**
+ * Whether this page load is the browser coming back from Google / Apple with a session in the URL hash.
+ * Read when the module loads, before supabase-js consumes and clears the hash.
+ */
+const RETURNED_WITH_SESSION =
+  !NATIVE && typeof window !== 'undefined' && /(^#|&)access_token=/.test(window.location.hash);
+export const returnedWithSession = () => RETURNED_WITH_SESSION;
+
+// ------------------------------------------------------------------ Errors returned in the URL (website)
+export interface AuthUrlError {
+  error: string;
+  code: string;
+  message: string;
+}
+
+/** `#error=…&error_code=…&error_description=…` (or the same in the query) left by a failed OAuth return. */
+export function readAuthUrlError(): AuthUrlError | null {
+  const sources = [new URLSearchParams(window.location.hash.replace(/^#/, '')), new URLSearchParams(window.location.search)];
+  for (const p of sources) {
+    const error = p.get('error') ?? '';
+    const code = p.get('error_code') ?? '';
+    const message = p.get('error_description') ?? '';
+    if (error || code || message) return { error, code, message: message || error || code };
+  }
+  return null;
+}
+
+/** Removes the OAuth error parameters from the address bar (keeps the rest, e.g. ?sonra=). */
+export function clearAuthUrlError() {
+  const url = new URL(window.location.href);
+  for (const key of ['error', 'error_code', 'error_description']) url.searchParams.delete(key);
+  const hash = new URLSearchParams(url.hash.replace(/^#/, ''));
+  if (hash.has('error') || hash.has('error_code') || hash.has('error_description')) url.hash = '';
+  window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+}

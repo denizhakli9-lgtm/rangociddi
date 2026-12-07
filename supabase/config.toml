@@ -21,3 +21,12 @@ verify_jwt = true
 
 [functions.paytr-refund]
 verify_jwt = true
+
+# Sign in with Apple token storage and revocation (App Store 5.1.1(v)): called by signed-in customers through
+# supabase.functions.invoke; both also verify the user with auth.getUser(). Secrets: APPLE_TEAM_ID, APPLE_KEY_ID,
+# APPLE_PRIVATE_KEY, APPLE_CLIENT_IDS.
+[functions.apple-token]
+verify_jwt = true
+
+[functions.apple-revoke]
+verify_jwt = true

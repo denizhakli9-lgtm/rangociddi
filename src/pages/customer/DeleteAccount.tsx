@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import type { Profile } from '@/lib/types';
 import { dict, tx } from '@/i18n/locale';
+import { revokeAppleBeforeDeletion } from '@/lib/socialAuth';
 
 function isMissingFunction(err: { code?: string; message?: string } | null): boolean {
   if (!err) return false;
@@ -89,6 +90,9 @@ export function DeleteAccount({ profile }: { profile: Profile }) {
     setError('');
     try {
       if (canSelfDelete) {
+        // Sign in with Apple accounts: revoke the Apple token first (App Store 5.1.1(v)); deleting the
+        // account removes the Apple identity and the stored token. Best-effort, never blocks the deletion.
+        await revokeAppleBeforeDeletion();
         const { error: rpcError } = await supabase.rpc('delete_my_account');
         if (!rpcError) {
           await signOut();

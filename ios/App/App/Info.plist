@@ -81,5 +81,16 @@
 	<string>Konumunuz yalnızca siz istediğinizde kullanılır: müşteriler için size en yakın kuaför, berber ve güzellik salonlarını listelemek, işletme sahipleri için salonun haritadaki yerini işaretlemek. Örnek: "Konumumu kullan" düğmesine bastığınızda yakınınızdaki salonlar mesafeye göre sıralanır.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Uzun basıp "Fotoğraflara Ekle"yi seçtiğiniz görseller fotoğraf arşivinize kaydedilir. Örnek: beğendiğiniz bir saç modelinin fotoğrafını kaydetmek.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>google-sign-in</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.REPLACE-WITH-GOOGLE-IOS-CLIENT-ID</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

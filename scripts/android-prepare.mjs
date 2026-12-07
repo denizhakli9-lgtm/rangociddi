@@ -10,9 +10,13 @@
  * 3. Adds the location permissions the "Konumumu kullan" button needs (MOBIL-REHBERI.md, section 2).
  * 4. Sets versionCode / versionName when ANDROID_VERSION_CODE / ANDROID_VERSION_NAME are given.
  *    Google Play only accepts a versionCode higher than every one uploaded before.
+ * 5. Google sign-in (src/lib/socialAuth.ts, Credential Manager) needs no manifest entry; it only needs
+ *    VITE_GOOGLE_WEB_CLIENT_ID when `npm run build` runs. Warns when it is missing (no Google button).
+ *    The app offers no Sign in with Apple on Android (see socialAuth.ts).
  */
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { loadEnv } from 'vite';
 
 const run = (cmd) => execSync(cmd, { stdio: 'inherit' });
 
@@ -48,4 +52,7 @@ writeFileSync(gradlePath, gradle);
 
 const v = gradle.match(/versionCode\s+(\d+)/)?.[1];
 const vn = gradle.match(/versionName\s+"([^"]*)"/)?.[1];
+if (!(loadEnv('production', process.cwd(), 'VITE_').VITE_GOOGLE_WEB_CLIENT_ID ?? '').trim()) {
+  console.warn('[android] VITE_GOOGLE_WEB_CLIENT_ID yok: uygulamada "Google ile devam et" gösterilmez.');
+}
 console.log(`[android] Hazır: tr.com.rango.app, versionCode ${v}, versionName ${vn}`);

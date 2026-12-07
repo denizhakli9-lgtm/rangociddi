@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Banknote, ChevronRight, FlaskConical, Landmark, Percent, Receipt, Undo2, Wallet } from 'lucide-react';
+import { Banknote, ChevronRight, FlaskConical, Landmark, Percent, Receipt, Sparkles, Undo2, Wallet } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useAsync } from '@/lib/useAsync';
@@ -15,6 +15,10 @@ import { isTestPayment } from './ownerApi';
 
 const COMMISSION_TONE = { pending: 'warning', invoiced: 'info', paid: 'success' } as const;
 const COMMISSION_LABEL = { pending: 'Bekliyor', invoiced: 'Faturalandı', paid: 'Ödendi' } as const;
+// Rango-funded campaign discount owed to the business (commission_records.platform_discount_*; undefined on an older backend).
+const PLATFORM_TONE = { pending: 'warning', settled: 'success' } as const;
+const PLATFORM_LABEL = { pending: 'Ödeme bekliyor', settled: 'Ödendi' } as const;
+const platformAmount = (r: CommissionRecord) => (r.platform_discount_status === 'pending' || r.platform_discount_status === 'settled' ? Number(r.platform_discount_amount ?? 0) : 0);
 
 export default function Earnings() {
   const { business } = useOwnerBusiness();
@@ -67,7 +71,10 @@ export default function Earnings() {
       }
     });
     const max = Math.max(1, ...months.map((m) => m.gross));
-    return { gross, commission, owed, net: gross - commission, deposits, refunded, testCount: testPayments.length, testTotal, months, max };
+    const platformPending = records.filter((r) => r.platform_discount_status === 'pending').reduce((s, r) => s + platformAmount(r), 0);
+    const platformSettled = records.filter((r) => r.platform_discount_status === 'settled').reduce((s, r) => s + platformAmount(r), 0);
+    const platformCount = records.filter((r) => platformAmount(r) > 0).length;
+    return { gross, commission, owed, net: gross - commission, deposits, refunded, testCount: testPayments.length, testTotal, months, max, platformPending, platformSettled, platformCount };
   }, [data]);
 
   return (
@@ -82,7 +89,7 @@ export default function Earnings() {
         <div className="space-y-8">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Brüt ciro" value={formatTRY(summary.gross)} sub={`${data?.records.length ?? 0} tamamlanan randevu`} icon={<Wallet className="h-4 w-4" />} />
-            <StatCard label="Net kazanç" value={formatTRY(summary.net)} sub="Komisyon sonrası" icon={<Banknote className="h-4 w-4" />} />
+            <StatCard label="Net kazanç" value={formatTRY(summary.net)} sub={summary.platformCount ? 'Komisyon sonrası · Rango katkısı dahil' : 'Komisyon sonrası'} icon={<Banknote className="h-4 w-4" />} />
             <StatCard label="Platform komisyonu" value={formatTRY(summary.commission)} sub={`Ödenmemiş ${formatTRY(summary.owed)}`} icon={<Percent className="h-4 w-4" />} />
             <StatCard
               label="Online kapora"
@@ -105,6 +112,32 @@ export default function Earnings() {
                 </p>
               </div>
             </div>
+          )}
+
+          {summary.platformCount > 0 && (
+            <section className="card p-5 sm:p-6">
+              <div className="flex items-start gap-3">
+                <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-gold-400" strokeWidth={1.75} />
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-base font-semibold text-white">Rango kampanya katkısı</h2>
+                  <p className="mt-1 text-xs leading-relaxed text-mist-2">
+                    Rango kampanyalarında müşteri indirimli fiyatı öder; aradaki indirim tutarını Rango size öder. Bu tutar hakedişinizden veya komisyonunuzdan düşülmez. Bu randevularda
+                    hizmet bedeli ve komisyon, kampanyasız normal fiyat üzerinden gösterilir.
+                  </p>
+                </div>
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <div className="rounded-xl border border-warning-500/30 bg-warning-500/10 p-4">
+                  <p className="text-xs text-warning-300">Rango’dan bekleyen</p>
+                  <p className="mt-1 text-xl font-semibold tabular-nums text-white">{formatTRY(summary.platformPending)}</p>
+                </div>
+                <div className="rounded-xl border border-success-500/30 bg-success-500/10 p-4">
+                  <p className="text-xs text-success-300">Rango’nun ödediği</p>
+                  <p className="mt-1 text-xl font-semibold tabular-nums text-white">{formatTRY(summary.platformSettled)}</p>
+                </div>
+              </div>
+              <p className="mt-3 text-xs text-mist-3">{summary.platformCount} randevuda Rango kampanyası uygulandı.</p>
+            </section>
           )}
 
           <Link to="/isletme/profil" className="card group flex items-center gap-4 p-5 transition hover:border-gold/40">
@@ -138,13 +171,14 @@ export default function Earnings() {
               <EmptyState icon={<Receipt className="h-6 w-6" />} title="Henüz kayıt yok" text="Randevuları tamamlandı olarak işaretlediğinizde komisyon kayıtları burada oluşur." />
             ) : (
               <div className="card overflow-x-auto">
-                <table className="w-full min-w-[560px] text-sm">
+                <table className={`w-full text-sm ${summary.platformCount ? 'min-w-[680px]' : 'min-w-[560px]'}`}>
                   <thead>
                     <tr className="border-b border-line text-left text-xs text-mist-2">
                       <th className="px-5 py-3 font-medium">Tarih</th>
                       <th className="px-5 py-3 font-medium">Hizmet bedeli</th>
                       <th className="px-5 py-3 font-medium">Oran</th>
                       <th className="px-5 py-3 font-medium">Komisyon</th>
+                      {summary.platformCount > 0 && <th className="px-5 py-3 font-medium">Rango katkısı</th>}
                       <th className="px-5 py-3 font-medium">Durum</th>
                     </tr>
                   </thead>
@@ -155,6 +189,18 @@ export default function Earnings() {
                         <td className="px-5 py-3 text-white">{formatTRY(r.total_amount)}</td>
                         <td className="px-5 py-3 text-mist">%{Number(r.commission_rate)}</td>
                         <td className="px-5 py-3 text-gold-300">{formatTRY(r.commission_amount)}</td>
+                        {summary.platformCount > 0 && (
+                          <td className="px-5 py-3">
+                            {platformAmount(r) > 0 && (r.platform_discount_status === 'pending' || r.platform_discount_status === 'settled') ? (
+                              <span className="flex flex-wrap items-center gap-2">
+                                <span className="text-white">{formatTRY(platformAmount(r))}</span>
+                                <Badge tone={PLATFORM_TONE[r.platform_discount_status]}>{PLATFORM_LABEL[r.platform_discount_status]}</Badge>
+                              </span>
+                            ) : (
+                              <span className="text-mist-3">—</span>
+                            )}
+                          </td>
+                        )}
                         <td className="px-5 py-3">
                           <Badge tone={COMMISSION_TONE[r.status]}>{COMMISSION_LABEL[r.status]}</Badge>
                         </td>

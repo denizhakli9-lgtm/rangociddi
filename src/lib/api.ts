@@ -1,7 +1,8 @@
 import { supabase, MEDIA_BUCKET } from '@/lib/supabase';
-import type { Business, Category, Employee, PlatformSettings, ReportReason, ReportTargetType, Review, Service, Slot, WorkingHours } from '@/lib/types';
+import type { Business, Category, Employee, PlatformSettings, ReportReason, ReportTargetType, Review, Service, ServiceCategory, Slot, WorkingHours } from '@/lib/types';
 import { PUBLIC_BUSINESS_FIELDS, PUBLIC_REVIEW_FIELDS } from '@/lib/seo/queries';
 import { withoutAppSamples } from '@/lib/demo';
+import { fetchServiceCategories } from '@/lib/serviceCategories';
 
 /**
  * Keep owner_id: isDemoBusiness() (src/lib/demo.ts) uses owner_id === null to mark seeded sample businesses.
@@ -119,6 +120,8 @@ export interface BusinessDetail {
   services: Service[];
   employees: Employee[];
   hours: WorkingHours[];
+  /** The business's own service headings in display order; empty when it has none (flat service list). */
+  categories: ServiceCategory[];
 }
 
 export async function fetchBusinessDetail(slug: string): Promise<BusinessDetail | null> {
@@ -126,10 +129,15 @@ export async function fetchBusinessDetail(slug: string): Promise<BusinessDetail 
   if (error) throw error;
   if (!business) return null;
   const b = business as unknown as Business;
-  const [services, employees, hours] = await Promise.all([
+  const [services, employees, hours, categories] = await Promise.all([
     supabase.from('services').select('*').eq('business_id', b.id).eq('is_active', true).order('sort_order'),
     supabase.from('employees').select('*, employee_services(service_id)').eq('business_id', b.id).eq('is_active', true).order('sort_order'),
     supabase.from('working_hours').select('*').eq('business_id', b.id).order('weekday'),
+    // Headings are optional: if they cannot be read the profile shows the flat list as before.
+    fetchServiceCategories(b.id).catch((err: unknown) => {
+      console.error(err);
+      return [] as ServiceCategory[];
+    }),
   ]);
   if (services.error) throw services.error;
   if (employees.error) throw employees.error;
@@ -139,6 +147,7 @@ export async function fetchBusinessDetail(slug: string): Promise<BusinessDetail 
     services: (services.data ?? []) as Service[],
     employees: (employees.data ?? []) as Employee[],
     hours: (hours.data ?? []) as WorkingHours[],
+    categories,
   };
 }
 

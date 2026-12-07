@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Bell, Briefcase, CalendarDays, ChevronRight, Heart, KeyRound, LayoutDashboard, LogOut, MapPin, Phone, ShieldCheck, User } from 'lucide-react';
+import { Bell, Briefcase, CalendarDays, Check, ChevronRight, Heart, KeyRound, LayoutDashboard, Link2, LogOut, MapPin, Phone, ShieldCheck, User } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { friendlyError } from '@/lib/errors';
 import { isPhone } from '@/lib/validation';
@@ -22,6 +22,82 @@ import { PrivacyPanel } from './PrivacyPanel';
 import { tx } from '@/i18n/locale';
 import { useAsync } from '@/lib/useAsync';
 import { fetchFieldAgentMe } from '@/lib/fieldAgent';
+import { cachedSocialProviders, linkedSocialProviders, linkSocialProvider, loadSocialProviders, PROVIDER_NAMES, socialErrorMessage, type SocialProvider } from '@/lib/socialAuth';
+import { AppleLogo, GoogleLogo } from '@/components/SocialLoginButtons';
+
+/**
+ * "Bağlı hesaplar": which of Google / Apple can sign in to this customer account, and a "Bağla" button for the
+ * others. Linking goes through the same verified flow as after a password sign-in (begin_identity_link, then
+ * linkIdentity); on the website the browser visits Google / Apple and comes back through /giris to this page.
+ */
+function LinkedAccounts() {
+  const { toast } = useToast();
+  const [available, setAvailable] = useState<SocialProvider[]>(cachedSocialProviders);
+  const [linked, setLinked] = useState<SocialProvider[] | null>(null);
+  const [busy, setBusy] = useState<SocialProvider | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void loadSocialProviders().then((list) => active && setAvailable(list));
+    linkedSocialProviders()
+      .then((list) => active && setLinked(list))
+      .catch(() => active && setLinked([]));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const rows = (['apple', 'google'] as const).filter((p) => linked?.includes(p) || available.includes(p));
+  if (linked === null || !rows.length) return null;
+
+  const link = async (provider: SocialProvider) => {
+    if (busy) return;
+    setBusy(provider);
+    try {
+      const result = await linkSocialProvider(provider, '/profil');
+      if (result === 'redirecting') return;
+      if (result === 'linked') {
+        toast(tx(`${PROVIDER_NAMES[provider]} hesabınız bağlandı.`, `Your ${PROVIDER_NAMES[provider]} account is linked.`), 'success');
+        setLinked(await linkedSocialProviders().catch(() => [...(linked ?? []), provider]));
+      }
+    } catch (err) {
+      toast(socialErrorMessage(err, provider), 'error');
+    }
+    setBusy(null);
+  };
+
+  return (
+    <section className="mt-8">
+      <h2 className="mb-4 text-xl font-semibold tracking-tight text-white">{tx('Bağlı hesaplar', 'Linked accounts')}</h2>
+      <div className="card divide-y divide-line">
+        <p className="px-6 py-4 text-xs leading-relaxed text-mist-2">
+          {tx('Google veya Apple hesabınızı bağlayarak Rango’ya şifre yazmadan da giriş yapabilirsiniz.', 'Link your Google or Apple account to sign in to Rango without typing a password.')}
+        </p>
+        {rows.map((provider) => {
+          const isLinked = linked.includes(provider);
+          return (
+            <div key={provider} className="flex items-center gap-3 px-6 py-4">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line bg-coal-2 text-white">
+                {provider === 'apple' ? <AppleLogo className="h-4 w-4" /> : <GoogleLogo className="h-4 w-4" />}
+              </span>
+              <span className="flex-1 text-sm font-medium text-white">{PROVIDER_NAMES[provider]}</span>
+              {isLinked ? (
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-success-300">
+                  <Check className="h-3.5 w-3.5" />
+                  {tx('Bağlı', 'Linked')}
+                </span>
+              ) : (
+                <Button size="sm" variant="outline" onClick={() => void link(provider)} loading={busy === provider} disabled={busy !== null} icon={<Link2 className="h-3.5 w-3.5" />}>
+                  {tx('Bağla', 'Link')}
+                </Button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 
 export default function Profile() {
   const t = useT();
@@ -156,6 +232,7 @@ export default function Profile() {
             <Button type="submit" loading={saving}>{t.common.save}</Button>
           </div>
         </form>
+        {profile.role === 'customer' && <LinkedAccounts />}
         <PrivacyPanel profile={profile} />
       </section>
     </div>

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState, PageLoader } from '@/components/ui/Feedback';
 import type { Appointment, PaymentStatus } from '@/lib/types';
 import { DirectionsButton } from '@/components/DirectionsSheet';
+import { PriceSummary } from '@/components/PriceSummary';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/contexts/ToastContext';
 import { isIOS, isNative, openExternal, shareGeneratedFile } from '@/lib/platform';
@@ -180,7 +181,6 @@ export default function Confirmation() {
     : paid && active
       ? tx('Ödenen kapora', 'Deposit paid')
       : tx('Kapora', 'Deposit');
-  const atBusiness = testPayment ? appt.total_price : appt.remaining_amount;
 
   return (
     <div className="mx-auto max-w-lg text-center">
@@ -214,15 +214,24 @@ export default function Confirmation() {
             <div><p className="text-xs text-mist-2">{tx('Tarih', 'Date')}</p><p className="text-white">{formatDate(appt.starts_at, { day: 'numeric', month: 'long', weekday: 'short' })}</p></div>
             <div><p className="text-xs text-mist-2">{tx('Saat', 'Time')}</p><p className="flex items-center gap-1 text-white"><Clock className="h-3.5 w-3.5 text-gold-500" />{formatTime(appt.starts_at)}</p></div>
           </div>
-          <div className="space-y-1.5 border-t border-line pt-4 text-sm">
-            {deposit > 0 && (
-              <div className="flex justify-between gap-4 text-mist"><span>{depositLabel}</span><span className="text-gold-400">{formatTRY(deposit)}</span></div>
-            )}
-            {/* Cancelled or rejected bookings owe nothing, so the amount is only shown for live or completed ones. */}
-            {(active || appt.status === 'completed') && (
-              <div className="flex justify-between gap-4 text-mist"><span>{active ? tx('İşletmede ödenecek', 'To pay at the business') : tx('İşletmede ödenen', 'Paid at the business')}</span><span className="text-white">{formatTRY(atBusiness)}</span></div>
-            )}
-          </div>
+          {/* Service price, campaign discount, Rango fee and total from the booking's snapshot (older bookings
+              without campaign columns show the total as the service price). Cancelled or rejected bookings owe
+              nothing, so only the deposit is shown for them. */}
+          {active || appt.status === 'completed' ? (
+            <PriceSummary
+              appt={appt}
+              testMode={testPayment}
+              depositLabel={depositLabel}
+              atBusinessLabel={active ? tx('İşletmede ödenecek', 'To pay at the business') : tx('İşletmede ödenen', 'Paid at the business')}
+              className="border-t border-line pt-4"
+            />
+          ) : (
+            deposit > 0 && (
+              <div className="space-y-1.5 border-t border-line pt-4 text-sm">
+                <div className="flex justify-between gap-4 text-mist"><span>{depositLabel}</span><span className="text-gold-400">{formatTRY(deposit)}</span></div>
+              </div>
+            )
+          )}
         </div>
       </div>
 

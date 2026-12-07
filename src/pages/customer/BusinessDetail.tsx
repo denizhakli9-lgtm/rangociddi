@@ -2,12 +2,14 @@ import { Fragment, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, BadgeCheck, CalendarClock, Clock, Heart, MapPin, MessageSquare, Navigation, Share2, ShieldCheck, Star, Store } from 'lucide-react';
 import { fetchBusinessDetail, fetchBusinessReviews } from '@/lib/api';
+import { fetchServicePrices } from '@/lib/pricing';
+import type { ServicePrice } from '@/lib/types';
 import { useCached } from '@/lib/useCached';
 import { useCategories } from '@/lib/landingApi';
 import type { Category } from '@/lib/types';
 import { prerendered } from '@/lib/prerenderData';
 import { useFavorites } from '@/lib/useFavorites';
-import { depositFor, formatDuration, formatRelative, formatTRY, isoWeekday, dateKey, shortTime } from '@/lib/format';
+import { formatRelative, formatTRY, isoWeekday, dateKey, shortTime } from '@/lib/format';
 import { isOpenNow } from '@/lib/hours';
 import { distanceKm, formatDistance } from '@/lib/geo';
 import { fullAddress, hasExactPin } from '@/lib/maps';
@@ -22,6 +24,7 @@ import { useUserLocation } from '@/contexts/LocationContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useT } from '@/i18n/I18nProvider';
 import { DirectionsButton } from '@/components/DirectionsSheet';
+import { ServiceMenu } from '@/components/ServiceMenu';
 import { Avatar, Segmented, Stars } from '@/components/ui/Brand';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -63,15 +66,17 @@ export default function BusinessDetail() {
     async () => {
       const detail = await fetchBusinessDetail(slug);
       if (!detail) return null;
-      const reviews = await fetchBusinessReviews(detail.business.id);
-      return { ...detail, reviews };
+      // Campaign prices fall back to the normal prices (empty map) when they cannot be loaded.
+      const [reviews, prices] = await Promise.all([fetchBusinessReviews(detail.business.id), fetchServicePrices(detail.business.id)]);
+      return { ...detail, reviews, prices };
     },
     {
       ttl: 0,
       seed: () => {
         const embedded = prerendered('business');
         if (!embedded || embedded.slug !== slug || !embedded.business) return undefined;
-        return { business: embedded.business, services: embedded.services ?? [], employees: embedded.employees ?? [], hours: embedded.hours ?? [], reviews: embedded.reviews ?? [] };
+        // The embedded data has no service headings or campaign prices: the flat list shows until the refresh.
+        return { business: embedded.business, services: embedded.services ?? [], employees: embedded.employees ?? [], hours: embedded.hours ?? [], categories: [], reviews: embedded.reviews ?? [], prices: new Map<string, ServicePrice>() };
       },
     },
   );
@@ -92,7 +97,7 @@ export default function BusinessDetail() {
     return <EmptyState icon={<Store className="h-6 w-6" />} title={tx('İşletme bulunamadı', 'Business not found')} text={tx('Aradığınız işletme yayından kaldırılmış olabilir.', 'The business you are looking for may have been removed.')} action={<Button onClick={() => navigate('/ara')}>{tx('İşletmeleri keşfet', 'Discover businesses')}</Button>} />;
   }
 
-  const { business: b, services, employees, hours, reviews } = data;
+  const { business: b, services, employees, hours, reviews, categories, prices } = data;
   const demo = isDemoBusiness(b);
   // The owner viewing their own page: no "Report" on their own business or replies.
   const ownBusiness = !!profile && !!b.owner_id && profile.id === b.owner_id;
@@ -240,22 +245,7 @@ export default function BusinessDetail() {
             <section hidden={tab !== 'services'}>
               <h2 className="sr-only">{tx('Hizmetler ve fiyatlar', 'Services and prices')}</h2>
               {services.length ? (
-                <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-coal">
-                  {services.map((s) => (
-                    <div key={s.id} className="flex items-center gap-4 px-5 py-4 transition hover:bg-white/[0.02]">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[15px] font-medium text-white">{s.name}</p>
-                        {s.description && <p className="mt-0.5 line-clamp-2 text-xs text-mist-2">{s.description}</p>}
-                        <p className="mt-1.5 flex items-center gap-1 text-xs text-mist"><Clock className="h-3 w-3" />{formatDuration(s.duration_minutes)}</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="font-semibold text-white">{formatTRY(s.price)}</p>
-                        <p className="text-[11px] text-mist-2">{tx('Kapora', 'Deposit')} {formatTRY(depositFor(Number(s.price), b.deposit_type, Number(b.deposit_value)))}</p>
-                      </div>
-                      <Button size="sm" variant="outline" disabled={demo} title={demo ? t.demo.notBookable : undefined} onClick={() => book(s.id)}>{tx('Seç', 'Select')}</Button>
-                    </div>
-                  ))}
-                </div>
+                <ServiceMenu services={services} categories={categories} prices={prices} business={b} disabled={demo} disabledTitle={t.demo.notBookable} onSelect={(id) => book(id)} />
               ) : (
                 <EmptyState icon={<CalendarClock className="h-6 w-6" />} title={tx('Henüz hizmet yok', 'No services yet')} text={tx('Bu işletme yakında hizmetlerini ekleyecek.', 'This business will add its services soon.')} />
               )}

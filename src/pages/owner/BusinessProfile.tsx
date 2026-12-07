@@ -4,7 +4,7 @@ import { ExternalLink, ImagePlus, Save, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { cityOrDefault } from '@/lib/cities';
 import { useAsync } from '@/lib/useAsync';
-import { fetchCategories } from '@/lib/api';
+import { fetchBusinessContact, fetchCategories } from '@/lib/api';
 import { depositFor, formatTRY } from '@/lib/format';
 import { friendlyError } from '@/lib/errors';
 import { safeImageUrl } from '@/lib/safeUrl';
@@ -51,6 +51,13 @@ function toProfile(basics: BasicsForm, pin: Coords | null, media: { logo_url: st
   };
 }
 
+type ProfileFields = ReturnType<typeof toProfile>;
+
+/** The profile without phone and e-mail: what is saved while those two are not loaded. */
+function withoutContact(p: ProfileFields): Partial<ProfileFields> {
+  return Object.fromEntries(Object.entries(p).filter(([k]) => k !== 'phone' && k !== 'email')) as Partial<ProfileFields>;
+}
+
 export default function BusinessProfile() {
   const { business, reload, actor = 'owner' } = useOwnerBusiness();
   // A field agent fills in the shop window for the owner; deposit, cancellation and payout stay with the owner.
@@ -66,8 +73,9 @@ export default function BusinessProfile() {
     city: cityOrDefault(business.city).name,
     district: business.district,
     address: business.address,
-    phone: business.phone ?? '',
-    email: business.email ?? '',
+    // Filled in by the contact request below: the business row the panels load has no phone/e-mail.
+    phone: '',
+    email: '',
     description: business.description,
     gender_focus: business.gender_focus,
   });
@@ -84,8 +92,22 @@ export default function BusinessProfile() {
   });
   const [policyErr, setPolicyErr] = useState<{ deposit?: string; hours?: string }>({});
   // What the form showed when it opened (or was last saved by an agent): the agent's save diffs against it.
-  const [initialProfile] = useState(() => toProfile(basics, pin, media));
-  const loadedProfile = useRef(initialProfile);
+  const [initialProfile] = useState(() => withoutContact(toProfile(basics, pin, media)));
+  const loadedProfile = useRef<Partial<ProfileFields>>(initialProfile);
+  // The phone and e-mail are never in the business columns (customers must not get them); the owner,
+  // the field agent and admins read them through business_private_contact. Until they arrive both
+  // inputs are locked and left out of the save, so a value that was not loaded is never saved as empty.
+  const contactQ = useAsync(async () => {
+    const c = await fetchBusinessContact(business.id);
+    const phone = c.phone ?? '';
+    const email = c.email ?? '';
+    setBasics((f) => ({ ...f, phone, email }));
+    loadedProfile.current = { ...loadedProfile.current, phone: phone.trim(), email: email.trim() || null };
+    return c;
+  }, [business.id]);
+  const contactLoaded = !!contactQ.data;
+  const contactLoading = contactQ.loading && !contactLoaded;
+  const contactNote = contactLoaded ? undefined : contactLoading ? 'Yükleniyor…' : 'Yüklenemedi; kaydederken bu alan değiştirilmez.';
   const [saving, setSaving] = useState(false);
 
   const setBasic = <K extends keyof BasicsForm>(key: K, value: BasicsForm[K]) => {
@@ -96,7 +118,8 @@ export default function BusinessProfile() {
   };
 
   const save = async () => {
-    const v = validateBasics(basics);
+    if (contactLoading) return;
+    const v = validateBasics(basics, { contact: contactLoaded });
     const depositValue = parseTrNumber(policy.deposit_value || '0') ?? NaN;
     const hours = Number(policy.cancellation_hours);
     const p: typeof policyErr = {};
@@ -108,11 +131,12 @@ export default function BusinessProfile() {
       toast('Lütfen işaretli alanları kontrol edin.', 'error');
       return;
     }
-    const profile = toProfile(basics, pin, media);
+    const full = toProfile(basics, pin, media);
+    const profile = contactLoaded ? full : withoutContact(full);
     // A field agent sends only the fields changed in this form, so the owner's newer edits to other
     // fields (made while this screen was open) are not overwritten with the values loaded earlier.
     const changes = Object.fromEntries(
-      Object.entries(profile).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(loadedProfile.current[k as keyof typeof profile])),
+      Object.entries(profile).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(loadedProfile.current[k as keyof ProfileFields])),
     );
     if (isAgent && !Object.keys(changes).length) {
       toast('Kaydedilecek bir değişiklik yok.', 'info');
@@ -238,7 +262,15 @@ export default function BusinessProfile() {
 
         <section className="card p-6">
           <h2 className="mb-5 text-base font-semibold text-white">Temel bilgiler</h2>
-          <BasicsFields form={basics} errors={errors} categories={categories ?? []} onChange={setBasic} />
+          <BasicsFields form={basics} errors={errors} categories={categories ?? []} onChange={setBasic} contactNote={contactNote} />
+          {!!contactQ.error && !contactLoaded && (
+            <p className="mt-3 text-xs text-error-300">
+              Telefon ve e-posta yüklenemedi.{' '}
+              <button type="button" onClick={() => contactQ.reload()} className="font-medium text-gold-300 underline-offset-2 hover:underline">
+                Tekrar dene
+              </button>
+            </p>
+          )}
         </section>
 
         <section className="card p-6">
@@ -301,7 +333,7 @@ export default function BusinessProfile() {
           <span className="hidden text-xs text-mist-2 sm:block">
             {isAgent ? 'Kaydedilen değişiklikler işletmenin müşteri sayfasına yansır ve işletme sahibine bildirilir.' : 'Değişiklikler kaydedildiğinde müşteri sayfanız güncellenir.'}
           </span>
-          <Button loading={saving} onClick={save} icon={<Save className="h-4 w-4" />} disabled={!!uploading}>
+          <Button loading={saving} onClick={save} icon={<Save className="h-4 w-4" />} disabled={!!uploading || contactLoading}>
             Kaydet
           </Button>
         </div>

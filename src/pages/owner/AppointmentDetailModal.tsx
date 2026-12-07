@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Ban, CalendarClock, Check, CheckCircle2, Mail, Phone, UserX, X } from 'lucide-react';
+import { Ban, CalendarClock, Check, CheckCircle2, Info, Mail, Phone, UserX, X } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Textarea } from '@/components/ui/Field';
@@ -8,10 +8,10 @@ import { Avatar } from '@/components/ui/Brand';
 import { formatDate, formatDuration, formatTime, formatTRY } from '@/lib/format';
 import { friendlyError } from '@/lib/errors';
 import { useToast } from '@/contexts/ToastContext';
-import type { Appointment } from '@/lib/types';
+import type { Appointment, AppointmentChatInfo } from '@/lib/types';
 import { awaitsOwnerDecision, isTestPayment, ownerCancel, runOwnerAction, type OwnerAction } from './ownerApi';
 import { AppointmentChat } from '@/components/AppointmentChat';
-import { canMessage, hasChat } from '@/lib/appointmentMessages';
+import { canMessage, fetchChatInfo, hasChat } from '@/lib/appointmentMessages';
 import { depositPayment } from '@/lib/demo';
 
 const ACTION_DONE: Record<OwnerAction, string> = {
@@ -45,7 +45,35 @@ export function AppointmentDetailModal({
     setReason('');
   }, [appt?.id]);
 
+  // Chat availability and header from the server (appointment_chat_info). `info: null` means an
+  // older backend without the RPC (the local rules apply); `failed` hides the chat.
+  const apptId = appt?.id;
+  const [chat, setChat] = useState<{ id: string; info: AppointmentChatInfo | null; failed: boolean } | null>(null);
+  useEffect(() => {
+    if (!apptId) return;
+    let alive = true;
+    setChat(null);
+    fetchChatInfo(apptId).then(
+      (info) => alive && setChat({ id: apptId, info, failed: false }),
+      () => alive && setChat({ id: apptId, info: null, failed: true }),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [apptId]);
+
   if (!appt) return null;
+  const chatInfo = chat?.id === appt.id && !chat.failed ? chat.info : undefined;
+  const chatReady = chat?.id === appt.id && !chat.failed;
+  const conversationOpen = chatReady && (chatInfo ? chatInfo.conversation_open : hasChat(appt));
+  const chatCanSend = chatInfo ? chatInfo.can_send : canMessage(appt);
+  const customerName = appt.profiles?.full_name || 'Müşteri';
+  const chatHeader = {
+    title: chatInfo?.title || customerName,
+    service_name: chatInfo?.service_name ?? appt.service_name,
+    starts_at: chatInfo?.starts_at ?? appt.starts_at,
+    booking_code: chatInfo?.booking_code ?? appt.booking_code,
+  };
   const started = new Date(appt.starts_at).getTime() <= Date.now();
   const payment = depositPayment(appt.payments);
   const testPayment = isTestPayment(payment);
@@ -236,14 +264,24 @@ export function AppointmentDetailModal({
             </p>
           </div>
         )}
-        {hasChat(appt) && !declineMode && !cancelMode && (
-          <AppointmentChat
-            appointmentId={appt.id}
-            role="business"
-            canSend={canMessage(appt)}
-            otherName={appt.profiles?.full_name ?? 'Müşteri'}
-            onRead={onMessagesRead}
-          />
+        {chatReady && !declineMode && !cancelMode && (
+          conversationOpen ? (
+            <AppointmentChat
+              appointmentId={appt.id}
+              role="business"
+              canSend={chatCanSend}
+              otherName={chatHeader.title}
+              info={chatHeader}
+              onRead={onMessagesRead}
+            />
+          ) : (
+            <p className="flex items-start gap-2 rounded-xl border border-line bg-ink/40 p-3 text-xs leading-relaxed text-mist-2">
+              <Info className="mt-px h-3.5 w-3.5 shrink-0 text-gold-400" />
+              {Number(appt.deposit_amount) > 0
+                ? 'Mesajlaşma, müşterinin kapora ödemesi onaylandıktan sonra açılır.'
+                : 'Kaporası online ödenmeyen randevularda mesajlaşma açılmaz.'}
+            </p>
+          )
         )}
         {cancelMode && (
           <div className="animate-fade-in space-y-2">

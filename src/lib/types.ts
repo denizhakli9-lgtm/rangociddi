@@ -54,6 +54,10 @@ export interface Business {
   name: string;
   slug: string;
   description: string;
+  /**
+   * Registered contact of the business. NOT loaded by BUSINESS_LIST_COLUMNS / PUBLIC_BUSINESS_COLUMNS:
+   * panels read it with fetchBusinessContact() and customers never receive it.
+   */
   phone: string | null;
   email: string | null;
   address: string;

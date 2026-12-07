@@ -2,6 +2,7 @@ import { supabase } from '@/lib/supabase';
 import { COMPANY, LEGAL_VERSIONS } from '@/lib/legal';
 import type { Profile } from '@/lib/types';
 import { isPhoneLoginEmail, isReservedEmail } from '@/lib/phoneLogin';
+import { BUSINESS_LIST_COLUMNS, fetchBusinessContact } from '@/lib/api';
 
 type Section = { rows: unknown[] } | { error: string };
 
@@ -13,6 +14,26 @@ async function collect(query: PromiseLike<{ data: unknown; error: { message: str
   } catch (err) {
     return { error: err instanceof Error ? err.message : 'unknown error' };
   }
+}
+
+/**
+ * The owner's business rows. Not `select('*')`: signed-in users are (or will be) denied SELECT on
+ * businesses.phone/email (supabase/bekleyen/hide_business_phone_from_customers.sql), so the columns are
+ * named and the phone and e-mail come from business_private_contact, which the owner may call.
+ */
+async function collectBusinesses(uid: string): Promise<Section> {
+  const section = await collect(supabase.from('businesses').select(`${BUSINESS_LIST_COLUMNS}, updated_at`).eq('owner_id', uid));
+  if (!('rows' in section)) return section;
+  const rows = await Promise.all(
+    (section.rows as { id: string }[]).map(async (b) => {
+      try {
+        return { ...b, ...(await fetchBusinessContact(b.id)) };
+      } catch (err) {
+        return { ...b, contact_error: String((err as { message?: unknown } | null)?.message ?? 'unknown error') };
+      }
+    }),
+  );
+  return { rows };
 }
 
 /**
@@ -33,7 +54,7 @@ export async function exportMyData(profile: Profile): Promise<Blob> {
     collect(supabase.from('favorites').select('business_id,created_at').eq('customer_id', uid)),
     collect(supabase.from('notifications').select('*').eq('user_id', uid).order('created_at', { ascending: false })),
     collect(supabase.from('support_threads').select('*').eq('user_id', uid)),
-    profile.role === 'business' ? collect(supabase.from('businesses').select('*').eq('owner_id', uid)) : Promise.resolve<Section>({ rows: [] }),
+    profile.role === 'business' ? collectBusinesses(uid) : Promise.resolve<Section>({ rows: [] }),
   ]);
 
   let payoutAccounts: Section = { rows: [] };

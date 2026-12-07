@@ -33,6 +33,7 @@ import {
   type LandingKind,
   type ListingBusiness,
 } from '../listing';
+import { categoryGuide, guideParagraphs } from './categoryGuides';
 import { bookingFaqItems, howItWorksBlock, ownerCtaBlock } from './common';
 
 export interface LandingInput {
@@ -126,7 +127,15 @@ function copyFor(input: LandingInput, kind: LandingKind, listed: ListingBusiness
     return {
       eyebrow,
       h1: pick(lang, `${placeLoc} ${name}`, `${name} in ${placeEn}`),
-      title: pick(lang, `${place} ${name}: Online Randevu ve Fiyatlar | ${SITE_NAME}`, `${name} in ${placeEn}: Book Online | ${SITE_NAME}`),
+      title: (() => {
+        // People search the same service with different words ("berber" / "erkek kuaförü"); the
+        // title carries both when they fit a search result, otherwise the plain form.
+        const alias = categoryGuide(category.slug)?.titleAlias;
+        const plain = pick(lang, `${place} ${name}: Online Randevu ve Fiyatlar | ${SITE_NAME}`, `${name} in ${placeEn}: Book Online | ${SITE_NAME}`);
+        if (!alias) return plain;
+        const rich = pick(lang, `${place} ${name} ve ${alias.tr} Randevusu | ${SITE_NAME}`, `${name} & ${alias.en} in ${placeEn}: Book Online | ${SITE_NAME}`);
+        return rich.length <= 60 ? rich : plain;
+      })(),
       lead,
       description: clip(
         n
@@ -374,6 +383,24 @@ export function buildLandingPage(input: LandingInput): LandingModel {
 
   const table = priceTable(input, listed);
   if (table) blocks.push(table);
+
+  // What the service is and the words people search it by (category pages only).
+  const guide = categoryGuide(category?.slug);
+  if (category && guide) {
+    blocks.push({
+      kind: 'prose',
+      title: pick(lang, `${place} ${lowerTr(category.name)} hizmetleri`, `${category.name} services in ${place}`),
+      paragraphs: guideParagraphs(guide, lang, locativeTr(place), district ? `${district.name}, ${city.name}` : city.name),
+    });
+    if (lang === 'tr') {
+      blocks.push({
+        kind: 'links',
+        title: `Sık aranan ${lowerTr(category.name)} hizmetleri`,
+        text: 'Bir hizmete dokunarak onu sunan işletmeleri, fiyatları ve boş saatleri görebilirsiniz.',
+        items: guide.searchedFor.map((term) => ({ label: term, path: `/ara?${new URLSearchParams({ q: term }).toString()}` })),
+      });
+    }
+  }
   blocks.push(...siblingBlocks(input, facets));
   blocks.push(howItWorksBlock(lang));
   // The page's own questions first, then the ones every listing page answers the same way. Only

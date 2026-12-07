@@ -26,8 +26,10 @@ import type { Profile } from '@/lib/types';
  *
  * The first successful sign-in creates a customer account (handle_new_user). Signing in with a Google or
  * Apple account whose e-mail already belongs to a password account is refused by the database
- * (VEYRA_IDENTITY_LINK_REQUIRED, see 20261207130000_social_login.sql): the person signs in with the password
- * first, and only then is the identity linked (begin_identity_link + linkIdentity). Never silently.
+ * (VEYRA_IDENTITY_LINK_REQUIRED, see 20261207130000_social_login.sql). A password is no proof of owning the
+ * address ("Confirm email" is off, so whoever registered it chose the password): the person first signs in
+ * with a code sent to the account's e-mail (signInWithOtp + verifyOtp, JWT amr "otp"), and only then is the
+ * identity linked (begin_identity_link + linkIdentity). Never silently.
  */
 
 export type SocialProvider = 'google' | 'apple';
@@ -189,15 +191,22 @@ function errorParts(err: unknown): { message: string; code: string; status: numb
   return { message: String(o.message ?? ''), code: String(o.code ?? ''), status: Number(o.status ?? 0) };
 }
 
+/** begin_identity_link needs a session opened with an e-mailed code in the last 10 minutes. */
+export class EmailProofRequiredError extends Error {
+  constructor() {
+    super('VEYRA_EMAIL_PROOF_REQUIRED');
+    this.name = 'EmailProofRequiredError';
+  }
+}
+
 /**
- * The database trigger refuses to attach a Google/Apple identity to an existing account. Auth passes the
- * code through only sometimes; otherwise it answers "Database error …" (HTTP 500, unexpected_failure).
+ * The database trigger refused to attach a Google/Apple identity to an existing account. Auth hides the
+ * trigger's code: it answers "Error creating identity" (unexpected_failure), in the URL on the website and
+ * in the error body in the app. Other server errors are deliberately not read as this case.
  */
 export function isLinkRequired(err: unknown): boolean {
-  const { message, code, status } = errorParts(err);
-  if (/VEYRA_IDENTITY_LINK_REQUIRED/.test(message)) return true;
-  if (/VEYRA_[A-Z]/.test(message)) return false;
-  return /database error/i.test(message) || (code === 'unexpected_failure' && status >= 500);
+  const { message } = errorParts(err);
+  return /VEYRA_IDENTITY_LINK_REQUIRED/.test(message) || /error creating identity/i.test(message);
 }
 
 function isCancelled(err: unknown): boolean {
@@ -224,6 +233,7 @@ export function socialErrorMessage(err: unknown, provider: SocialProvider): stri
     return tx('Hesap bağlama şu anda kullanılamıyor. Lütfen daha sonra tekrar deneyin.', 'Account linking is not available right now. Please try again later.');
   }
   if (isLinkRequired(err)) return friendlyError({ message: 'VEYRA_IDENTITY_LINK_REQUIRED' });
+  if (err instanceof EmailProofRequiredError || /VEYRA_EMAIL_PROOF_REQUIRED/.test(message)) return friendlyError({ message: 'VEYRA_EMAIL_PROOF_REQUIRED' });
   if (/access_denied|user_cancelled/i.test(`${message} ${code}`)) {
     return tx(`${PROVIDER_NAMES[provider]} ile giriş tamamlanmadı.`, `Signing in with ${PROVIDER_NAMES[provider]} was not completed.`);
   }
@@ -492,18 +502,72 @@ export async function socialDestination(userId: string, next: string | null): Pr
   return home;
 }
 
+// ------------------------------------------------------------------ E-mail code (proof of the address)
+const PROOF_METHODS = ['otp', 'magiclink', 'recovery', 'invite', 'email/signup', 'email_change'];
+
+/**
+ * Whether the current session was opened with an e-mailed code or link recently enough for
+ * begin_identity_link (which checks the same JWT `amr` claim with a 10-minute window; 9 here for margin).
+ * Only saves a needless round trip: the database decides.
+ */
+export function hasRecentEmailProof(session: Session | null): boolean {
+  if (!session) return false;
+  try {
+    const part = session.access_token.split('.')[1] ?? '';
+    const claims = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/'))) as { amr?: unknown };
+    const amr = Array.isArray(claims.amr) ? (claims.amr as { method?: unknown; timestamp?: unknown }[]) : [];
+    const since = Date.now() / 1000 - 9 * 60;
+    return amr.some((a) => PROOF_METHODS.includes(String(a.method)) && Number(a.timestamp) > since);
+  } catch {
+    return false;
+  }
+}
+
+/** E-mails a one-time code to an existing account (never creates one). Needs {{ .Token }} in the Magic Link e-mail template. */
+export async function sendEmailCode(email: string): Promise<void> {
+  const { error } = await supabase.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: false } });
+  if (error) throw error;
+}
+
+/** Signs in with the e-mailed code: a session for that account whose `amr` says "otp". */
+export async function verifyEmailCode(email: string, token: string): Promise<Session> {
+  const { data, error } = await supabase.auth.verifyOtp({ email: email.trim().toLowerCase(), token: token.trim(), type: 'email' });
+  if (error || !data.session) throw error ?? new Error('No session');
+  return data.session;
+}
+
+/** Text for a failed code request / check. */
+export function emailCodeErrorMessage(err: unknown): string {
+  const { message, code, status } = errorParts(err);
+  if (status === 429 || /rate_limit|rate limit|security purposes/i.test(`${code} ${message}`)) {
+    return tx('Çok sık kod istendi. Lütfen bir dakika bekleyip tekrar deneyin.', 'A code was requested too often. Please wait a minute and try again.');
+  }
+  if (code === 'otp_expired' || /expired|invalid/i.test(message)) {
+    return tx('Kod hatalı veya süresi dolmuş. Kodu kontrol edin ya da yeni kod isteyin.', 'The code is wrong or has expired. Check it or request a new one.');
+  }
+  if (code === 'otp_disabled' || /signups not allowed/i.test(message)) {
+    return tx('Bu e-posta adresiyle kayıtlı bir Rango hesabı bulunamadı.', 'No Rango account was found with this email address.');
+  }
+  return friendlyError(err);
+}
+
 // ------------------------------------------------------------------ Secure linking
 export type LinkResult = 'linked' | 'redirecting' | 'cancelled';
 
+async function beginIdentityLink(provider: SocialProvider): Promise<void> {
+  const { error } = await supabase.rpc('begin_identity_link', { p_provider: provider });
+  if (error) throw /VEYRA_EMAIL_PROOF_REQUIRED/.test(error.message ?? '') ? new EmailProofRequiredError() : error;
+}
+
 /**
- * Links Google / Apple to the signed-in customer account. Only ever called after the person proved the
- * account (password sign-in, or an existing session on the profile page): begin_identity_link opens a
- * 10-minute window in which the database accepts exactly one such identity for this account.
+ * Links Google / Apple to the signed-in customer account. Call it only with a session opened by an e-mailed
+ * code (verifyEmailCode) within the last 10 minutes; otherwise it throws EmailProofRequiredError and the caller
+ * runs the code step first. begin_identity_link then opens a 10-minute window in which the database accepts
+ * exactly one such identity for this account.
  */
 export async function linkSocialProvider(provider: SocialProvider, next: string | null): Promise<LinkResult> {
   if (!NATIVE) {
-    const { error: intentError } = await supabase.rpc('begin_identity_link', { p_provider: provider });
-    if (intentError) throw intentError;
+    await beginIdentityLink(provider);
     writeRecord(PENDING_KEY, { provider, mode: 'link', next, at: Date.now() } satisfies PendingSocial);
     const { error } = await supabase.auth.linkIdentity({ provider, options: { redirectTo: webReturnUrl() } });
     if (error) {
@@ -521,8 +585,7 @@ export async function linkSocialProvider(provider: SocialProvider, next: string 
     if (err instanceof SocialCancelledError) return 'cancelled';
     throw err;
   }
-  const { error: intentError } = await supabase.rpc('begin_identity_link', { p_provider: provider });
-  if (intentError) throw intentError;
+  await beginIdentityLink(provider);
   const { data, error } = await supabase.auth.linkIdentity({
     provider,
     token: credential.token,
@@ -543,21 +606,37 @@ export async function linkedSocialProviders(): Promise<SocialProvider[]> {
     .filter((p): p is SocialProvider => p === 'google' || p === 'apple');
 }
 
+export type AppleDeletion =
+  | { kind: 'deleted' }
+  /** delete_my_account refused (e.g. VEYRA_ACTIVE_APPOINTMENTS): `error.message` holds the code. */
+  | { kind: 'refused'; error: { message: string } }
+  /** Not a Sign in with Apple account, or apple-revoke unreachable / not deployed: delete with the RPC. */
+  | { kind: 'unavailable' };
+
 /**
- * Before a customer account is deleted: revokes the stored Sign in with Apple token at Apple (App Store
- * 5.1.1(v)). Best-effort and time-boxed; deletion goes ahead whatever happens here.
+ * Customer account deletion for Sign in with Apple accounts (App Store 5.1.1(v)). apple-revoke runs
+ * delete_my_account as the user and only when that succeeds revokes the stored Apple token, so a refused
+ * deletion never revokes anything. Deletion never depends on Apple: when the function cannot be reached the
+ * caller deletes through the RPC as before.
  */
-export async function revokeAppleBeforeDeletion(): Promise<void> {
+export async function deleteAccountRevokingApple(): Promise<AppleDeletion> {
   try {
-    const linked = await linkedSocialProviders();
-    if (!linked.includes('apple')) return;
-    await Promise.race([
-      invokeEdge('apple-revoke', {}),
-      new Promise((resolve) => setTimeout(resolve, 8000)),
-    ]);
+    if (!(await linkedSocialProviders()).includes('apple')) return { kind: 'unavailable' };
+  } catch {
+    return { kind: 'unavailable' };
+  }
+  try {
+    const { data, error } = await supabase.functions.invoke('apple-revoke', { body: { delete_account: true } });
+    if (!error) return (data as { deleted?: unknown } | null)?.deleted === true ? { kind: 'deleted' } : { kind: 'unavailable' };
+    const context = (error as { context?: unknown }).context;
+    if (context instanceof Response && context.status >= 400 && context.status < 500 && context.status !== 404) {
+      const payload = (await context.clone().json().catch(() => null)) as { error?: unknown } | null;
+      if (typeof payload?.error === 'string' && payload.error.startsWith('VEYRA_')) return { kind: 'refused', error: { message: payload.error } };
+    }
   } catch (err) {
     console.warn('apple-revoke failed', err);
   }
+  return { kind: 'unavailable' };
 }
 
 // ------------------------------------------------------------------ Website return
@@ -586,13 +665,4 @@ export function readAuthUrlError(): AuthUrlError | null {
     if (error || code || message) return { error, code, message: message || error || code };
   }
   return null;
-}
-
-/** Removes the OAuth error parameters from the address bar (keeps the rest, e.g. ?sonra=). */
-export function clearAuthUrlError() {
-  const url = new URL(window.location.href);
-  for (const key of ['error', 'error_code', 'error_description']) url.searchParams.delete(key);
-  const hash = new URLSearchParams(url.hash.replace(/^#/, ''));
-  if (hash.has('error') || hash.has('error_code') || hash.has('error_description')) url.hash = '';
-  window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
 }

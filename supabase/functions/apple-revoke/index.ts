@@ -1,11 +1,18 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
 
 /**
- * Sign in with Apple, App Store guideline 5.1.1(v): before a customer account is deleted, revokes the
- * caller's Apple refresh token (stored by apple-token) at https://appleid.apple.com/auth/revoke, so the app
- * no longer appears under the person's "Sign in with Apple" apps. The stored token is removed in the same
- * step (apple_take_refresh_token). Called best-effort by the account deletion screen; deletion never waits
- * for Apple. Answers { revoked: false } when there is nothing to revoke.
+ * Customer account deletion for Sign in with Apple accounts, App Store guideline 5.1.1(v).
+ * Body: { delete_account: true }.
+ *
+ * 1. Takes the caller's stored Apple refresh token (stored by apple-token) out of the database first, because
+ *    deleting the account erases it (trigger profiles_erase_apple_token).
+ * 2. Runs delete_my_account AS THE USER (their JWT, same checks as when the app calls it). If it refuses
+ *    (VEYRA_ACTIVE_APPOINTMENTS, VEYRA_OPEN_REFUND …) the token is put back and the code is returned (400):
+ *    nothing is revoked for an account that stays.
+ * 3. Only after a successful deletion: revokes the token at https://appleid.apple.com/auth/revoke so the app
+ *    disappears from the person's "Sign in with Apple" apps. Apple being unreachable or the APPLE_* secrets
+ *    missing never stops the deletion (logged only).
+ * The app falls back to calling delete_my_account itself when this function cannot be reached.
  *
  * Secrets: APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY, APPLE_CLIENT_IDS (see apple-token).
  * Supabase provides SUPABASE_URL, SUPABASE_PUBLISHABLE_KEYS and SUPABASE_SECRET_KEYS itself.
@@ -79,6 +86,32 @@ async function clientSecret(config: AppleConfig, clientId: string): Promise<stri
   return `${input}.${base64url(signature)}`;
 }
 
+/** Revokes an Apple refresh token. Returns false (and logs) when Apple or the secrets are not available. */
+async function revokeAtApple(clientId: string, token: string): Promise<boolean> {
+  const config = appleConfig();
+  if (!config) {
+    console.error('apple-revoke: APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY or APPLE_CLIENT_IDS is missing; token not revoked');
+    return false;
+  }
+  const response = await fetch(APPLE_REVOKE_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: clientId,
+      client_secret: await clientSecret(config, clientId),
+      token,
+      token_type_hint: 'refresh_token',
+    }),
+    signal: AbortSignal.timeout(10000),
+  }).catch(() => null);
+  if (!response?.ok) {
+    const result = (await response?.json().catch(() => null)) as { error?: unknown } | null;
+    console.error('apple-revoke: Apple did not revoke the token', response?.status ?? 'unreachable', result?.error);
+    return false;
+  }
+  return true;
+}
+
 Deno.serve(async (req: Request) => {
   const reply = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -86,56 +119,48 @@ Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return reply({ error: 'VEYRA_INVALID_INPUT' }, 405);
 
   try {
+    const body = (await req.json().catch(() => null)) as { delete_account?: unknown } | null;
+    if (body?.delete_account !== true) return reply({ error: 'VEYRA_INVALID_INPUT' }, 400);
+
+    // Everything the user does here runs with their own JWT, exactly like the app's direct RPC call.
     const client = createClient(Deno.env.get('SUPABASE_URL')!, supabaseKey('SUPABASE_PUBLISHABLE_KEYS'), {
       global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
+      auth: { persistSession: false, autoRefreshToken: false },
     });
     const { data: auth, error: authError } = await client.auth.getUser();
     if (authError || !auth.user || auth.user.is_anonymous) return reply({ error: 'VEYRA_AUTH_REQUIRED' }, 401);
-
-    const config = appleConfig();
-    if (!config) {
-      console.error('apple-revoke: APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY or APPLE_CLIENT_IDS is missing');
-      return reply({ error: 'VEYRA_PROVIDER_REQUIRED' }, 503);
-    }
+    const userId = auth.user.id;
 
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, supabaseKey('SUPABASE_SECRET_KEYS'));
-    const { data: rows, error: takeError } = await admin.rpc('apple_take_refresh_token', { p_user: auth.user.id });
-    if (takeError) {
-      console.error('apple-revoke: take failed', takeError);
-      return reply({ error: 'VEYRA_UNKNOWN' }, 500);
-    }
-    const stored = ((rows ?? []) as { client_id: string; refresh_token: string }[])[0];
-    if (!stored) return reply({ revoked: false });
 
-    // Puts the token back when Apple could not be reached, so a later attempt can still revoke it.
-    const restore = async () => {
-      const { error } = await admin.rpc('apple_store_refresh_token', { p_user: auth.user.id, p_client_id: stored.client_id, p_token: stored.refresh_token });
-      if (error) console.error('apple-revoke: restore failed', error);
-    };
+    // 1. Take the token out before the deletion erases it.
+    const { data: rows, error: takeError } = await admin.rpc('apple_take_refresh_token', { p_user: userId });
+    if (takeError) console.error('apple-revoke: take failed; deleting without revocation', takeError);
+    const stored = ((rows ?? []) as { client_id: string; refresh_token: string }[])[0] ?? null;
 
-    const response = await fetch(APPLE_REVOKE_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        client_id: stored.client_id,
-        client_secret: await clientSecret(config, stored.client_id),
-        token: stored.refresh_token,
-        token_type_hint: 'refresh_token',
-      }),
-      signal: AbortSignal.timeout(10000),
-    }).catch(() => null);
-    if (!response) {
-      await restore();
-      return reply({ error: 'VEYRA_APPLE_UNAVAILABLE' }, 502);
+    // 2. The deletion itself, as the user.
+    const { error: deleteError } = await client.rpc('delete_my_account');
+    if (deleteError) {
+      if (stored) {
+        // The account stays: keep its token for a later deletion.
+        const { error } = await admin.rpc('apple_store_refresh_token', { p_user: userId, p_client_id: stored.client_id, p_token: stored.refresh_token });
+        if (error) console.error('apple-revoke: restore failed', error);
+      }
+      const code = deleteError.message?.match(/VEYRA_[A-Z0-9_]+/)?.[0];
+      if (!code) console.error('apple-revoke: delete_my_account failed', deleteError);
+      return reply({ error: code ?? 'VEYRA_UNKNOWN', ...(code ? {} : { detail: deleteError.message ?? null }) }, code ? 400 : 500);
     }
-    if (!response.ok) {
-      const result = (await response.json().catch(() => null)) as { error?: unknown } | null;
-      console.error('apple-revoke: Apple answered', response.status, result?.error);
-      // invalid_grant: already revoked or expired at Apple; nothing left to keep.
-      if (result?.error !== 'invalid_grant') await restore();
-      return reply({ error: 'VEYRA_APPLE_UNAVAILABLE' }, 502);
+
+    // 3. Deleted: revoke at Apple. Best-effort; the answer is a success either way.
+    let revoked = false;
+    if (stored) {
+      try {
+        revoked = await revokeAtApple(stored.client_id, stored.refresh_token);
+      } catch (err) {
+        console.error('apple-revoke: revoke failed', err);
+      }
     }
-    return reply({ revoked: true });
+    return reply({ deleted: true, revoked });
   } catch (err) {
     console.error('apple-revoke failed', err);
     return reply({ error: 'VEYRA_UNKNOWN' }, 500);

@@ -22,16 +22,34 @@ import { PrivacyPanel } from './PrivacyPanel';
 import { tx } from '@/i18n/locale';
 import { useAsync } from '@/lib/useAsync';
 import { fetchFieldAgentMe } from '@/lib/fieldAgent';
-import { cachedSocialProviders, linkedSocialProviders, linkSocialProvider, loadSocialProviders, PROVIDER_NAMES, socialErrorMessage, type SocialProvider } from '@/lib/socialAuth';
+import {
+  cachedSocialProviders,
+  EmailProofRequiredError,
+  hasRecentEmailProof,
+  linkedSocialProviders,
+  linkSocialProvider,
+  loadSocialProviders,
+  PROVIDER_NAMES,
+  socialErrorMessage,
+  type SocialProvider,
+} from '@/lib/socialAuth';
 import { AppleLogo, GoogleLogo } from '@/components/SocialLoginButtons';
+import { EmailCodeStep } from '@/components/EmailCodeStep';
+import { Modal } from '@/components/ui/Modal';
 
 /**
  * "Bağlı hesaplar": which of Google / Apple can sign in to this customer account, and a "Bağla" button for the
- * others. Linking goes through the same verified flow as after a password sign-in (begin_identity_link, then
- * linkIdentity); on the website the browser visits Google / Apple and comes back through /giris to this page.
+ * others. Linking needs the same proof as on the login page: a session opened with a code e-mailed to the
+ * account's address in the last 10 minutes (being signed in, even with the password, is not enough), then
+ * begin_identity_link and linkIdentity. On the website the browser visits Google / Apple and comes back
+ * through /giris to this page.
  */
 function LinkedAccounts() {
   const { toast } = useToast();
+  const { session } = useAuth();
+  // Provider waiting for the e-mail code step.
+  const [proofFor, setProofFor] = useState<SocialProvider | null>(null);
+  const [verifying, setVerifying] = useState(false);
   const [available, setAvailable] = useState<SocialProvider[]>(cachedSocialProviders);
   const [linked, setLinked] = useState<SocialProvider[] | null>(null);
   const [busy, setBusy] = useState<SocialProvider | null>(null);
@@ -50,21 +68,35 @@ function LinkedAccounts() {
   const rows = (['apple', 'google'] as const).filter((p) => linked?.includes(p) || available.includes(p));
   if (linked === null || !rows.length) return null;
 
-  const link = async (provider: SocialProvider) => {
-    if (busy) return;
+  const runLink = async (provider: SocialProvider) => {
     setBusy(provider);
     try {
       const result = await linkSocialProvider(provider, '/profil');
-      if (result === 'redirecting') return;
+      // Website: the browser leaves for Google / Apple; stay busy until then.
+      if (result === 'redirecting') return new Promise<void>(() => {});
       if (result === 'linked') {
         toast(tx(`${PROVIDER_NAMES[provider]} hesabınız bağlandı.`, `Your ${PROVIDER_NAMES[provider]} account is linked.`), 'success');
         setLinked(await linkedSocialProviders().catch(() => [...(linked ?? []), provider]));
       }
     } catch (err) {
+      if (err instanceof EmailProofRequiredError) {
+        setBusy(null);
+        setProofFor(provider);
+        return;
+      }
       toast(socialErrorMessage(err, provider), 'error');
     }
     setBusy(null);
   };
+
+  const link = (provider: SocialProvider) => {
+    if (busy) return;
+    // No recent e-mail code in this session: prove the address first (the database checks it again).
+    if (!hasRecentEmailProof(session)) setProofFor(provider);
+    else void runLink(provider);
+  };
+
+  const proofEmail = session?.user.email ?? null;
 
   return (
     <section className="mt-8">
@@ -87,7 +119,7 @@ function LinkedAccounts() {
                   {tx('Bağlı', 'Linked')}
                 </span>
               ) : (
-                <Button size="sm" variant="outline" onClick={() => void link(provider)} loading={busy === provider} disabled={busy !== null} icon={<Link2 className="h-3.5 w-3.5" />}>
+                <Button size="sm" variant="outline" onClick={() => link(provider)} loading={busy === provider} disabled={busy !== null} icon={<Link2 className="h-3.5 w-3.5" />}>
                   {tx('Bağla', 'Link')}
                 </Button>
               )}
@@ -95,6 +127,30 @@ function LinkedAccounts() {
           );
         })}
       </div>
+      <Modal
+        open={proofFor !== null}
+        onClose={() => !verifying && setProofFor(null)}
+        title={tx('E-posta adresinizi doğrulayın', 'Verify your email address')}
+        subtitle={tx(
+          `${proofFor ? PROVIDER_NAMES[proofFor] : ''} hesabınızı bağlamadan önce bu hesabın size ait olduğunu doğrulamak için e-postanıza bir kod göndereceğiz.`,
+          `Before linking your ${proofFor ? PROVIDER_NAMES[proofFor] : ''} account, we will email you a code to confirm this account is yours.`,
+        )}
+      >
+        {proofFor && (
+          <EmailCodeStep
+            initialEmail={proofEmail}
+            lockedEmail={!!proofEmail}
+            submitLabel={tx('Doğrula ve bağla', 'Verify and link')}
+            onBusyChange={setVerifying}
+            onVerified={async () => {
+              const provider = proofFor;
+              setProofFor(null);
+              await runLink(provider);
+            }}
+            onCancel={() => setProofFor(null)}
+          />
+        )}
+      </Modal>
     </section>
   );
 }

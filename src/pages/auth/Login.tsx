@@ -11,7 +11,6 @@ import { safeInternalPath } from '@/lib/safeRedirect';
 import { homePathFor, useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import {
-  clearAuthUrlError,
   clearLinkIntent,
   clearPendingSocial,
   finishSocialSignIn,
@@ -30,6 +29,8 @@ import {
   type SocialProvider,
 } from '@/lib/socialAuth';
 import { SocialLoginButtons } from '@/components/SocialLoginButtons';
+import { EmailCodeStep } from '@/components/EmailCodeStep';
+import { ProfileLoadError } from '@/components/layout/RequireAuth';
 import { Input } from '@/components/ui/Field';
 import { Button } from '@/components/ui/Button';
 import { PageLoader } from '@/components/ui/Feedback';
@@ -44,8 +45,8 @@ export default function Login() {
   const [params] = useSearchParams();
   const redirect = safeInternalPath(params.get('sonra'));
   const { toast } = useToast();
-  // A Google / Apple sign-in found an existing password account with the same e-mail: the person signs in
-  // with the password first, and the provider is linked right after (never silently).
+  // A Google / Apple sign-in found an existing account with the same e-mail: the person proves the address
+  // with an e-mailed code (a password is no proof), and the provider is linked right after (never silently).
   const [linkIntent, setLinkIntent] = useState<LinkIntent | null>(readLinkIntent);
   // E-mail address, or the mobile number of a business account that signed up by phone.
   const [identifier, setIdentifier] = useState(() => linkIntent?.email ?? '');
@@ -58,6 +59,9 @@ export default function Login() {
   const [returning] = useState(() => returnedWithSession() && !!peekPendingSocial());
   const [urlError] = useState(readAuthUrlError);
   const [socialBusy, setSocialBusy] = useState(false);
+  // From the code check until the link has finished: the code signs the person in, which must not
+  // trigger the "already signed in" redirect below.
+  const [linking, setLinking] = useState(false);
   const [finishing, setFinishing] = useState(false);
   // Where a signed-in visitor goes when a website link attempt came back with an error.
   const [afterLinkError, setAfterLinkError] = useState<string | null>(null);
@@ -88,9 +92,12 @@ export default function Login() {
     // A website redirect that did not come back with a session is over (back button, closed tab…).
     if (!returnedWithSession() && !urlError) clearPendingSocial();
     if (!urlError) return;
-    clearAuthUrlError();
     const pending = takePendingSocial();
     const err = { message: urlError.message, code: urlError.code || urlError.error };
+    // A clean address again, keeping the return path (e.g. the booking) the redirect carried in storage,
+    // so the password form, the Register link and a second try still return there.
+    const keep = redirect ?? pending?.next ?? (pending?.mode === 'link' ? '/profil' : null);
+    navigate(`/giris${keep ? `?sonra=${encodeURIComponent(keep)}` : ''}`, { replace: true });
     if (pending?.mode === 'link') {
       // Still signed in: say what went wrong and continue where the person was.
       toast(socialErrorMessage(err, pending.provider), 'error');
@@ -161,27 +168,9 @@ export default function Login() {
       return;
     }
     const { data: profile } = await supabase.from('profiles').select('role').eq('id', data.user.id).maybeSingle();
-    // The password proved the account: now link the Google / Apple account that was refused a moment ago.
-    const intent = linkIntent;
-    const target = redirect ?? intent?.next ?? null;
-    if (intent) {
-      clearLinkIntent();
-      setLinkIntent(null);
-    }
-    if (intent && profile?.role !== 'customer') {
-      // Google / Apple are for customer accounts only (begin_identity_link refuses the others).
-      toast(socialErrorMessage({ message: 'VEYRA_CUSTOMER_ONLY' }, intent.provider), 'error');
-    } else if (intent) {
-      try {
-        const result = await linkSocialProvider(intent.provider, target);
-        // Website: the browser leaves for Google / Apple and comes back to this page.
-        if (result === 'redirecting') return;
-        if (result === 'linked') toast(linkedText(intent.provider), 'success');
-        else toast(tx('Hesap bağlama iptal edildi. Dilediğinizde Profil → Bağlı hesaplar bölümünden bağlayabilirsiniz.', 'Linking was cancelled. You can link it any time under Profile → Linked accounts.'), 'info');
-      } catch (err) {
-        toast(socialErrorMessage(err, intent.provider), 'error');
-      }
-    }
+    // A plain password sign-in links nothing (a password is no proof of the e-mail); drop a pending link.
+    const target = redirect ?? linkIntent?.next ?? null;
+    clearLinkIntent();
     let home = homePathFor(profile as Profile | null);
     // Field agents have ordinary customer accounts; send them to their own panel.
     if (!target && home === '/kesfet' && (await fetchFieldAgentMe().catch(() => null))) home = '/saha';
@@ -189,12 +178,43 @@ export default function Login() {
     navigate(target ?? home, { replace: true });
   };
 
+  // The e-mailed code was right: the session now belongs to the account with that address (amr "otp").
+  // Link the Google / Apple account that was refused a moment ago, then continue.
+  const completeLink = async () => {
+    const intent = linkIntent;
+    if (!intent) return;
+    const { data } = await supabase.auth.getSession();
+    const userId = data.session?.user.id;
+    const { data: profile } = userId ? await supabase.from('profiles').select('role').eq('id', userId).maybeSingle() : { data: null };
+    const target = redirect ?? intent.next ?? null;
+    clearLinkIntent();
+    if (profile?.role !== 'customer') {
+      // Google / Apple are for customer accounts only (begin_identity_link refuses the others).
+      toast(socialErrorMessage({ message: 'VEYRA_CUSTOMER_ONLY' }, intent.provider), 'error');
+    } else {
+      try {
+        const result = await linkSocialProvider(intent.provider, target);
+        // Website: the browser leaves for Google / Apple and comes back to this page; stay busy until then.
+        if (result === 'redirecting') return new Promise<void>(() => {});
+        if (result === 'linked') toast(linkedText(intent.provider), 'success');
+        else toast(tx('Hesap bağlama iptal edildi. Dilediğinizde Profil → Bağlı hesaplar bölümünden bağlayabilirsiniz.', 'Linking was cancelled. You can link it any time under Profile → Linked accounts.'), 'info');
+      } catch (err) {
+        toast(socialErrorMessage(err, intent.provider), 'error');
+      }
+    }
+    setLinkIntent(null);
+    let home = homePathFor(profile as Profile | null);
+    if (!target && home === '/kesfet' && (await fetchFieldAgentMe().catch(() => null))) home = '/saha';
+    navigate(target ?? home, { replace: true });
+  };
+
   // Back from Google / Apple: wait for the session and finish (effect above) instead of showing the form.
+  if (returning && !finishing && !authLoading && session && !authProfile) return <ProfileLoadError />;
   if (finishing || (returning && (authLoading || session))) return <PageLoader />;
   // Already signed in (e.g. arriving from an e-mail confirmation link, which
   // auth-js turns into a session): skip the form. `!loading` / `!socialBusy` keep
   // this from racing the navigate in submit() and in the native Google / Apple flow.
-  if (!loading && !socialBusy) {
+  if (!loading && !socialBusy && !linking) {
     if (!authLoading && session && authProfile) return <Navigate to={redirect ?? afterLinkError ?? homePathFor(authProfile)} replace />;
     // The stored session is still being read; avoid flashing the form at a signed-in user.
     if (authLoading) return <PageLoader />;
@@ -203,15 +223,22 @@ export default function Login() {
   return (
     <AuthShell eyebrow={tx('Tekrar hoş geldiniz', 'Welcome back')} title={tx('Giriş yap', 'Sign in')} subtitle={tx('Randevularınızı yönetmek için hesabınıza giriş yapın.', 'Sign in to your account to manage your bookings.')}>
       {linkIntent ? (
-        <div className="mb-6 rounded-2xl border border-gold-500/40 bg-gold-500/10 p-4" role="status">
+        <div className="mb-6 rounded-2xl border border-gold-500/40 bg-gold-500/10 p-4">
           <p className="flex items-center gap-2 text-sm font-semibold text-white">
             <Link2 className="h-4 w-4 text-gold-400" />
             {tx(`${PROVIDER_NAMES[linkIntent.provider]} hesabınızı bağlayın`, `Link your ${PROVIDER_NAMES[linkIntent.provider]} account`)}
           </p>
-          <p className="mt-1.5 text-sm leading-relaxed text-mist">{t.errors.VEYRA_IDENTITY_LINK_REQUIRED}</p>
-          <button type="button" onClick={cancelLink} className="mt-2 text-xs font-semibold text-gold-400 hover:text-gold-300">
-            {tx('Vazgeç', 'Cancel')}
-          </button>
+          <p className="mb-4 mt-1.5 text-sm leading-relaxed text-mist">{t.errors.VEYRA_IDENTITY_LINK_REQUIRED}</p>
+          <EmailCodeStep
+            initialEmail={linkIntent.email}
+            submitLabel={tx('Doğrula ve bağla', 'Verify and link')}
+            onVerified={completeLink}
+            onBusyChange={setLinking}
+            onCancel={cancelLink}
+          />
+          <p className="mt-4 border-t border-gold-500/20 pt-3 text-xs leading-relaxed text-mist-2">
+            {tx('Hesapları bağlamadan giriş yapmak isterseniz aşağıdan şifrenizle de giriş yapabilirsiniz.', 'To sign in without linking, you can also use your password below.')}
+          </p>
         </div>
       ) : (
         <SocialLoginButtons

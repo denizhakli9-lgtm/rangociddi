@@ -310,11 +310,22 @@ INSERT INTO auth.identities (provider_id, user_id, identity_data, provider) VALU
 SELECT t.err($$INSERT INTO auth.identities (provider_id, user_id, identity_data, provider) VALUES ('google-sub-c1', '00000000-0000-0000-0000-0000000000c1', '{"email":"cust1@example.com"}', 'google')$$,
   'VEYRA_IDENTITY_LINK_REQUIRED', 'aynı e-postalı şifreli hesaba otomatik bağlama reddedilir');
 SELECT t.login('00000000-0000-0000-0000-0000000000c1'); SET ROLE authenticated;
+-- Password session (attacker who pre-registered the address knows the password): refused.
+SELECT set_config('request.jwt.claims', jsonb_set(current_setting('request.jwt.claims')::jsonb, '{amr}',
+  jsonb_build_array(jsonb_build_object('method', 'password', 'timestamp', extract(epoch FROM now())::bigint)))::text, false);
+SELECT t.err($$SELECT public.begin_identity_link('google')$$, 'VEYRA_EMAIL_PROOF_REQUIRED', 'şifreyle açılmış oturum bağlama niyeti bildiremez');
+-- E-mail code older than 10 minutes: refused.
+SELECT set_config('request.jwt.claims', jsonb_set(current_setting('request.jwt.claims')::jsonb, '{amr}',
+  jsonb_build_array(jsonb_build_object('method', 'otp', 'timestamp', extract(epoch FROM now() - interval '11 minutes')::bigint)))::text, false);
+SELECT t.err($$SELECT public.begin_identity_link('google')$$, 'VEYRA_EMAIL_PROOF_REQUIRED', 'eski e-posta kodu yetmez');
+-- Fresh e-mail code (verifyOtp → amr otp): allowed.
+SELECT set_config('request.jwt.claims', jsonb_set(current_setting('request.jwt.claims')::jsonb, '{amr}',
+  jsonb_build_array(jsonb_build_object('method', 'otp', 'timestamp', extract(epoch FROM now())::bigint)))::text, false);
 SELECT public.begin_identity_link('google');
 RESET ROLE;
 INSERT INTO auth.identities (provider_id, user_id, identity_data, provider) VALUES ('google-sub-c1', '00000000-0000-0000-0000-0000000000c1', '{"email":"cust1@example.com"}', 'google');
 SELECT t.ok((SELECT count(*) FROM auth.identities WHERE user_id = '00000000-0000-0000-0000-0000000000c1') = 2,
-  'şifreyle giriş yapan sahip niyet bildirince Google kimliği aynı hesaba bağlandı (randevular korunur)');
+  'e-posta koduyla doğrulanan sahip niyet bildirince Google kimliği aynı hesaba bağlandı (randevular korunur)');
 SELECT t.ok((SELECT count(*) FROM private.identity_link_intents) = 0, 'bağlama niyeti tek kullanımlık');
 SELECT t.err($$INSERT INTO auth.identities (provider_id, user_id, identity_data, provider) VALUES ('apple-sub-c1', '00000000-0000-0000-0000-0000000000c1', '{}', 'apple')$$,
   'VEYRA_IDENTITY_LINK_REQUIRED', 'niyet kullanıldıktan sonra yeni bağlama yine reddedilir');

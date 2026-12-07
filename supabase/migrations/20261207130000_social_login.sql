@@ -12,9 +12,11 @@
        Bu, başkasının e-postasıyla önceden şifreli hesap açan birinin, gerçek sahibin Google girişini
        kendi hesabına düşürmesine izin verirdi.
      - `auth.identities` üzerindeki tetikleyici, mevcut bir e-posta/şifre (veya telefon) hesabına Google/Apple
-       kimliğinin bağlanmasını, hesabın sahibi ŞİFRESİYLE giriş yapıp 10 dakika içinde
+       kimliğinin bağlanmasını, hesabın sahibi E-POSTASINA GÖNDERİLEN KODLA giriş yapıp 10 dakika içinde
        begin_identity_link(p_provider) ile niyetini bildirmedikçe reddeder (VEYRA_IDENTITY_LINK_REQUIRED).
-       Uygulama bu durumda "önce e-posta ve şifrenizle giriş yapın, sonra hesabınız bağlanacak" akışını açar;
+       Şifre bilmek yeterli DEĞİLDİR (e-posta onayı kapalıyken şifreyi hesabı açan kişi belirlemiştir):
+       begin_identity_link, oturumun son 10 dakikada e-posta koduyla (JWT amr: otp) açılmış olmasını ister
+       (VEYRA_EMAIL_PROOF_REQUIRED). Uygulama bu durumda "e-postanıza gelen kodu girin" akışını açar;
        bağlama supabase.auth.linkIdentity ile yapılır (Supabase'de "Manual linking" açık olmalı).
      - Yalnızca müşteri hesapları bağlanabilir; işletme/yönetici hesaplarına sosyal giriş bağlanamaz.
      - Yalnızca Google ve Apple kimliklerinden oluşan hesaplar arasında (ör. aynı Gmail ile önce Google,
@@ -78,6 +80,18 @@ BEGIN
   PERFORM private.assert_active_member();
   IF NOT private.has_role('customer') THEN RAISE EXCEPTION 'VEYRA_CUSTOMER_ONLY'; END IF;
   IF p_provider NOT IN ('google', 'apple') THEN RAISE EXCEPTION 'VEYRA_INVALID_INPUT'; END IF;
+  -- Knowing the password is NOT proof: with "Confirm email" off, whoever registered the address chose it.
+  -- The session must come from a code/link sent to the account's e-mail within the last 10 minutes
+  -- (GoTrue records amr method 'otp' for verifyOtp; the others are e-mailed links as well).
+  IF NOT EXISTS (
+    SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(auth.jwt() -> 'amr') = 'array'
+                                            THEN auth.jwt() -> 'amr' ELSE '[]'::jsonb END) a
+    WHERE a ->> 'method' IN ('otp', 'magiclink', 'recovery', 'invite', 'email/signup', 'email_change')
+      AND (a ->> 'timestamp') ~ '^[0-9]+$'
+      AND to_timestamp((a ->> 'timestamp')::bigint) > now() - interval '10 minutes'
+  ) THEN
+    RAISE EXCEPTION 'VEYRA_EMAIL_PROOF_REQUIRED';
+  END IF;
   INSERT INTO identity_link_intents (user_id, provider, expires_at) VALUES (auth.uid(), p_provider, v_expires)
   ON CONFLICT (user_id, provider) DO UPDATE SET expires_at = EXCLUDED.expires_at;
   RETURN v_expires;

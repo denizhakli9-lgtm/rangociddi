@@ -393,7 +393,7 @@ export default function Services() {
           )}
 
           {hasCategories && selectedIds.length > 0 && (
-            <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 mt-6 lg:bottom-4">
+            <div data-bulk-bar className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 mt-6 lg:bottom-4">
               <div className="card flex flex-col gap-3 p-3 shadow-pop sm:flex-row sm:items-center">
                 <p className="text-sm font-medium text-white sm:shrink-0">{selectedIds.length} hizmet seçildi</p>
                 <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">

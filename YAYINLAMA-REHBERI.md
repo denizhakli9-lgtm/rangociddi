@@ -62,7 +62,7 @@ Dört yeni özellik. Canlıdaki iOS sürümünün (eski uygulama paketi) kulland
 - İlk girişte ek form olmadan müşteri hesabı açılır. Sonraki girişlerde aynı hesaba girilir. Bu hesaplar yalnızca müşteri yetkisi alır.
 - Apple "E-postamı gizle" (`…@privaterelay.appleid.com`) desteklenir.
 - Kimlik sunucuda doğrulanır: Supabase, Google ve Apple kimlik jetonunun imzasını ve nonce değerini kontrol eder.
-- **Aynı e-postayla şifreli bir Rango hesabı varsa** hesap sessizce birleştirilmez; veritabanı reddeder (`VEYRA_IDENTITY_LINK_REQUIRED`). Müşteriye önce şifresiyle giriş yapması söylenir. Ardından **Profil → Bağlı hesaplar**'dan Google veya Apple hesabını bağlar. Bağlama yalnızca 10 dakika geçerli, tek kullanımlık bir onayla yapılır. Böylece mevcut randevular kaybolmaz ve başkası e-posta adresini kullanarak hesabı ele geçiremez.
+- **Aynı e-postayla bir Rango hesabı varsa** hesap sessizce birleştirilmez; veritabanı reddeder (`VEYRA_IDENTITY_LINK_REQUIRED`). Müşterinin e-postasına tek kullanımlık bir **doğrulama kodu** gönderilir. Kod girilince Google/Apple hesabı mevcut hesaba bağlanır (Profil → **Bağlı hesaplar**'dan da yapılabilir). Bağlama izni 10 dakika geçerli ve tek kullanımlıktır. Şifreyi bilmek yetmez: e-posta onayı kapalı olduğundan şifreyi başkasının e-postasıyla hesap açan biri de bilebilir; veritabanı, son 10 dakikada e-posta koduyla açılmış oturum ister (`VEYRA_EMAIL_PROOF_REQUIRED`). Böylece mevcut randevular kaybolmaz ve kimse başkasının e-postasını kullanarak Google/Apple girişini ele geçiremez.
 - Randevu sırasında girişe yönlendirilen müşteri aynı işletmeye, hizmete ve adıma döner.
 - Apple ile açılmış hesap silindiğinde Apple yetkisi de iptal edilir (App Store kuralı 5.1.1(v)).
 
@@ -101,7 +101,7 @@ supabase functions deploy apple-revoke
 ```
 
 - `paytr-token`: ödeme başlarken tutarı yeniden doğrular. Fiyat değiştiyse 409 ve yeni tutarı döner.
-- `apple-token` ve `apple-revoke` için gereken gizli değerler aşağıda, **Apple Developer** bölümünde.
+- `apple-token` ve `apple-revoke` için gereken gizli değerler aşağıda, **D) Supabase Edge Function gizli değerleri** bölümünde.
 - `paytr-token` eski uygulamadan gelen ve beklenen tutar içermeyen istekleri eskisi gibi işler.
 
 **Adım 4 – Supabase kimlik doğrulama ayarları.** Ayrıntılar aşağıda, **Google** ve **Apple** bölümlerinde.
@@ -143,9 +143,16 @@ Bu ayarlar tamamlanmadan site ve uygulama düğmeleri **göstermez**. Uygulama h
    - **Client ID (for OAuth):** Google'daki **Web** istemci kimliği. **Authorized Client IDs** / ek istemci kimlikleri alanına **iOS** ve **Android** istemci kimliklerini de virgülle ekleyin.
    - **Client Secret:** Web istemcisinin gizli anahtarı.
    - **Skip nonce check:** **kapalı** kalsın.
-3. **Sign In / Providers** sayfasının üstündeki genel ayarlarda **Allow manual linking: açık** (Profil → Bağlı hesaplar ve güvenli hesap bağlama bunu kullanır).
-4. **Confirm email** bugünkü gibi **kapalı** kalabilir. Veritabanındaki `identities_guard_social_link` tetikleyicisi, aynı e-postalı mevcut hesaba izinsiz bağlamayı engeller.
-5. **URL Configuration → Redirect URLs:** `https://rango.com.tr/giris` zaten var. Site `www` ile de açılıyorsa `https://www.rango.com.tr/giris` ekleyin. Test sunucusu varsa onun `/giris` adresini de ekleyin.
+3. **Emails → Templates → Magic Link** şablonuna doğrulama kodunu ekleyin. Hesap bağlamada müşteri bu kodu girer; uygulamada e-postadaki bağlantı uygulamayı açamadığı için kod şarttır. Örnek Türkçe şablon:
+   ```html
+   <h2>Rango doğrulama kodunuz</h2>
+   <p>Hesabınızı doğrulamak için bu kodu girin: <strong>{{ .Token }}</strong></p>
+   <p>Kod kısa süre geçerlidir. Bu isteği siz yapmadıysanız bu e-postayı yok sayın.</p>
+   ```
+   Konu: `Rango doğrulama kodu`. **Authentication → Rate Limits** bölümündeki e-posta gönderim sınırının düşük olmadığını kontrol edin. Supabase'in yerleşik e-postası saatte yalnızca birkaç ileti gönderir; özel SMTP (aşağıda A-4) bu sınırı kaldırır.
+4. **Sign In / Providers** sayfasının üstündeki genel ayarlarda **Allow manual linking: açık** (Profil → Bağlı hesaplar ve güvenli hesap bağlama bunu kullanır).
+5. **Confirm email** bugünkü gibi **kapalı** kalabilir. Veritabanındaki `identities_guard_social_link` tetikleyicisi, aynı e-postalı mevcut hesaba izinsiz bağlamayı engeller.
+6. **URL Configuration → Redirect URLs:** `https://rango.com.tr/giris` zaten var. Site `www` ile de açılıyorsa `https://www.rango.com.tr/giris` ekleyin. Test sunucusu varsa onun `/giris` adresini de ekleyin.
 
 **C) Google Cloud Console** (console.cloud.google.com → proje seçin ya da "Rango" adıyla oluşturun)
 1. **APIs & Services → OAuth consent screen** (yeni arayüzde **Google Auth Platform → Branding / Audience**):

@@ -25,6 +25,8 @@ Dört yeni özellik. Canlıdaki iOS sürümünün (eski uygulama paketi) kulland
 - **Komisyon ve hakediş:** mevcut kurallar korunur.
   - İşletme kampanyasının indirimini işletme karşılar; komisyon indirimli fiyattan alınır (bugünkü kural).
   - **Karar:** Rango kampanyasının maliyetini Rango üstlenir. Komisyon liste fiyatından hesaplanır. İndirim tutarı "bekleyen Rango katkısı" olarak kaydedilir ve işletmenin hakedişinden **otomatik düşülmez**. Yönetici ödemeyi yapınca **Yönetim → Komisyonlar**'da "Ödendi" olarak işaretler. İşletme bunu **Kazançlar** ekranında görür.
+  - Rango kampanyasında indirim, hizmetin kampanya kaydedildiği andaki fiyatından hesaplanır. İşletme kampanya sürerken fiyatı artırırsa aradaki farkı müşteri öder; Rango'nun katkısı büyümez. Kampanya sürerken eklenen hizmetlerde eklendiği andaki fiyat esas alınır.
+  - Ödeme sayfası açıkken kampanya biterse ya da başlarsa: henüz ödeme başlamadıysa yeni tutar gösterilir ve onay istenir. PayTR sayfası açılmışsa o sipariş eski tutar ve eski satış onayıyla tamamlanır.
 
 **2. Hizmet kategorileri**
 - **İşletme paneli → Hizmetler:**

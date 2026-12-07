@@ -912,6 +912,18 @@ DROP TRIGGER IF EXISTS commission_records_platform_campaign ON public.commission
 CREATE TRIGGER commission_records_platform_campaign BEFORE INSERT ON public.commission_records
   FOR EACH ROW EXECUTE FUNCTION private.commission_platform_campaign();
 
+-- Booking settings a signed-out visitor needs to pick a service, employee and time
+-- (platform_settings itself is readable only by signed-in users).
+CREATE OR REPLACE FUNCTION public.public_booking_settings()
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT jsonb_build_object('payment_mode', payment_mode, 'payment_provider', payment_provider,
+    'max_booking_days', max_booking_days, 'min_lead_minutes', min_lead_minutes,
+    'slot_interval_minutes', slot_interval_minutes, 'pending_payment_minutes', pending_payment_minutes)
+  FROM platform_settings WHERE id = 1;
+$$;
+REVOKE EXECUTE ON FUNCTION public.public_booking_settings() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.public_booking_settings() TO anon, authenticated, service_role;
+
 -- ---------------------------------------------------------------------------
 -- 7. Yetkiler
 -- ---------------------------------------------------------------------------

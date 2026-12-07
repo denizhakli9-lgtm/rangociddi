@@ -5,7 +5,20 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 ---
 
-## Kampanyalar, hizmet kategorileri, ödeme sonrası mesajlaşma, Google/Apple ile giriş (7 Aralık 2026) – ⏳ YAYIN BEKLİYOR
+## Kampanyalar, hizmet kategorileri, ödeme sonrası mesajlaşma, Google/Apple ile giriş (7 Aralık 2026) – ✅ YAYINDA (Google/Apple panel ayarları ve yeni mobil sürüm bekliyor)
+
+**Canlı yayın kaydı (7 Aralık 2026):**
+- **Veritabanı (Adım 2):** yapıldı. Supabase → Database → Migrations listesinde sırasıyla:
+  - `backup_before_20261207_features`: değişen 10 fonksiyonun ve `appointment_messages_select` politikasının eski tanımları `private.rollback_backup_20261207` tablosuna kopyalandı (geri alma için).
+  - `service_categories`
+  - `campaigns_part1_tables_pricing_admin` ve `campaigns_part2_booking_payment`: `20261207110000_campaigns.sql` dosyasının iki parçası. Parçaların toplamı dosyanın kendisidir.
+  - `appointment_conversations`
+  - `social_login`
+  - `20261207090000_sync_production_drift.sql` uygulanmadı: canlıdaki 10 fonksiyon dosyadakilerle birebir aynıydı.
+  - Kontrol sorgusu bütün değerler için `true` döndü. Değişen 21 fonksiyonun canlıdaki tanımı test veritabanındakiyle birebir aynı (yorumlar çıkarılmış tanımların özetleri karşılaştırıldı).
+- **Edge Function'lar (Adım 3):** yapıldı. `paytr-token` sürüm 3, `apple-token` sürüm 1, `apple-revoke` sürüm 1; üçü de JWT doğrulamalı. Apple gizli değerleri girilene kadar `apple-token` 503 `VEYRA_PROVIDER_REQUIRED` döner. Bu beklenen bir durumdur; Apple ile giriş düğmesi zaten görünmez.
+- **Site (Adım 5):** `main`'e birleştirildi; Hostinger yayınladı.
+- **Bekleyen:** Adım 4 (Google/Apple ve Supabase panel ayarları), D) Edge Function gizli değerleri, GitHub `VITE_GOOGLE_WEB_CLIENT_ID` değişkeni ve Adım 6 (yeni iOS/Android sürümü, ardından işletme telefonu kapatma dosyası).
 
 Dört yeni özellik. Canlıdaki iOS sürümünün (eski uygulama paketi) kullandığı API'ler korunur: eski çağrılar aynı parametrelerle çalışır; yeni parametrelerin hepsi isteğe bağlıdır; yeni hata kodları eski uygulamada mevcut hata ailesine düşer.
 

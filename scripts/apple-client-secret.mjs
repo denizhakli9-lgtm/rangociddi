@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
- * Supabase → Authentication → Providers → Apple → "Secret Key (for OAuth)" alanı için istemci gizli anahtarı (JWT) üretir.
+ * Supabase → Authentication → Sign In / Providers → Apple → "Secret Key (for OAuth)" alanı için istemci gizli anahtarı (JWT) üretir.
  * Apple bu anahtarın en fazla 6 ay geçerli olmasına izin verir; süre dolmadan yeniden üretip Supabase'e yapıştırın.
  *
- * Kullanım (Mac/Linux, .p8 dosyası yalnızca kendi bilgisayarınızda kalır; depoya EKLEMEYİN):
+ * Kullanım (proje klasöründen; .p8 dosyası yalnızca kendi bilgisayarınızda kalır; depoya EKLEMEYİN).
+ * Adım adım anlatım: APPLE-GIRIS-REHBERI.md bölüm 5.
  *   node scripts/apple-client-secret.mjs --team VYVFYV3996 --key ABC123DEFG --client tr.com.rango.web --p8 ~/AuthKey_ABC123DEFG.p8
  *
  * --client: Apple Developer'da oluşturduğunuz Services ID (web girişi için). Çıktı yalnızca ekrana yazılır.

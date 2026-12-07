@@ -30,7 +30,7 @@ Bu sürüm **yeni bir derleme ister**, çünkü uygulamaya yerel giriş eklentis
    - Apple ile kayıt ol ("E-postamı gizle" seçeneğiyle de dene), çıkış yap, tekrar gir. Aynı hesap ve randevular görünmeli.
    - Aynısını Google ile dene.
    - Randevu sırasında girişe yönlendirildiğinde aynı hizmete ve adıma dönmeli.
-   - Hesabı sil. Ayarlar → Apple Kimliği → Apple ile Giriş listesinden Rango kalkmalı.
+   - Hesabı sil. Ayarlar → en üstteki adınız → Apple ile Giriş Yap (bazı iOS sürümlerinde Giriş Yapma ve Güvenlik → Apple ile Giriş Yap) listesinden Rango kalkmalı. Bu testin güvenli yapılışı (yalnızca deneme hesabıyla) `APPLE-GIRIS-REHBERI.md` bölüm 6'da.
 5. Değişen `ios/App/App/Info.plist`, `project.pbxproj`, `App.entitlements` ve `CapApp-SPM/Package.swift` dosyalarını commit et. Gerçek istemci kimliği gizli değildir; Info.plist'te kalabilir.
 
 **Apple kuralları:**

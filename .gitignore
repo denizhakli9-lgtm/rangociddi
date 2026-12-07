@@ -34,3 +34,7 @@ ios/App/App/public
 android/app/src/main/assets/public
 seo-changed.txt
 tests/e2e/shots/
+
+# Apple private keys (Sign in with Apple .p8). The repository is public: never commit them.
+*.p8
+AuthKey_*

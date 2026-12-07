@@ -16,9 +16,9 @@ Aşağıdaki adımları **sırayla** uygulayın.
   - `social_login`
   - `20261207090000_sync_production_drift.sql` uygulanmadı: canlıdaki 10 fonksiyon dosyadakilerle birebir aynıydı.
   - Kontrol sorgusu bütün değerler için `true` döndü. Değişen 21 fonksiyonun canlıdaki tanımı test veritabanındakiyle birebir aynı (yorumlar çıkarılmış tanımların özetleri karşılaştırıldı).
-- **Edge Function'lar (Adım 3):** yapıldı. `paytr-token` sürüm 3, `apple-token` sürüm 1, `apple-revoke` sürüm 1; üçü de JWT doğrulamalı. Apple gizli değerleri girilene kadar `apple-token` 503 `VEYRA_PROVIDER_REQUIRED` döner. Bu beklenen bir durumdur; Apple ile giriş düğmesi zaten görünmez.
+- **Edge Function'lar (Adım 3):** yapıldı. `paytr-token` sürüm 3, `apple-token` sürüm 1, `apple-revoke` sürüm 1; üçü de JWT doğrulamalı. Apple gizli değerleri girilene kadar `apple-token` 503 `VEYRA_PROVIDER_REQUIRED` döner. Bu beklenen bir durumdur: Supabase'te Apple sağlayıcısı kapalı olduğu sürece Apple ile giriş düğmesi görünmez. Gizli değerleri Apple'ı açmadan **önce** girin ([`APPLE-GIRIS-REHBERI.md`](APPLE-GIRIS-REHBERI.md), bölüm 5).
 - **Site (Adım 5):** `main`'e birleştirildi; Hostinger yayınladı.
-- **Bekleyen:** Adım 4 (Google/Apple ve Supabase panel ayarları), D) Edge Function gizli değerleri, GitHub `VITE_GOOGLE_WEB_CLIENT_ID` değişkeni ve Adım 6 (yeni iOS/Android sürümü, ardından işletme telefonu kapatma dosyası).
+- **Bekleyen:** Adım 4 (Google/Apple ve Supabase panel ayarları; Apple için adım adım: [`APPLE-GIRIS-REHBERI.md`](APPLE-GIRIS-REHBERI.md)), D) Edge Function gizli değerleri, GitHub `VITE_GOOGLE_WEB_CLIENT_ID` değişkeni ve Adım 6 (yeni iOS/Android sürümü, ardından işletme telefonu kapatma dosyası).
 
 Dört yeni özellik. Canlıdaki iOS sürümünün (eski uygulama paketi) kullandığı API'ler korunur: eski çağrılar aynı parametrelerle çalışır; yeni parametrelerin hepsi isteğe bağlıdır; yeni hata kodları eski uygulamada mevcut hata ailesine düşer.
 
@@ -120,7 +120,7 @@ supabase functions deploy apple-revoke
 - `apple-token` ve `apple-revoke` için gereken gizli değerler aşağıda, **D) Supabase Edge Function gizli değerleri** bölümünde.
 - `paytr-token` eski uygulamadan gelen ve beklenen tutar içermeyen istekleri eskisi gibi işler.
 
-**Adım 4 – Supabase kimlik doğrulama ayarları.** Ayrıntılar aşağıda, **Google** ve **Apple** bölümlerinde.
+**Adım 4 – Supabase kimlik doğrulama ayarları.** Ayrıntılar aşağıda, **Google** ve **Apple** bölümlerinde. Apple için tıklama tıklama anlatım: [`APPLE-GIRIS-REHBERI.md`](APPLE-GIRIS-REHBERI.md).
 
 **Adım 5 – Site.** `main` dalına birleştirin. Hostinger otomatik yayınlar. Önce **Adım 2**'nin bittiğinden emin olun: yeni site yeni RPC'leri çağırır.
 
@@ -130,31 +130,15 @@ supabase functions deploy apple-revoke
 
 ### Google ve Apple ile giriş: sizin yapmanız gereken panel ayarları
 
-Bu ayarlar tamamlanmadan site ve uygulama düğmeleri **göstermez**. Uygulama hangi sağlayıcıların açık olduğunu Supabase'e sorar, yani yarım bir kurulum kullanıcıya görünmez. Aşağıda `<PROJE>` yerine `lvpmtvixzfhyndfnyyvn` yazın.
+Site ve uygulama bir sağlayıcının düğmesini, Supabase'te o sağlayıcı **açık (Enable)** olduğu an gösterir; diğer ayarların doğru olup olmadığına bakmaz. Bu yüzden bir sağlayıcıyı Supabase'te **en son** açın: önce o sağlayıcının panel ayarlarını (Apple için ayrıca D'deki gizli değerleri) bitirin, açtıktan hemen sonra test edin. Aşağıda `<PROJE>` yerine `lvpmtvixzfhyndfnyyvn` yazın.
 
-**A) Apple Developer** (developer.apple.com → Account → Certificates, Identifiers & Profiles)
-1. **Identifiers → App IDs → `tr.com.rango.app`** → Capabilities listesinde **Sign in with Apple** işaretleyin → Save. Xcode otomatik imzalama da bunu açar; yine de kontrol edin.
-2. **Identifiers → "+" → Services IDs** → açıklama "Rango Web", tanımlayıcı `tr.com.rango.web` → Continue → Register. Sonra oluşturulan Services ID'yi açın:
-   - **Sign in with Apple** işaretleyin → **Configure**.
-   - Primary App ID: `tr.com.rango.app`.
-   - Domains and Subdomains: `rango.com.tr`, `www.rango.com.tr`, `<PROJE>.supabase.co`.
-   - Return URLs: `https://<PROJE>.supabase.co/auth/v1/callback`.
-   - Next → Done → Continue → Save.
-3. **Keys → "+"** → ad "Rango Sign in with Apple" → **Sign in with Apple** işaretleyin → Configure → Primary App ID `tr.com.rango.app` → Save → Continue → Register.
-   - **Download** ile `.p8` dosyasını indirin. Yalnızca bir kez indirilebilir; güvenli bir yerde saklayın, depoya koymayın.
-   - **Key ID**'yi not edin.
-4. **Services → Sign in with Apple for Email Communication → Configure** ("E-postamı gizle" kullanan müşterilere e-posta gidebilmesi için).
-   - **Email Sources** bölümüne Supabase'in e-posta gönderdiği alan adını ve adresi ekleyin. Örneğin `rango.com.tr` alan adı ve `noreply@rango.com.tr` adresi.
-   - Alan adının SPF kaydı olmalıdır. Supabase'te özel SMTP (Authentication → Emails → SMTP Settings) tanımlı değilse önce `rango.com.tr` adresli bir SMTP tanımlayın; Supabase'in varsayılan göndericisi Apple'a kaydedilemez.
-   - Bu yapılmazsa `…@privaterelay.appleid.com` adreslerine giden şifre sıfırlama e-postaları ulaşmaz. Giriş yine de çalışır.
+**A) Apple Developer:** adım adım [`APPLE-GIRIS-REHBERI.md`](APPLE-GIRIS-REHBERI.md) bölüm 1–4'te (App ID `tr.com.rango.app`, Services ID `tr.com.rango.web`, Sign in with Apple anahtarı ve isteğe bağlı e-posta aktarımı). Sonunda elinizde bir **Key ID** ve bir kez indirilebilen `AuthKey_….p8` dosyası olur. Bu dosya şifre gibidir; depo herkese açık olduğu için proje klasörüne koymayın.
 
 **B) Supabase** (supabase.com → proje → Authentication)
-1. **Sign In / Providers → Apple** → Enable:
-   - **Client IDs:** `tr.com.rango.web,tr.com.rango.app`. Virgülle ayrılır; ikincisi iOS uygulamasının yerel girişi içindir.
-   - **Secret Key (for OAuth):** kendi bilgisayarınızda üretin:
-     `node scripts/apple-client-secret.mjs --team VYVFYV3996 --key <KEY_ID> --client tr.com.rango.web --p8 <AuthKey_….p8 yolu>`
-     Çıkan uzun metni yapıştırın.
-   - ⚠️ **Bu anahtar en fazla 6 ay geçerlidir.** Takviminize 5 ay sonrası için hatırlatma koyun ve aynı komutla yenileyin. Süresi dolarsa **web** üzerinden Apple ile giriş durur; iOS uygulamasındaki yerel giriş etkilenmez.
+1. **Sign In / Providers → Apple:** [`APPLE-GIRIS-REHBERI.md`](APPLE-GIRIS-REHBERI.md) bölüm 5'teki sırayla yapın: önce D'deki gizli değerler, sonra **Secret Key (for OAuth)**, **Enable** en son.
+   - **Client IDs:** `tr.com.rango.web,tr.com.rango.app`. Boşluksuz yazılır ve **sıra önemlidir**: Supabase web girişinde yalnızca ilk kimliği kullanır; `tr.com.rango.app` başta olursa Apple web girişini reddeder. iOS uygulamasının yerel girişi iki kimliği de kabul eder.
+   - **Secret Key (for OAuth):** `scripts/apple-client-secret.mjs` ile `--client tr.com.rango.web` kullanılarak üretilir (komut ve kontroller rehberin 5.1 ve 5.3 bölümlerinde).
+   - ⚠️ **Bu anahtar en fazla 6 ay geçerlidir.** Komutun yazdığı son geçerlilik tarihinden 3–4 hafta önce yenileyin (rehberin 5.5 bölümü). Süresi dolarsa **web** üzerinden Apple ile giriş ve hesap bağlama durur; iOS uygulamasındaki yerel giriş etkilenmez.
 2. **Sign In / Providers → Google** → Enable:
    - **Client ID (for OAuth):** Google'daki **Web** istemci kimliği. **Authorized Client IDs** / ek istemci kimlikleri alanına **iOS** ve **Android** istemci kimliklerini de virgülle ekleyin.
    - **Client Secret:** Web istemcisinin gizli anahtarı.
@@ -165,7 +149,7 @@ Bu ayarlar tamamlanmadan site ve uygulama düğmeleri **göstermez**. Uygulama h
    <p>Hesabınızı doğrulamak için bu kodu girin: <strong>{{ .Token }}</strong></p>
    <p>Kod kısa süre geçerlidir. Bu isteği siz yapmadıysanız bu e-postayı yok sayın.</p>
    ```
-   Konu: `Rango doğrulama kodu`. **Sign In / Providers → Email** altında kod uzunluğu (Email OTP Length) 6–8, geçerlilik süresi (Email OTP Expiration) yaklaşık 600 saniye olmalı. **Authentication → Rate Limits** bölümündeki e-posta gönderim sınırının düşük olmadığını kontrol edin. Supabase'in yerleşik e-postası saatte yalnızca birkaç ileti gönderir; özel SMTP (aşağıda A-4) bu sınırı kaldırır.
+   Konu: `Rango doğrulama kodu`. **Sign In / Providers → Email** altında kod uzunluğu (Email OTP Length) 6–8, geçerlilik süresi (Email OTP Expiration) yaklaşık 600 saniye olmalı. **Authentication → Rate Limits** bölümündeki e-posta gönderim sınırının düşük olmadığını kontrol edin. Supabase'in yerleşik e-posta servisi yalnızca proje ekibinizdeki adreslere ve saatte birkaç ileti gönderir. Müşterilere hesap bağlama kodu ve şifre sıfırlama e-postası gidebilmesi için **Authentication → Emails → SMTP Settings** altında `rango.com.tr` adresli özel SMTP tanımlı olmalıdır. Gizli Apple adreslerine e-posta için ayrıca [`APPLE-GIRIS-REHBERI.md`](APPLE-GIRIS-REHBERI.md) bölüm 4.
 4. **Sign In / Providers** sayfasının üstündeki genel ayarlarda **Allow manual linking: açık** (Profil → Bağlı hesaplar ve güvenli hesap bağlama bunu kullanır).
 5. **Confirm email** bugünkü gibi **kapalı** kalabilir. Veritabanındaki `identities_guard_social_link` tetikleyicisi, aynı e-postalı mevcut hesaba izinsiz bağlamayı engeller.
 6. **URL Configuration → Redirect URLs:** `https://rango.com.tr/giris` zaten var. Site `www` ile de açılıyorsa `https://www.rango.com.tr/giris` ekleyin. Test sunucusu varsa onun `/giris` adresini de ekleyin.
@@ -189,17 +173,17 @@ Bu ayarlar tamamlanmadan site ve uygulama düğmeleri **göstermez**. Uygulama h
      - SHA-1 parmak izi olarak Play Console → Uygulama → **Test et ve yayınla → Kurulum → Uygulama imzalama** sayfasındaki "Uygulama imzalama anahtarı sertifikası" SHA-1 değerini girin.
      - Yükleme anahtarının SHA-1 değeri için ikinci bir Android istemcisi oluşturun.
 
-**D) Supabase Edge Function gizli değerleri** (Edge Functions → Secrets):
+**D) Supabase Edge Function gizli değerleri** (Edge Functions → Secrets). Supabase'te Apple'ı açmadan **önce** girin; adım adım [`APPLE-GIRIS-REHBERI.md`](APPLE-GIRIS-REHBERI.md) bölüm 5.2:
 - `APPLE_TEAM_ID` = `VYVFYV3996`
-- `APPLE_KEY_ID` = A-3'teki Key ID
+- `APPLE_KEY_ID` = A'daki Key ID (büyük harflerle)
 - `APPLE_PRIVATE_KEY` = `.p8` dosyasının tüm içeriği (`-----BEGIN PRIVATE KEY-----` satırları dahil)
-- `APPLE_CLIENT_IDS` = `tr.com.rango.app,tr.com.rango.web`
+- `APPLE_CLIENT_IDS` = `tr.com.rango.web,tr.com.rango.app`
 
-Bunlar hesap silindiğinde Apple yetkisini iptal etmek için gereklidir (App Store kuralı 5.1.1(v)). Eksikse giriş çalışır ama iptal yapılamaz.
+Bunlar hesap silindiğinde Apple yetkisini iptal etmek için gereklidir (App Store kuralı 5.1.1(v)). Eksik ya da yanlışsa giriş yine çalışır ama iptal sessizce başarısız olur; ilk testte rehberin 6. bölümündeki kontrolü yapın. Değerleri girdikten sonra fonksiyonları yeniden yüklemek gerekmez.
 
 **Bilinen sınırlar:**
-- **Android'de yalnızca Google** sunulur. Apple'ın Android için yerel girişi yok; Apple hesabıyla kayıt olan müşteri Android'de "Şifremi unuttum" ile şifre belirleyip girebilir.
-- **Web'de** Apple yetkisinin iptali, yalnızca Supabase Apple'ın yenileme anahtarını döndürdüğünde yapılabilir. iOS'ta her zaman yapılır.
+- **Android'de yalnızca Google** sunulur. Apple'ın Android için yerel girişi yok; Apple hesabıyla kayıt olan müşteri Android'de "Şifremi unuttum" ile şifre belirleyip girebilir. Bunun için özel SMTP gerekir; "E-postamı gizle" seçen müşteriler için ayrıca [`APPLE-GIRIS-REHBERI.md`](APPLE-GIRIS-REHBERI.md) bölüm 4.
+- **Apple yetkisinin iptali** için girişte Apple'ın yenileme anahtarı saklanır. Web'de bu anahtar yalnızca girişten hemen sonra alınabilir; iOS'ta her girişte alınır. İkisi de D'deki gizli değerlerin doğru olmasına bağlıdır ve hata sessizdir: ilk testte [`APPLE-GIRIS-REHBERI.md`](APPLE-GIRIS-REHBERI.md) bölüm 6'daki kontrolü yapın.
 - Google ve Apple ile kaydolan müşterinin telefonu kayıtlı değildir. Kapora ödemesinden önce ödeme ekranı ad ve telefonu aynı sayfada ister (ayrı bir form açılmaz).
 
 **Bilinen risk (e-posta onayı kapalı olduğu için, sosyal girişten bağımsız):** Biri başkasının e-postasıyla önceden şifreli hesap açtıysa, gerçek sahip e-posta koduyla doğrulayıp Google/Apple hesabını bağladıktan sonra da o şifre çalışmaya devam eder. Gerçek sahip **Şifremi unuttum** ile şifreyi değiştirerek bunu kapatabilir. Kalıcı çözüm, müşteri hesaplarında e-posta onayını açmaktır; telefonla kayıt olan işletme hesapları nedeniyle bu ayrı bir çalışma gerektirir.
@@ -216,7 +200,7 @@ Gizli pencerede, deneme hesaplarıyla ve PayTR test kartıyla, ya da gerçek kü
   - Kaporayı ödedikten sonra telefondan "İşletmeye mesaj gönder" ile mesaj atın.
   - İşletme web panelinden cevap versin. Müşteri cevabı webde görmeli.
   - Başka bir müşteri hesabıyla aynı `/randevularim/<id>` bağlantısı açılmamalı.
-- **Google/Apple:** her biriyle kayıt olun, çıkış yapın ve tekrar girin. Aynı hesap ve randevular görünmeli. Apple'da "E-postamı gizle" ile de deneyin.
+- **Google/Apple:** her biriyle kayıt olun, çıkış yapın ve tekrar girin. Aynı hesap ve randevular görünmeli. Apple'da "E-postamı gizle" ile de deneyin. Apple için ayrıntılı test ve hesap silme denemesi: [`APPLE-GIRIS-REHBERI.md`](APPLE-GIRIS-REHBERI.md) bölüm 6.
 
 ### Geri alma
 

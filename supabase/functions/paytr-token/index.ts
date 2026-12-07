@@ -98,7 +98,7 @@ Deno.serve(async (req: Request) => {
     const { data: auth, error: authError } = await client.auth.getUser();
     if (authError || !auth.user || auth.user.is_anonymous) return reply({ error: 'VEYRA_AUTH_REQUIRED' }, 401);
 
-    const body = await req.json().catch(() => null) as { appointment?: unknown; platform?: unknown; lang?: unknown; expected_kurus?: unknown } | null;
+    const body = await req.json().catch(() => null) as { appointment?: unknown; platform?: unknown; lang?: unknown; expected_kurus?: unknown; expected_total?: unknown } | null;
     const appointment = typeof body?.appointment === 'string' ? body.appointment : '';
     if (!UUID.test(appointment)) return reply({ error: 'VEYRA_INVALID_INPUT' }, 400);
     const native = body?.platform === 'app';
@@ -108,6 +108,11 @@ Deno.serve(async (req: Request) => {
     const expectedKurus = typeof body?.expected_kurus === 'number' && Number.isSafeInteger(body.expected_kurus)
       && body.expected_kurus >= 0 && body.expected_kurus <= 2147483647
       ? body.expected_kurus
+      : null;
+    // The total (TL) the customer saw: a changed total with the same deposit also needs approval.
+    const expectedTotal = typeof body?.expected_total === 'number' && Number.isFinite(body.expected_total)
+      && body.expected_total >= 0 && body.expected_total <= 10_000_000
+      ? Math.round(body.expected_total * 100) / 100
       : null;
 
     const userIp = clientIp(req);
@@ -138,6 +143,8 @@ Deno.serve(async (req: Request) => {
     const merchantOid = newMerchantOid();
     const { data: order, error: orderError } = await admin.rpc('paytr_begin_order', {
       p_user: auth.user.id, p_appointment: appointment, p_oid: merchantOid, p_expected_kurus: expectedKurus,
+      // Only sent when the page sent it, so the call also matches the 4-argument function of the previous release.
+      ...(expectedTotal !== null ? { p_expected_total: expectedTotal } : {}),
     });
     if (orderError) {
       const code = orderError.message?.match(/VEYRA_[A-Z0-9_]+/)?.[0];

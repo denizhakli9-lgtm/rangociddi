@@ -66,13 +66,15 @@ const PAYTR_FRAME_HEIGHTS: Record<string, number> = { shrink: 1000, fastpay: 110
  * server: by PayTR's notification (paytr-callback) or PayTR's status service (paytr-status), never by this
  * page or by PayTR's return URL.
  */
-async function startPaytrCheckout(appointmentId: string, expectedKurus: number): Promise<{ url: string; test: boolean }> {
+async function startPaytrCheckout(appointmentId: string, expectedKurus: number, expectedTotal: number): Promise<{ url: string; test: boolean }> {
   const data = await invokeEdge<{ url?: unknown; test?: unknown }>('paytr-token', {
     appointment: appointmentId,
     platform: isNative ? 'app' : 'web',
     lang: locale(),
     // The deposit the customer saw; the server refuses (409 VEYRA_INVALID_STATE_PRICE_CHANGED) if it moved.
     expected_kurus: expectedKurus,
+    // The total it showed: a changed total with an unchanged deposit is refused the same way.
+    expected_total: expectedTotal,
   });
   if (!data || typeof data.url !== 'string' || !data.url.startsWith('https://www.paytr.com/')) throw new Error('VEYRA_PAYMENT_PROVIDER');
   return { url: data.url, test: data.test === true };
@@ -441,6 +443,7 @@ export default function Payment() {
       p_card_brand: 'Test',
       // The deposit shown; the server answers 'price_changed' (and records nothing) if it moved.
       p_expected_deposit: Number(appt.deposit_amount),
+      p_expected_total: Number(appt.total_price),
     });
     setPaying(false);
     if (err) {
@@ -485,7 +488,7 @@ export default function Payment() {
     try {
       // The satış onayı is recorded first; the server refuses to start a PayTR order without it.
       await recordSaleConsent();
-      const { url } = await startPaytrCheckout(appt.id, toKurus(appt.deposit_amount));
+      const { url } = await startPaytrCheckout(appt.id, toKurus(appt.deposit_amount), Number(appt.total_price));
       setUnpaidReason(null);
       setFrameHeight(null);
       if (isNative) {

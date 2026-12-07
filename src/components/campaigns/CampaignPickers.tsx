@@ -5,8 +5,10 @@ import { Input, Select } from '@/components/ui/Field';
 import { Badge } from '@/components/ui/Badge';
 import type { BusinessOption, CatalogService } from '@/lib/campaigns';
 import type { ServiceCategory } from '@/lib/types';
+import { foldSearch } from '@/lib/serviceCategories';
 
-const norm = (s: string) => s.toLocaleLowerCase('tr-TR');
+/** Turkish- and accent-insensitive ("ombre" finds "Ombré", "hair" finds "HAIR"). */
+const norm = foldSearch;
 
 function CheckRow({ on, onClick, title, sub, trailing, radio }: { on: boolean; onClick: () => void; title: string; sub?: string; trailing?: ReactNode; radio?: boolean }) {
   return (

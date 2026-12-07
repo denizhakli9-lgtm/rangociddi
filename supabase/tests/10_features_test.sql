@@ -153,9 +153,12 @@ RESET ROLE;
 UPDATE platform_settings SET payment_mode = 'live', payment_provider = 'paytr', paytr_test_mode = true WHERE id = 1;
 SELECT t.login('00000000-0000-0000-0000-0000000000c2'); SET ROLE authenticated;
 SELECT public.create_appointment('00000000-0000-0000-0000-00000000d001', '00000000-0000-0000-0000-0000000000e1', (SELECT ts FROM t.slot WHERE n=3), '', 750) AS appt3 \gset
+SELECT public.record_sale_consent(:'appt3', '2026-11-20', 'tr');
 RESET ROLE;
 SET ROLE service_role;
-SELECT public.paytr_begin_order('00000000-0000-0000-0000-0000000000c2', :'appt3', 'RGTEST0001', 15000) AS o1 \gset
+SELECT t.ok((public.paytr_begin_order('00000000-0000-0000-0000-0000000000c2', :'appt3', 'RGTESTX001', 15000, 800) ->> 'error') = 'VEYRA_INVALID_STATE_PRICE_CHANGED',
+  'gösterilen toplam (800) sunucudakiyle (750) tutmazsa ödeme başlamaz (kapora aynı olsa bile)');
+SELECT public.paytr_begin_order('00000000-0000-0000-0000-0000000000c2', :'appt3', 'RGTEST0001', 15000, 750) AS o1 \gset
 SELECT t.ok((:'o1'::jsonb ->> 'amount_kurus')::int = 15000, 'PayTR siparişi 150,00 TL (750 x %20)');
 RESET ROLE;
 -- Admin stops the platform campaign while the customer is still on the payment page.
@@ -169,11 +172,14 @@ SELECT t.ok(:'o2'::jsonb ->> 'error' = 'VEYRA_INVALID_STATE_PRICE_CHANGED' AND (
   'kampanya bitti: yeni sipariş açılmaz, yeni toplam (800) müşteriye döner');
 RESET ROLE;
 SELECT t.ok(NOT EXISTS (SELECT 1 FROM private.paytr_orders WHERE merchant_oid = 'RGTEST0002'), 'onaysız yeni tutarla sipariş kaydı yok');
+SELECT t.ok(NOT EXISTS (SELECT 1 FROM sale_consents WHERE appointment_id = :'appt3'), 'tutar değişince eski satış onayı geçersiz (yeniden onay gerekir)');
 SET ROLE service_role;
 -- The first order (opened at 150 TL) is paid anyway: the booking keeps what the customer paid for.
 SELECT t.ok(public.paytr_apply_callback('RGTEST0001', true, 15000, NULL, true) = 'paid', 'ilk sipariş ödendi');
 SELECT t.ok((SELECT total_price = 750 AND deposit_amount = 150 AND campaign_funded_by = 'platform' FROM appointments WHERE id = :'appt3'),
   'randevu ödenen siparişin tutarlarına (750/150, Rango kampanyası) sabitlendi');
+SELECT t.ok((SELECT total_price = 750 AND deposit_amount = 150 AND discount_amount = 250 FROM sale_consents WHERE appointment_id = :'appt3'),
+  'ödenen siparişin satış onayı (750/150) geri yüklendi: PayTR delili kaybolmaz');
 SELECT t.ok(public.paytr_apply_callback('RGTEST0001', true, 15000, NULL, true) = 'duplicate', 'tekrarlanan bildirim: duplicate');
 RESET ROLE;
 SELECT t.ok((SELECT count(*) FROM appointment_conversations WHERE appointment_id = :'appt3') = 1, 'tekrarlanan bildirime rağmen tek sohbet');
@@ -336,5 +342,34 @@ SELECT t.err($$SELECT public.begin_identity_link('google')$$, 'VEYRA_CUSTOMER_ON
 RESET ROLE;
 SELECT t.ok((SELECT count(*) FROM appointments WHERE customer_id = '00000000-0000-0000-0000-0000000000c1') >= 3,
   'bağlanan hesap önceki randevularını korur');
+
+\echo '=== İnceleme düzeltmeleri: silinen hizmet, Rango kampanyasında fiyat şişirme'
+UPDATE platform_settings SET payment_mode = 'test' WHERE id = 1;
+INSERT INTO services (id, business_id, name, price, duration_minutes) VALUES
+ ('00000000-0000-0000-0000-00000000d0f1', '00000000-0000-0000-0000-0000000000b1', 'Geçici hizmet', 300, 30);
+INSERT INTO employee_services (employee_id, service_id) VALUES ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-00000000d0f1');
+SELECT t.login('00000000-0000-0000-0000-0000000000c2'); SET ROLE authenticated;
+SELECT public.create_appointment('00000000-0000-0000-0000-00000000d0f1', '00000000-0000-0000-0000-0000000000e1', (SELECT ts FROM t.slot WHERE n=8), '', NULL) AS appt_del \gset
+RESET ROLE;
+DELETE FROM services WHERE id = '00000000-0000-0000-0000-00000000d0f1';
+SELECT t.login('00000000-0000-0000-0000-0000000000c2'); SET ROLE authenticated;
+SELECT t.ok((public.prepare_payment(:'appt_del') ->> 'changed')::boolean = false, 'hizmeti silinen bekleyen randevu: fiyat aynen korunur');
+SELECT t.ok(public.pay_deposit(:'appt_del', '4242', 'Test') IN ('confirmed', 'pending_approval'), 'hizmeti silinen randevunun kaporası ödenebilir (eski çağrı)');
+RESET ROLE;
+-- Rango campaign: the owner raises the price afterwards; Rango's share stays on the price at campaign time.
+SELECT t.login('00000000-0000-0000-0000-0000000000ad'); SET ROLE authenticated;
+SELECT public.set_campaign_status(:'camp_sel', 'stopped');
+SELECT public.admin_save_campaign(NULL, 'selected', ARRAY['00000000-0000-0000-0000-0000000000b2'::uuid], 'Rango %50', now(), now() + interval '1 day', 'percentage', 50, 'all') AS camp_half \gset
+RESET ROLE;
+UPDATE services SET price = price * 2 WHERE id = '00000000-0000-0000-0000-00000000d004';
+SELECT t.login(NULL); SET ROLE anon;
+SELECT t.ok((SELECT list_price = 2000 AND discount_amount = 500 AND final_price = 1500 FROM public.business_service_prices('00000000-0000-0000-0000-0000000000b2')
+             WHERE service_id = '00000000-0000-0000-0000-00000000d004' AND campaign_id = :'camp_half'),
+  'Rango kampanyasından sonra fiyat 1000 → 2000 yapılınca Rango indirimi kampanya anındaki fiyattan (500) hesaplanır');
+RESET ROLE;
+INSERT INTO services (id, business_id, name, price, duration_minutes) VALUES
+ ('00000000-0000-0000-0000-00000000d0f2', '00000000-0000-0000-0000-0000000000b2', 'Yeni hizmet', 400, 30);
+SELECT t.ok((SELECT price = 400 FROM private.campaign_price_basis WHERE campaign_id = :'camp_half' AND service_id = '00000000-0000-0000-0000-00000000d0f2'),
+  'kampanya sürerken eklenen hizmetin fiyatı da kayda geçer');
 
 \echo 'TÜM TESTLER GEÇTİ'

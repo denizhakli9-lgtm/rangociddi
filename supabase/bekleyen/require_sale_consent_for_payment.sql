@@ -10,22 +10,23 @@ APPLY ONLY AFTER the frontend that calls `record_sale_consent` before `pay_depos
 PayTR checkout (`paytr-token`) is live: the web site and every distributed mobile build. Applying it
 earlier makes payments started from the old frontend fail with VEYRA_CONSENT_REQUIRED.
 
-1. `private.pay_deposit` (test payments) is identical to 20261114200000_rango_security_hardening.sql
-   (verified against the live definition on 2026-11-20), plus one check: the payment is refused
-   unless a sale confirmation with the same amounts is on record for the appointment.
+1. `private.pay_deposit` (test payments): one check is patched into the current definition from
+   20261207110000_campaigns.sql (5 arguments): the payment is refused unless a sale confirmation with
+   the same amounts is on record for the appointment. (Updated 7 Dec 2026: the earlier version of this
+   file replaced a 3-argument function that no longer exists.)
 2. PayTR payments: a BEFORE INSERT trigger on `private.paytr_orders` refuses to start a PayTR order
    (so no PayTR payment page is ever opened) without the same confirmation. It is a trigger on
    purpose: `paytr_begin_order` can be rewritten later without losing the check. The PayTR
    notification (`paytr_apply_callback`) is never blocked, because money already taken must always
    be recorded.
 
-Re-running 20261114200000_rango_security_hardening.sql restores pay_deposit WITHOUT the check; run
-this file again right after it. Check (must return true):
-  SELECT position('VEYRA_CONSENT_REQUIRED' in pg_get_functiondef('private.pay_deposit(uuid,text,text)'::regprocedure)) > 0
+Re-running 20261207110000_campaigns.sql restores pay_deposit WITHOUT the check; run this file again
+right after it. Check (must return true):
+  SELECT position('VEYRA_CONSENT_REQUIRED' in pg_get_functiondef('private.pay_deposit(uuid,text,text,numeric,numeric)'::regprocedure)) > 0
      AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'paytr_orders_require_sale_consent');
 
 Rollback (only if the site must go back to a frontend without the satış onayı): run the
-private.pay_deposit definition from 20261114200000_rango_security_hardening.sql (lines 502-558) and
+private.pay_deposit definition from 20261207110000_campaigns.sql again and
   DROP TRIGGER IF EXISTS paytr_orders_require_sale_consent ON private.paytr_orders;
 */
 
@@ -42,72 +43,32 @@ BEGIN
 END $$;
 
 
-CREATE OR REPLACE FUNCTION private.pay_deposit(p_appointment uuid, p_card_last4 text, p_card_brand text)
-RETURNS text
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = private, public
-AS $$
+-- Test payments: one check is added to the CURRENT private.pay_deposit (20261207110000_campaigns.sql,
+-- 5 arguments: re-pricing and expected amounts come first), right before the business is read.
+DROP FUNCTION IF EXISTS private.pay_deposit(uuid, text, text);  -- dead 3-argument overload, if a copy exists
+DO $$
 DECLARE
-  v_uid uuid := auth.uid();
-  v_settings platform_settings%ROWTYPE;
-  v_appt appointments%ROWTYPE;
-  v_business businesses%ROWTYPE;
-  v_new_status text;
+  v_def text;
+  v_anchor text := E'  SELECT * INTO v_business FROM businesses WHERE id = v_appt.business_id;\n  IF v_business.owner_id IS NULL THEN RAISE EXCEPTION ''VEYRA_BOOKING_CLOSED''; END IF;';
+  v_check text := E'  -- PayTR md. 7.2: the customer confirmed exactly these amounts.\n'
+    || E'  IF NOT EXISTS (\n'
+    || E'    SELECT 1 FROM sale_consents c\n'
+    || E'    WHERE c.appointment_id = v_appt.id AND c.customer_id = v_uid\n'
+    || E'      AND c.deposit_amount = v_appt.deposit_amount AND c.total_price = v_appt.total_price\n'
+    || E'  ) THEN\n'
+    || E'    RAISE EXCEPTION ''VEYRA_CONSENT_REQUIRED'';\n'
+    || E'  END IF;\n\n';
 BEGIN
-  IF v_uid IS NULL THEN RAISE EXCEPTION 'VEYRA_AUTH_REQUIRED'; END IF;
-  PERFORM private.assert_active_member();
-  SELECT * INTO v_settings FROM platform_settings WHERE id = 1;
-  IF v_settings.payment_mode <> 'test' THEN RAISE EXCEPTION 'VEYRA_PROVIDER_REQUIRED'; END IF;
-  IF p_card_last4 IS NULL OR p_card_last4 !~ '^[0-9]{4}$' THEN RAISE EXCEPTION 'VEYRA_INVALID_INPUT'; END IF;
-
-  SELECT * INTO v_appt FROM appointments WHERE id = p_appointment AND customer_id = v_uid FOR UPDATE;
-  IF NOT FOUND THEN RAISE EXCEPTION 'VEYRA_NOT_FOUND'; END IF;
-  IF v_appt.status <> 'pending_payment' THEN RAISE EXCEPTION 'VEYRA_INVALID_STATE'; END IF;
-  IF v_appt.created_at <= now() - make_interval(mins => v_settings.pending_payment_minutes) THEN
-    PERFORM release_expired_holds(v_appt.employee_id);
-    RAISE EXCEPTION 'VEYRA_PAYMENT_EXPIRED';
+  IF to_regprocedure('private.pay_deposit(uuid,text,text,numeric,numeric)') IS NULL THEN
+    RAISE EXCEPTION 'Önce 20261207110000_campaigns.sql uygulanmalı (pay_deposit 5 parametreli olmalı)';
   END IF;
-
-  -- PayTR md. 7.2: the customer's sale confirmation must be on record before the payment.
-  IF NOT EXISTS (
-    SELECT 1 FROM sale_consents c
-    WHERE c.appointment_id = v_appt.id AND c.customer_id = v_uid
-      AND c.deposit_amount = v_appt.deposit_amount AND c.total_price = v_appt.total_price
-  ) THEN
-    RAISE EXCEPTION 'VEYRA_CONSENT_REQUIRED';
+  v_def := pg_get_functiondef('private.pay_deposit(uuid,text,text,numeric,numeric)'::regprocedure);
+  IF position('VEYRA_CONSENT_REQUIRED' IN v_def) > 0 THEN RETURN; END IF;  -- already applied
+  IF position(v_anchor IN v_def) = 0 THEN
+    RAISE EXCEPTION 'pay_deposit beklenen biçimde değil; kontrolü elle ekleyin';
   END IF;
-
-  SELECT * INTO v_business FROM businesses WHERE id = v_appt.business_id;
-  IF v_business.owner_id IS NULL THEN RAISE EXCEPTION 'VEYRA_BOOKING_CLOSED'; END IF;
-  -- Same-day (Istanbul) bookings, decided at payment time, wait for the owner.
-  v_new_status := CASE WHEN v_business.auto_confirm
-                         AND (v_appt.starts_at AT TIME ZONE 'Europe/Istanbul')::date > (now() AT TIME ZONE 'Europe/Istanbul')::date
-                       THEN 'confirmed' ELSE 'pending_approval' END;
-
-  UPDATE payments SET status = 'paid', paid_at = now(), card_last4 = p_card_last4,
-    card_brand = left(coalesce(p_card_brand, ''), 20),
-    provider_payment_id = 'TEST-' || upper(substr(md5(random()::text), 1, 10))
-  WHERE appointment_id = v_appt.id AND status = 'pending';
-
-  UPDATE appointments SET status = v_new_status WHERE id = v_appt.id;
-  UPDATE businesses SET booking_count = booking_count + 1 WHERE id = v_business.id;
-
-  -- Test mode: no money is taken, so the message must not say so.
-  PERFORM notify(v_uid, 'payment_confirmed', 'Test ödemesi kaydedildi',
-    to_char(v_appt.deposit_amount, 'FM999G999D00') || ' ₺ kapora test modunda kaydedildi. Kartınızdan herhangi bir tahsilat yapılmadı.',
-    '/randevularim');
-  PERFORM notify(v_uid, 'appointment_confirmed',
-    CASE WHEN v_new_status = 'confirmed' THEN 'Randevunuz onaylandı' ELSE 'Randevunuz işletme onayı bekliyor' END,
-    v_business.name || ' - ' || v_appt.service_name || ', ' || to_char(v_appt.starts_at AT TIME ZONE 'Europe/Istanbul', 'DD.MM.YYYY HH24:MI'),
-    '/randevularim');
-  PERFORM notify(v_business.owner_id, 'new_booking',
-    CASE WHEN v_new_status = 'confirmed' THEN 'Yeni randevu' ELSE 'Onay bekleyen yeni randevu' END,
-    v_appt.service_name || ' - ' || v_appt.employee_name || ', ' || to_char(v_appt.starts_at AT TIME ZONE 'Europe/Istanbul', 'DD.MM.YYYY HH24:MI'),
-    '/isletme/randevular');
-  RETURN v_new_status;
-END;
-$$;
+  EXECUTE replace(v_def, v_anchor, v_check || v_anchor);
+END $$;
 
 -- ---------------------------------------------------------------------------
 -- PayTR: no order (and so no PayTR payment page) without a sale confirmation.

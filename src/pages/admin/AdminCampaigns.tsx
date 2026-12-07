@@ -12,12 +12,14 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { CampaignCard, StopCampaignModal } from '@/components/campaigns/CampaignCard';
 import { CampaignForm } from '@/components/campaigns/CampaignForm';
 import type { CampaignOwnerType, CampaignState } from '@/lib/types';
+import { foldSearch } from '@/lib/serviceCategories';
 
 type OwnerFilter = 'all' | CampaignOwnerType;
 type StateFilter = 'all' | CampaignState;
 type Editing = { campaign: CampaignRow | null } | null;
 
-const norm = (s: string) => s.toLocaleLowerCase('tr-TR');
+/** Turkish- and accent-insensitive ("ombre" finds "Ombré", "hair" finds "HAIR"). */
+const norm = foldSearch;
 
 export default function AdminCampaigns() {
   const { toast } = useToast();

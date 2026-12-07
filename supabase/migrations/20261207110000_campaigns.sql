@@ -160,6 +160,19 @@ DO $$ BEGIN
     CHECK (platform_discount_status IN ('none', 'pending', 'settled'));
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
+-- Rango-funded campaigns: the price each covered service had when the campaign was saved (or when the
+-- service was added while the campaign runs). The platform discount is computed on
+-- least(current price, this price), so raising a list price during a Rango campaign cannot increase what
+-- Rango owes (the customer pays the difference instead).
+CREATE TABLE IF NOT EXISTS private.campaign_price_basis (
+  campaign_id uuid NOT NULL REFERENCES public.campaigns(id) ON DELETE CASCADE,
+  service_id uuid NOT NULL REFERENCES public.services(id) ON DELETE CASCADE,
+  price numeric(10,2) NOT NULL,
+  PRIMARY KEY (campaign_id, service_id)
+);
+CREATE INDEX IF NOT EXISTS campaign_price_basis_service_idx ON private.campaign_price_basis (service_id);
+REVOKE ALL ON private.campaign_price_basis FROM PUBLIC, anon, authenticated;
+
 -- ---------------------------------------------------------------------------
 -- 2. Fiyat hesabı (tek kaynak)
 -- ---------------------------------------------------------------------------
@@ -196,7 +209,11 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = private, public AS $$
   SELECT c.id, c.name, c.owner_type, c.discount_type, c.discount_value, d.amt, c.ends_at
   FROM services s
   JOIN campaigns c ON c.status = 'active' AND c.starts_at <= p_at AND c.ends_at > p_at
-  CROSS JOIN LATERAL (SELECT private.campaign_discount(c.discount_type, c.discount_value, p_list) AS amt) d
+  CROSS JOIN LATERAL (SELECT private.campaign_discount(c.discount_type, c.discount_value,
+    CASE WHEN c.owner_type = 'platform'
+         THEN least(p_list, coalesce((SELECT pb.price FROM campaign_price_basis pb
+                                      WHERE pb.campaign_id = c.id AND pb.service_id = s.id), p_list))
+         ELSE p_list END) AS amt) d
   WHERE s.id = p_service
     AND (c.scope = 'platform'
          OR c.business_id = s.business_id
@@ -337,11 +354,37 @@ BEGIN
   IF p_service_scope = 'services' THEN
     INSERT INTO campaign_services (campaign_id, service_id) SELECT v_id, x FROM unnest(v_services) x;
   END IF;
+  IF p_owner_type = 'platform' THEN
+    -- Keep the first recorded price of every covered service (an edit never raises it).
+    INSERT INTO campaign_price_basis (campaign_id, service_id, price)
+    SELECT v_id, sv.id, sv.price FROM services sv
+    WHERE p_scope = 'platform' OR sv.business_id = v_business
+       OR (p_scope = 'selected' AND sv.business_id = ANY (v_businesses))
+    ON CONFLICT (campaign_id, service_id) DO NOTHING;
+  END IF;
   RETURN v_id;
 END;
 $$;
 REVOKE EXECUTE ON FUNCTION private.write_campaign(text, uuid, text, uuid[], text, timestamptz, timestamptz, text, numeric, text, uuid, uuid[])
   FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION private.services_platform_price_basis()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = private, public AS $$
+BEGIN
+  INSERT INTO campaign_price_basis (campaign_id, service_id, price)
+  SELECT c.id, NEW.id, NEW.price FROM campaigns c
+  WHERE c.owner_type = 'platform' AND c.status = 'active' AND c.ends_at > now()
+    AND (c.scope = 'platform' OR c.business_id = NEW.business_id
+         OR (c.scope = 'selected' AND EXISTS (SELECT 1 FROM campaign_businesses cb
+                                              WHERE cb.campaign_id = c.id AND cb.business_id = NEW.business_id)))
+  ON CONFLICT (campaign_id, service_id) DO NOTHING;
+  RETURN NEW;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION private.services_platform_price_basis() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS services_platform_price_basis ON public.services;
+CREATE TRIGGER services_platform_price_basis AFTER INSERT OR UPDATE OF business_id ON public.services
+  FOR EACH ROW EXECUTE FUNCTION private.services_platform_price_basis();
 
 -- Business owner: campaigns for its own services only (funded by the business).
 CREATE OR REPLACE FUNCTION private.save_campaign(
@@ -584,13 +627,15 @@ BEGIN
   IF v_appt.status = 'pending_payment' THEN
     SELECT * INTO v_business FROM businesses WHERE id = v_appt.business_id;
     v_list := coalesce(v_appt.list_price, v_appt.total_price + v_appt.discount_amount);
-    IF v_appt.service_id IS NOT NULL THEN
-      SELECT * INTO v_best FROM private.best_campaign(v_appt.service_id, v_list, now());
-    END IF;
+    -- Always one row (all NULL when nothing applies), so v_best is assigned on every path.
+    SELECT bc.* INTO v_best FROM (SELECT 1) one
+    LEFT JOIN LATERAL private.best_campaign(v_appt.service_id, v_list, now()) bc ON true;
     v_discount := coalesce(v_best.discount_amount, 0);
     v_total := v_list - v_discount;
 
-    IF v_total <> v_appt.total_price THEN
+    IF v_appt.service_id IS NULL THEN
+      NULL;  -- The service was deleted: keep the amounts the booking was made with.
+    ELSIF v_total <> v_appt.total_price THEN
       v_changed := true;
       v_deposit := private.deposit_for(v_business.deposit_type, v_business.deposit_value, v_total);
       UPDATE appointments SET list_price = v_list, discount_amount = v_discount, total_price = v_total,
@@ -598,7 +643,8 @@ BEGIN
         campaign_id = v_best.campaign_id, campaign_name = v_best.campaign_name,
         campaign_funded_by = CASE WHEN v_best.campaign_id IS NOT NULL THEN v_best.funded_by END
       WHERE id = v_appt.id;
-      -- The customer has to approve the new amounts again.
+      -- The customer has to approve the new amounts again. An order already opened at the old amounts
+      -- keeps its own copy of the consent (paytr_orders.price_snapshot -> 'consent'), restored if it is paid.
       DELETE FROM sale_consents WHERE appointment_id = v_appt.id;
 
       IF v_deposit > 0 THEN
@@ -666,8 +712,10 @@ DROP FUNCTION IF EXISTS public.pay_deposit(uuid, text, text);
 DROP FUNCTION IF EXISTS public.pay_deposit(uuid, text, text, numeric);
 DROP FUNCTION IF EXISTS private.pay_deposit(uuid, text, text);
 DROP FUNCTION IF EXISTS private.pay_deposit(uuid, text, text, numeric);
+DROP FUNCTION IF EXISTS public.pay_deposit(uuid, text, text, numeric, numeric);
+DROP FUNCTION IF EXISTS private.pay_deposit(uuid, text, text, numeric, numeric);
 CREATE FUNCTION private.pay_deposit(p_appointment uuid, p_card_last4 text, p_card_brand text,
-                                    p_expected_deposit numeric DEFAULT NULL)
+                                    p_expected_deposit numeric DEFAULT NULL, p_expected_total numeric DEFAULT NULL)
 RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = private, public AS $$
 DECLARE
   v_uid uuid := auth.uid();
@@ -697,7 +745,9 @@ BEGIN
     IF v_quote ->> 'status' <> 'pending_payment' THEN RETURN v_quote ->> 'status'; END IF;
     RETURN 'price_changed';
   END IF;
-  IF p_expected_deposit IS NOT NULL AND round(p_expected_deposit, 2) <> v_appt.deposit_amount THEN
+  SELECT * INTO v_appt FROM appointments WHERE id = v_appt.id;
+  IF (p_expected_deposit IS NOT NULL AND round(p_expected_deposit, 2) <> v_appt.deposit_amount)
+     OR (p_expected_total IS NOT NULL AND round(p_expected_total, 2) <> v_appt.total_price) THEN
     RETURN 'price_changed';
   END IF;
 
@@ -732,15 +782,17 @@ BEGIN
 END;
 $$;
 CREATE FUNCTION public.pay_deposit(p_appointment uuid, p_card_last4 text, p_card_brand text,
-                                   p_expected_deposit numeric DEFAULT NULL)
+                                   p_expected_deposit numeric DEFAULT NULL, p_expected_total numeric DEFAULT NULL)
 RETURNS text LANGUAGE sql SECURITY INVOKER SET search_path = '' AS $$
-  SELECT private.pay_deposit(p_appointment, p_card_last4, p_card_brand, p_expected_deposit);
+  SELECT private.pay_deposit(p_appointment, p_card_last4, p_card_brand, p_expected_deposit, p_expected_total);
 $$;
 
 -- PayTR order start: re-validates, records the price snapshot of the order.
 DROP FUNCTION IF EXISTS public.paytr_begin_order(uuid, uuid, text);
 DROP FUNCTION IF EXISTS public.paytr_begin_order(uuid, uuid, text, integer);
-CREATE FUNCTION public.paytr_begin_order(p_user uuid, p_appointment uuid, p_oid text, p_expected_kurus integer DEFAULT NULL)
+DROP FUNCTION IF EXISTS public.paytr_begin_order(uuid, uuid, text, integer, numeric);
+CREATE FUNCTION public.paytr_begin_order(p_user uuid, p_appointment uuid, p_oid text, p_expected_kurus integer DEFAULT NULL,
+                                         p_expected_total numeric DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = private, public AS $$
 DECLARE
   v_settings platform_settings%ROWTYPE;
@@ -784,7 +836,8 @@ BEGIN
   v_quote := private.reprice_pending_appointment(v_appt.id);
   SELECT * INTO v_appt FROM appointments WHERE id = p_appointment;
   IF (v_quote ->> 'changed')::boolean
-     OR (p_expected_kurus IS NOT NULL AND p_expected_kurus <> round(v_appt.deposit_amount * 100)::integer) THEN
+     OR (p_expected_kurus IS NOT NULL AND p_expected_kurus <> round(v_appt.deposit_amount * 100)::integer)
+     OR (p_expected_total IS NOT NULL AND round(p_expected_total, 2) <> v_appt.total_price) THEN
     RETURN v_quote || jsonb_build_object('error', 'VEYRA_INVALID_STATE_PRICE_CHANGED');
   END IF;
 
@@ -811,7 +864,9 @@ BEGIN
       'total_price', v_appt.total_price, 'deposit_amount', v_appt.deposit_amount,
       'remaining_amount', v_appt.remaining_amount, 'campaign_id', v_appt.campaign_id,
       'campaign_name', v_appt.campaign_name, 'campaign_funded_by', v_appt.campaign_funded_by,
-      'service_fee', v_appt.service_fee));
+      'service_fee', v_appt.service_fee,
+      -- The consent the customer gave for these amounts (kept even if a later reprice replaces it).
+      'consent', (SELECT to_jsonb(sc) FROM sale_consents sc WHERE sc.appointment_id = v_appt.id)));
 
   RETURN jsonb_build_object(
     'amount_kurus', v_amount,
@@ -827,8 +882,8 @@ BEGIN
   );
 END;
 $$;
-REVOKE EXECUTE ON FUNCTION public.paytr_begin_order(uuid, uuid, text, integer) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.paytr_begin_order(uuid, uuid, text, integer) TO service_role;
+REVOKE EXECUTE ON FUNCTION public.paytr_begin_order(uuid, uuid, text, integer, numeric) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.paytr_begin_order(uuid, uuid, text, integer, numeric) TO service_role;
 
 -- What the customer paid is what the booking keeps: pin the amounts of the paid order.
 CREATE OR REPLACE FUNCTION private.apply_order_price_snapshot(p_oid text)
@@ -857,6 +912,20 @@ BEGIN
          OR campaign_id IS DISTINCT FROM (s ->> 'campaign_id')::uuid);
   UPDATE payments SET amount = round(v_order.amount_kurus / 100.0, 2)
   WHERE id = v_order.payment_id AND amount <> round(v_order.amount_kurus / 100.0, 2);
+  -- The consent that goes with the paid amounts (PayTR evidence) wins over any later one.
+  IF jsonb_typeof(s -> 'consent') = 'object' THEN
+    INSERT INTO sale_consents SELECT (jsonb_populate_record(NULL::sale_consents, s -> 'consent')).*
+    ON CONFLICT (appointment_id) DO UPDATE SET
+      customer_id = EXCLUDED.customer_id, business_id = EXCLUDED.business_id,
+      sale_terms_version = EXCLUDED.sale_terms_version, consent_locale = EXCLUDED.consent_locale,
+      payment_provider = EXCLUDED.payment_provider, payment_mode = EXCLUDED.payment_mode,
+      business_name = EXCLUDED.business_name, business_address = EXCLUDED.business_address,
+      service_name = EXCLUDED.service_name, employee_name = EXCLUDED.employee_name,
+      starts_at = EXCLUDED.starts_at, duration_minutes = EXCLUDED.duration_minutes,
+      total_price = EXCLUDED.total_price, deposit_amount = EXCLUDED.deposit_amount,
+      pay_at_business = EXCLUDED.pay_at_business, cancellation_hours = EXCLUDED.cancellation_hours,
+      accepted_at = EXCLUDED.accepted_at;
+  END IF;
 END;
 $$;
 REVOKE EXECUTE ON FUNCTION private.apply_order_price_snapshot(text) FROM PUBLIC, anon, authenticated;
@@ -942,7 +1011,7 @@ BEGIN
     'admin_set_platform_discount_status(uuid,text)',
     'prepare_payment(uuid)',
     'create_appointment(uuid,uuid,timestamptz,text,numeric)',
-    'pay_deposit(uuid,text,text,numeric)'] LOOP
+    'pay_deposit(uuid,text,text,numeric,numeric)'] LOOP
     EXECUTE format('REVOKE EXECUTE ON FUNCTION private.%s FROM PUBLIC, anon', f);
     EXECUTE format('REVOKE EXECUTE ON FUNCTION public.%s FROM PUBLIC, anon', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION private.%s TO authenticated', f);

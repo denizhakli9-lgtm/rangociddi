@@ -433,7 +433,9 @@ RETURNS void LANGUAGE sql SECURITY INVOKER SET search_path = '' AS $$ SELECT pri
 -- 4. Randevu oluşturma: indirimli tutar + anlık görüntü
 -- ---------------------------------------------------------------------------
 DROP FUNCTION IF EXISTS public.create_appointment(uuid, uuid, timestamptz, text);
+DROP FUNCTION IF EXISTS public.create_appointment(uuid, uuid, timestamptz, text, numeric);
 DROP FUNCTION IF EXISTS private.create_appointment(uuid, uuid, timestamptz, text);
+DROP FUNCTION IF EXISTS private.create_appointment(uuid, uuid, timestamptz, text, numeric);
 
 CREATE FUNCTION private.create_appointment(p_service uuid, p_employee uuid, p_starts_at timestamptz,
                                            p_note text DEFAULT '', p_expected_total numeric DEFAULT NULL)
@@ -661,7 +663,9 @@ RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path = '' AS $$ SELECT pr
 
 -- Test-mode payment: re-validates first; returns 'price_changed' instead of paying when the total moved.
 DROP FUNCTION IF EXISTS public.pay_deposit(uuid, text, text);
+DROP FUNCTION IF EXISTS public.pay_deposit(uuid, text, text, numeric);
 DROP FUNCTION IF EXISTS private.pay_deposit(uuid, text, text);
+DROP FUNCTION IF EXISTS private.pay_deposit(uuid, text, text, numeric);
 CREATE FUNCTION private.pay_deposit(p_appointment uuid, p_card_last4 text, p_card_brand text,
                                     p_expected_deposit numeric DEFAULT NULL)
 RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = private, public AS $$
@@ -735,6 +739,7 @@ $$;
 
 -- PayTR order start: re-validates, records the price snapshot of the order.
 DROP FUNCTION IF EXISTS public.paytr_begin_order(uuid, uuid, text);
+DROP FUNCTION IF EXISTS public.paytr_begin_order(uuid, uuid, text, integer);
 CREATE FUNCTION public.paytr_begin_order(p_user uuid, p_appointment uuid, p_oid text, p_expected_kurus integer DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = private, public AS $$
 DECLARE

@@ -3,7 +3,7 @@ import { BadgeCheck, ExternalLink, Pencil, Search, Sparkles, Store } from 'lucid
 import { Link } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useAsync } from '@/lib/useAsync';
-import { BUSINESS_LIST_COLUMNS } from '@/lib/api';
+import { BUSINESS_LIST_COLUMNS, fetchBusinessContact } from '@/lib/api';
 import { formatDate, formatTRY } from '@/lib/format';
 import { friendlyError } from '@/lib/errors';
 import { safeImageUrl } from '@/lib/safeUrl';
@@ -117,6 +117,9 @@ function BusinessModal({ business, onClose, onSaved }: { business: Business; onC
     const { data } = await supabase.from('profiles').select('full_name, email, phone').eq('id', business.owner_id).maybeSingle();
     return data as Pick<Profile, 'full_name' | 'email' | 'phone'> | null;
   }, [business.owner_id]);
+  // The business's own phone and e-mail are not in the list columns (customers must never get them).
+  const contactQ = useAsync(() => fetchBusinessContact(business.id), [business.id]);
+  const contactText = (value: string | null | undefined) => (contactQ.loading && !contactQ.data ? 'Yükleniyor…' : contactQ.error && !contactQ.data ? 'Yüklenemedi' : value || '—');
 
   const apply = async (status: BusinessStatus) => {
     setBusy(status);
@@ -182,7 +185,8 @@ function BusinessModal({ business, onClose, onSaved }: { business: Business; onC
         <dl className="grid gap-4 text-sm sm:grid-cols-2">
           <Item label="İşletme sahibi" value={business.owner_id ? owner?.full_name || '—' : 'Örnek işletme (sahibi yok, randevuya kapalı)'} />
           <Item label="Sahip iletişim" value={(owner && [owner.email, owner.phone].filter(Boolean).join(' · ')) || '—'} />
-          <Item label="İşletme telefonu" value={business.phone || '—'} />
+          <Item label="İşletme telefonu" value={contactText(contactQ.data?.phone)} />
+          <Item label="İşletme e-postası" value={contactText(contactQ.data?.email)} />
           <Item label="Adres" value={business.address} />
           <Item label="Kapora" value={business.deposit_type === 'percentage' ? `%${String(Number(business.deposit_value)).replace('.', ',')}` : formatTRY(business.deposit_value)} />
           <Item label="Ücretsiz iptal" value={`${business.cancellation_hours} saat öncesine kadar`} />

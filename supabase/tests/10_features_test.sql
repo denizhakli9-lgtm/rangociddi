@@ -187,6 +187,30 @@ SELECT t.ok((SELECT total_amount = 1000 AND commission_amount = 100 AND platform
              FROM commission_records WHERE appointment_id = :'appt3'),
   'Rango kampanyası: komisyon liste fiyatından (1000 x %10 = 100), 250 TL Rango katkısı bekliyor, hakedişten düşülmedi');
 
+\echo '=== Ödeme sırasında %100 kampanya başlarsa randevu kaporasız onaylanır; eski uygulama çağrıları'
+UPDATE platform_settings SET payment_mode = 'test' WHERE id = 1;
+SELECT t.login('00000000-0000-0000-0000-0000000000c2'); SET ROLE authenticated;
+SELECT public.create_appointment('00000000-0000-0000-0000-00000000d003', '00000000-0000-0000-0000-0000000000e1', (SELECT ts FROM t.slot WHERE n=6), '', 500) AS appt_free \gset
+RESET ROLE;
+SELECT t.login('00000000-0000-0000-0000-0000000000a1'); SET ROLE authenticated;
+SELECT public.save_campaign('00000000-0000-0000-0000-0000000000b1', NULL, 'Ücretsiz kesim', now(), now() + interval '1 day',
+  'percentage', 100, 'services', NULL, ARRAY['00000000-0000-0000-0000-00000000d003'::uuid]) AS camp_free \gset
+RESET ROLE;
+SELECT t.login('00000000-0000-0000-0000-0000000000c2'); SET ROLE authenticated;
+-- Old app: 3 named arguments, no expected amount.
+SELECT t.ok(public.pay_deposit(p_appointment => :'appt_free', p_card_last4 => '4242', p_card_brand => 'Test') IN ('confirmed', 'pending_approval'),
+  'eski uygulamanın 3 parametreli pay_deposit çağrısı çalışır; ücretsiz olan randevu onaylandı');
+SELECT t.ok((SELECT total_price = 0 AND deposit_amount = 0 AND discount_amount = 500 FROM appointments WHERE id = :'appt_free'), 'ücretsiz randevu: toplam 0, indirim 500');
+SELECT t.ok(NOT EXISTS (SELECT 1 FROM appointment_conversations WHERE appointment_id = :'appt_free'), 'ödeme olmadığı için sohbet açılmadı (kaporasız)');
+RESET ROLE;
+SELECT t.login('00000000-0000-0000-0000-0000000000a1'); SET ROLE authenticated;
+SELECT public.set_campaign_status(:'camp_free', 'stopped');
+RESET ROLE;
+SET ROLE service_role;
+SELECT t.ok(public.paytr_apply_callback('UNKNOWNOID1', true, 100, NULL) = 'unknown_order', 'eski 4 parametreli paytr_apply_callback sarmalayıcısı çalışır');
+RESET ROLE;
+UPDATE platform_settings SET payment_mode = 'live' WHERE id = 1;
+
 \echo '=== Senaryo 2: 120 hizmet toplu kategori taşıma'
 INSERT INTO services (business_id, name, price, duration_minutes)
 SELECT '00000000-0000-0000-0000-0000000000b1', 'Hizmet ' || g, 100 + g, 30 FROM generate_series(1, 117) g;

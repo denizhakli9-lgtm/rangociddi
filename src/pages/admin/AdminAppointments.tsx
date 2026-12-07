@@ -30,7 +30,7 @@ export default function AdminAppointments() {
   const { data, loading, error, reload } = useAsync(async () => {
     const { data: rows, error: err } = await supabase
       .from('appointments')
-      .select('*, businesses(id, name, slug, cover_url, address, district, city, latitude, longitude, cancellation_hours, phone), profiles(full_name, phone, email), payments(id, status, amount, card_last4, provider_payment_id, payment_type)')
+      .select('*, businesses(id, name, slug, cover_url, address, district, city, latitude, longitude, cancellation_hours), profiles(full_name, phone, email), payments(id, status, amount, card_last4, provider_payment_id, payment_type)')
       .order('starts_at', { ascending: false })
       .limit(500);
     if (err) throw err;

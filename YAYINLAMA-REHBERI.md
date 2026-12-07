@@ -5,6 +5,211 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 ---
 
+## Kampanyalar, hizmet kategorileri, ödeme sonrası mesajlaşma, Google/Apple ile giriş (7 Aralık 2026) – ⏳ YAYIN BEKLİYOR
+
+Dört yeni özellik. Canlıdaki iOS sürümünün (eski uygulama paketi) kullandığı API'ler korunur: eski çağrılar aynı parametrelerle çalışır; yeni parametrelerin hepsi isteğe bağlıdır; yeni hata kodları eski uygulamada mevcut hata ailesine düşer.
+
+### Ne değişti
+
+**1. Kampanyalar**
+- **İşletme paneli → Kampanyalar:** işletme kendi hizmetleri için kampanya oluşturur, düzenler, ileri bir tarihe planlar, durdurur ve yeniden başlatır.
+  - Form alanları: ad, başlangıç/bitiş, indirim türü (yüzde veya sabit ₺), tutar, kapsam (tüm hizmetler / bir kategori / seçili hizmetler).
+  - Kaydetmeden önce örnek bir hizmetin normal ve indirimli fiyatı gösterilir.
+- **Yönetim → Kampanyalar:** Rango kampanyası tek işletmeye, seçili işletmelere ya da tüm platforma tanımlanır. Birden çok işletmeyi kapsayan kampanyalar yalnızca "tüm hizmetler" kapsamıyla çalışır, çünkü kategori ve hizmet seçimi işletmeye özeldir.
+- Yetki kontrolünün tamamı sunucudadır (RPC'ler ve RLS). İşletme sahibi başka işletmenin hizmetine kampanya tanımlayamaz.
+- **Fiyat kuralı:** aynı hizmete birden çok kampanya uyuyorsa yalnızca en yüksek indirimi veren tek kampanya uygulanır. Fiyat 0 ₺'nin altına inmez.
+  - Fiyat sunucuda hesaplanır (`business_service_prices`, `create_appointment`).
+  - Ödeme başlarken fiyat yeniden doğrulanır. Tutar değiştiyse ödeme başlamaz; müşteri yeni toplamı görür ve onaylar.
+- **Ödeme özeti** ayrı satırlarla gösterilir: Hizmet bedeli, İndirim (kampanya adı), Rango hizmet bedeli (bugün **Ücretsiz – 0,00 ₺**), Toplam, kapora ve işletmede ödenecek tutar.
+- **Kalıcı kayıt:** ödeme anındaki tutarlar ve uygulanan kampanya randevuya, satış onayına ve PayTR siparişine yazılır. Kampanya sonradan değişse ya da bitse de eski ödenmiş randevular aynı görünür.
+- **Komisyon ve hakediş:** mevcut kurallar korunur.
+  - İşletme kampanyasının indirimini işletme karşılar; komisyon indirimli fiyattan alınır (bugünkü kural).
+  - **Karar:** Rango kampanyasının maliyetini Rango üstlenir. Komisyon liste fiyatından hesaplanır. İndirim tutarı "bekleyen Rango katkısı" olarak kaydedilir ve işletmenin hakedişinden **otomatik düşülmez**. Yönetici ödemeyi yapınca **Yönetim → Komisyonlar**'da "Ödendi" olarak işaretler. İşletme bunu **Kazançlar** ekranında görür.
+
+**2. Hizmet kategorileri**
+- **İşletme paneli → Hizmetler:**
+  - Kategori oluşturma, yeniden adlandırma, sıralama ve silme.
+  - Hizmetleri kategoriler arasında taşıma.
+  - Çok sayıda hizmeti seçip tek seferde taşıma (en fazla 1000 hizmet tek işlemde).
+  - Filtre ve arama.
+- Kategori silinince hizmetler silinmez; "Diğer hizmetler" altına düşer. Fiyat, süre ve randevu bağlantıları değişmez.
+- İşletme profili (web ve uygulama):
+  - Kategori başlıkları ve üstte hızlı geçiş.
+  - Tüm kategorilerde arama. Arama Türkçe karakter ve büyük/küçük harf farkını yok sayar; örneğin "ombre" yazınca "Ombré" bulunur.
+- Kategorisi olmayan işletmeler bugünkü düz listeyi görür.
+
+**3. Ödeme sonrası mesajlaşma**
+- Her randevu için en fazla bir sohbet vardır.
+- Sohbeti yalnızca sunucu açar: kapora ödemesi doğrulanınca (PayTR bildirimi imzasıyla doğrulandıktan sonra).
+  - Ödeme beklerken ya da başarısız olduğunda sohbet açılmaz.
+  - Aynı ödeme bildirimi tekrar gelirse ikinci sohbet oluşmaz.
+- Müşteri: **Randevularım → Randevu detayı → İşletmeye mesaj gönder** (web ve uygulama).
+- İşletme: **Randevular** ekranında ilgili randevudan cevap verir.
+- Okunmamış mesaj sayıları iki tarafta da görünür. Geçmiş web ve mobilde ortaktır.
+- Sohbet başlığı işletmenin profil adıdır. Sohbet hangi hizmet ve randevu için olduğunu gösterir. Saat değişikliği mevcut randevu güncelleme akışıyla, müsaitlik kontrolüyle yapılır.
+- Mesajları yalnızca randevunun müşterisi ve işletme sahibi okuyabilir. Bağlantıyı açan başka bir müşteri hiçbir şey göremez.
+  - **Karar:** yöneticinin mesajları doğrudan okuma yetkisi kaldırıldı. Şikâyetler, şikâyet anında alınan içerik kopyasıyla incelenir.
+- **Kararlar:**
+  - Kaporasız (0 ₺) randevularda doğrulanmış ödeme olmadığından yeni sohbet açılmaz.
+  - Bu güncellemeden önce mesajlaşılmış randevuların sohbetleri açık kalır.
+- **İşletmenin kayıtlı cep telefonu** müşteriye giden hiçbir sohbet, randevu, bildirim yanıtında ve iletişim bağlantısında yer almaz. İşletme ve yönetim ekranları bu bilgiyi ayrı bir RPC (`business_private_contact`) ile okur.
+  - Tablo düzeyindeki okuma yetkisinin de kapatılması eski iOS sürümünün panellerini bozacağından `supabase/bekleyen/hide_business_phone_from_customers.sql` dosyasında bekliyor. Aşağıdaki **Adım 6**'ya bakın.
+
+**4. Google ve Apple ile giriş (yalnızca müşteriler)**
+- Müşteri giriş ve kayıt ekranlarında "Google ile devam et" ve "Apple ile devam et" düğmeleri.
+  - Web: Supabase'in yönlendirmeli akışı.
+  - iOS: Apple'ın yerel "Sign in with Apple" penceresi ve Google Sign-In.
+- İlk girişte ek form olmadan müşteri hesabı açılır. Sonraki girişlerde aynı hesaba girilir. Bu hesaplar yalnızca müşteri yetkisi alır.
+- Apple "E-postamı gizle" (`…@privaterelay.appleid.com`) desteklenir.
+- Kimlik sunucuda doğrulanır: Supabase, Google ve Apple kimlik jetonunun imzasını ve nonce değerini kontrol eder.
+- **Aynı e-postayla şifreli bir Rango hesabı varsa** hesap sessizce birleştirilmez; veritabanı reddeder (`VEYRA_IDENTITY_LINK_REQUIRED`). Müşteriye önce şifresiyle giriş yapması söylenir. Ardından **Profil → Bağlı hesaplar**'dan Google veya Apple hesabını bağlar. Bağlama yalnızca 10 dakika geçerli, tek kullanımlık bir onayla yapılır. Böylece mevcut randevular kaybolmaz ve başkası e-posta adresini kullanarak hesabı ele geçiremez.
+- Randevu sırasında girişe yönlendirilen müşteri aynı işletmeye, hizmete ve adıma döner.
+- Apple ile açılmış hesap silindiğinde Apple yetkisi de iptal edilir (App Store kuralı 5.1.1(v)).
+
+### Yayına alma sırası (sıra önemli)
+
+**Adım 1 – Yedek.** Supabase → Database → Backups bölümünde güncel bir yedek olduğunu doğrulayın.
+
+**Adım 2 – Veritabanı.** SQL Editor'de (ya da Supabase bağlantısıyla) aşağıdaki dosyaları **tek tek ve bu sırayla** çalıştırın. Her dosya tekrar çalıştırılabilir; ikinci çalıştırma bir şey bozmaz.
+1. `supabase/migrations/20261207090000_sync_production_drift.sql`: depo ile canlı veritabanı arasındaki küçük farkları eşitler; canlıda değişiklik yapmaz.
+2. `supabase/migrations/20261207100000_service_categories.sql`
+3. `supabase/migrations/20261207110000_campaigns.sql`
+4. `supabase/migrations/20261207120000_appointment_conversations.sql`
+5. `supabase/migrations/20261207130000_social_login.sql`
+
+Bu dosyalar eski siteyi ve eski iOS sürümünü bozmaz:
+- Yeni parametrelerin hepsi isteğe bağlıdır.
+- Yeni sütunların varsayılan değeri vardır.
+- `total_price` ve `deposit_amount` ödenecek, yani indirimli tutarı taşımaya devam eder.
+
+Kontrol sorgusu; hepsi `true` dönmeli:
+
+```sql
+select to_regclass('public.service_categories') is not null as kategoriler,
+       to_regclass('public.campaigns') is not null as kampanyalar,
+       to_regclass('public.appointment_conversations') is not null as sohbetler,
+       exists (select 1 from pg_trigger where tgname = 'identities_guard_social_link') as sosyal_giris_korumasi,
+       exists (select 1 from pg_trigger where tgname = 'payments_open_conversation') as odeme_sohbet_tetikleyici;
+```
+
+**Adım 3 – Edge Function'lar.** Supabase CLI ile:
+
+```bash
+supabase functions deploy paytr-token
+supabase functions deploy apple-token
+supabase functions deploy apple-revoke
+```
+
+- `paytr-token`: ödeme başlarken tutarı yeniden doğrular. Fiyat değiştiyse 409 ve yeni tutarı döner.
+- `apple-token` ve `apple-revoke` için gereken gizli değerler aşağıda, **Apple Developer** bölümünde.
+- `paytr-token` eski uygulamadan gelen ve beklenen tutar içermeyen istekleri eskisi gibi işler.
+
+**Adım 4 – Supabase kimlik doğrulama ayarları.** Ayrıntılar aşağıda, **Google** ve **Apple** bölümlerinde.
+
+**Adım 5 – Site.** `main` dalına birleştirin. Hostinger otomatik yayınlar. Önce **Adım 2**'nin bittiğinden emin olun: yeni site yeni RPC'leri çağırır.
+
+**Adım 6 – iOS (ve Android) yeni sürüm.** `MOBIL-REHBERI.md` ve `APP-STORE-REHBERI.md` içindeki 7 Aralık 2026 bölümlerine bakın.
+- Yeni sürüm yayınlandıktan ve kullanıcıların çoğu güncelledikten sonra `supabase/bekleyen/hide_business_phone_from_customers.sql` dosyasını tarihli bir adla `supabase/migrations/` altına taşıyıp uygulayın.
+- O zamana kadar müşteri ekranları işletme telefonunu hiç istemez. Ancak giriş yapmış bir kullanıcı REST API'yi elle çağırarak bu sütunu okuyabilir.
+
+### Google ve Apple ile giriş: sizin yapmanız gereken panel ayarları
+
+Bu ayarlar tamamlanmadan site ve uygulama düğmeleri **göstermez**. Uygulama hangi sağlayıcıların açık olduğunu Supabase'e sorar, yani yarım bir kurulum kullanıcıya görünmez. Aşağıda `<PROJE>` yerine `lvpmtvixzfhyndfnyyvn` yazın.
+
+**A) Apple Developer** (developer.apple.com → Account → Certificates, Identifiers & Profiles)
+1. **Identifiers → App IDs → `tr.com.rango.app`** → Capabilities listesinde **Sign in with Apple** işaretleyin → Save. Xcode otomatik imzalama da bunu açar; yine de kontrol edin.
+2. **Identifiers → "+" → Services IDs** → açıklama "Rango Web", tanımlayıcı `tr.com.rango.web` → Continue → Register. Sonra oluşturulan Services ID'yi açın:
+   - **Sign in with Apple** işaretleyin → **Configure**.
+   - Primary App ID: `tr.com.rango.app`.
+   - Domains and Subdomains: `rango.com.tr`, `www.rango.com.tr`, `<PROJE>.supabase.co`.
+   - Return URLs: `https://<PROJE>.supabase.co/auth/v1/callback`.
+   - Next → Done → Continue → Save.
+3. **Keys → "+"** → ad "Rango Sign in with Apple" → **Sign in with Apple** işaretleyin → Configure → Primary App ID `tr.com.rango.app` → Save → Continue → Register.
+   - **Download** ile `.p8` dosyasını indirin. Yalnızca bir kez indirilebilir; güvenli bir yerde saklayın, depoya koymayın.
+   - **Key ID**'yi not edin.
+4. **Services → Sign in with Apple for Email Communication → Configure** ("E-postamı gizle" kullanan müşterilere e-posta gidebilmesi için).
+   - **Email Sources** bölümüne Supabase'in e-posta gönderdiği alan adını ve adresi ekleyin. Örneğin `rango.com.tr` alan adı ve `noreply@rango.com.tr` adresi.
+   - Alan adının SPF kaydı olmalıdır. Supabase'te özel SMTP (Authentication → Emails → SMTP Settings) tanımlı değilse önce `rango.com.tr` adresli bir SMTP tanımlayın; Supabase'in varsayılan göndericisi Apple'a kaydedilemez.
+   - Bu yapılmazsa `…@privaterelay.appleid.com` adreslerine giden şifre sıfırlama e-postaları ulaşmaz. Giriş yine de çalışır.
+
+**B) Supabase** (supabase.com → proje → Authentication)
+1. **Sign In / Providers → Apple** → Enable:
+   - **Client IDs:** `tr.com.rango.web,tr.com.rango.app`. Virgülle ayrılır; ikincisi iOS uygulamasının yerel girişi içindir.
+   - **Secret Key (for OAuth):** kendi bilgisayarınızda üretin:
+     `node scripts/apple-client-secret.mjs --team VYVFYV3996 --key <KEY_ID> --client tr.com.rango.web --p8 <AuthKey_….p8 yolu>`
+     Çıkan uzun metni yapıştırın.
+   - ⚠️ **Bu anahtar en fazla 6 ay geçerlidir.** Takviminize 5 ay sonrası için hatırlatma koyun ve aynı komutla yenileyin. Süresi dolarsa **web** üzerinden Apple ile giriş durur; iOS uygulamasındaki yerel giriş etkilenmez.
+2. **Sign In / Providers → Google** → Enable:
+   - **Client ID (for OAuth):** Google'daki **Web** istemci kimliği. **Authorized Client IDs** / ek istemci kimlikleri alanına **iOS** ve **Android** istemci kimliklerini de virgülle ekleyin.
+   - **Client Secret:** Web istemcisinin gizli anahtarı.
+   - **Skip nonce check:** **kapalı** kalsın.
+3. **Sign In / Providers** sayfasının üstündeki genel ayarlarda **Allow manual linking: açık** (Profil → Bağlı hesaplar ve güvenli hesap bağlama bunu kullanır).
+4. **Confirm email** bugünkü gibi **kapalı** kalabilir. Veritabanındaki `identities_guard_social_link` tetikleyicisi, aynı e-postalı mevcut hesaba izinsiz bağlamayı engeller.
+5. **URL Configuration → Redirect URLs:** `https://rango.com.tr/giris` zaten var. Site `www` ile de açılıyorsa `https://www.rango.com.tr/giris` ekleyin. Test sunucusu varsa onun `/giris` adresini de ekleyin.
+
+**C) Google Cloud Console** (console.cloud.google.com → proje seçin ya da "Rango" adıyla oluşturun)
+1. **APIs & Services → OAuth consent screen** (yeni arayüzde **Google Auth Platform → Branding / Audience**):
+   - User type **External**; uygulama adı **Rango**; logo; destek e-postası.
+   - Authorized domains: `rango.com.tr` ve `<PROJE>.supabase.co`.
+   - Gizlilik politikası ve kullanım koşulları adresleri.
+   - Kapsamlar yalnızca `openid`, `email`, `profile`. Yayın durumu: **In production** ("Publish app").
+2. **Credentials → Create credentials → OAuth client ID**, üç istemci:
+   - **Web application:**
+     - Authorized JavaScript origins: `https://rango.com.tr`, `https://www.rango.com.tr`.
+     - Authorized redirect URIs: `https://<PROJE>.supabase.co/auth/v1/callback`.
+     - Client ID ve Client secret'ı Supabase'e (B-2) girin. Client ID'yi ayrıca GitHub → depo → Settings → Secrets and variables → Actions → **Variables** → `VITE_GOOGLE_WEB_CLIENT_ID` olarak ekleyin (Android derlemesi için; gizli değildir).
+   - **iOS:**
+     - Bundle ID `tr.com.rango.app`, Team ID `VYVFYV3996`.
+     - Çıkan Client ID'yi iOS derlerken `VITE_GOOGLE_IOS_CLIENT_ID` olarak verin (Mac'te `.env.production.local` dosyasına ya da komut satırına).
+   - **Android:**
+     - Paket adı `tr.com.rango.app`.
+     - SHA-1 parmak izi olarak Play Console → Uygulama → **Test et ve yayınla → Kurulum → Uygulama imzalama** sayfasındaki "Uygulama imzalama anahtarı sertifikası" SHA-1 değerini girin.
+     - Yükleme anahtarının SHA-1 değeri için ikinci bir Android istemcisi oluşturun.
+
+**D) Supabase Edge Function gizli değerleri** (Edge Functions → Secrets):
+- `APPLE_TEAM_ID` = `VYVFYV3996`
+- `APPLE_KEY_ID` = A-3'teki Key ID
+- `APPLE_PRIVATE_KEY` = `.p8` dosyasının tüm içeriği (`-----BEGIN PRIVATE KEY-----` satırları dahil)
+- `APPLE_CLIENT_IDS` = `tr.com.rango.app,tr.com.rango.web`
+
+Bunlar hesap silindiğinde Apple yetkisini iptal etmek için gereklidir (App Store kuralı 5.1.1(v)). Eksikse giriş çalışır ama iptal yapılamaz.
+
+**Bilinen sınırlar:**
+- **Android'de yalnızca Google** sunulur. Apple'ın Android için yerel girişi yok; Apple hesabıyla kayıt olan müşteri Android'de "Şifremi unuttum" ile şifre belirleyip girebilir.
+- **Web'de** Apple yetkisinin iptali, yalnızca Supabase Apple'ın yenileme anahtarını döndürdüğünde yapılabilir. iOS'ta her zaman yapılır.
+- Google ve Apple ile kaydolan müşterinin telefonu kayıtlı değildir. Kapora ödemesinden önce ödeme ekranı ad ve telefonu aynı sayfada ister (ayrı bir form açılmaz).
+
+### Yayından sonra test edin
+
+Gizli pencerede, deneme hesaplarıyla ve PayTR test kartıyla, ya da gerçek küçük bir tutarla ödeyip iade ederek test edin.
+- **Kampanya:** işletme paneli → Kampanyalar → "Saç Boyama" kategorisine %20 indirim.
+  - 1000 ₺'lik hizmet profilde 800 ₺, ödeme özetinde "Hizmet bedeli 1.000 ₺, İndirim −200 ₺, Toplam 800 ₺" olarak görünmeli.
+  - Diğer kategoriler değişmemeli.
+  - Ödeme sayfası açıkken kampanyayı durdurun ve "Öde"ye basın. Yeni tutar gösterilmeli ve onay istenmeli.
+- **Kategori:** 100'den fazla hizmeti seçip bir kategoriye taşıyın. Telefonda profilde hizmet adının bir parçasını arayın ve randevuya devam edin.
+- **Mesaj:**
+  - Kaporayı ödedikten sonra telefondan "İşletmeye mesaj gönder" ile mesaj atın.
+  - İşletme web panelinden cevap versin. Müşteri cevabı webde görmeli.
+  - Başka bir müşteri hesabıyla aynı `/randevularim/<id>` bağlantısı açılmamalı.
+- **Google/Apple:** her biriyle kayıt olun, çıkış yapın ve tekrar girin. Aynı hesap ve randevular görünmeli. Apple'da "E-postamı gizle" ile de deneyin.
+
+### Geri alma
+
+- Her migration dosyasının başında ya da sonunda "Geri alma" bölümü vardır.
+- Değiştirilen fonksiyonların (`create_appointment`, `pay_deposit`, `paytr_begin_order`, `paytr_apply_callback`, `send_appointment_message`, `handle_new_user`) önceki tanımları, uygulamadan önce yedek olarak saklanmalıdır. **Adım 2'den önce** şu sorguyu çalıştırın ve çıktıyı bir dosyaya kaydedin:
+
+```sql
+select n.nspname, p.proname, pg_get_functiondef(p.oid)
+from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname in ('public','private')
+  and p.proname in ('create_appointment','pay_deposit','paytr_begin_order','paytr_apply_callback',
+                    'send_appointment_message','handle_new_user');
+```
+
+- Sosyal giriş korumasını tek başına kapatmak için `drop trigger identities_guard_social_link on auth.identities;` yeterlidir. Bunu yapmayın; ancak Google/Apple girişi tamamen kapatılıyorsa yapılabilir. Bu tetikleyici olmadan, e-posta onayı kapalıyken hesap ele geçirme riski doğar.
+
+---
+
 ## Yöneticiler işletmelerin hizmet, fiyat, çalışan ve saatlerini düzenleyebilir (3 Aralık 2026) – ✅ YAYINDA
 
 Yönetim → İşletmeler → bir işletmeye dokunun → **Hizmet, fiyat, çalışan ve saatleri düzenle**. İşletme sahibinin kendi ekranları o işletme için açılır:

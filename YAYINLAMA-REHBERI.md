@@ -166,7 +166,7 @@ Site ve uygulama bir sağlayıcının düğmesini, Supabase'te o sağlayıcı **
      - Authorized redirect URIs: `https://<PROJE>.supabase.co/auth/v1/callback`.
      - Client ID ve Client secret'ı Supabase'e (B-2) girin. Client ID'yi ayrıca GitHub → depo → Settings → Secrets and variables → Actions → **Variables** → `VITE_GOOGLE_WEB_CLIENT_ID` olarak ekleyin (Android derlemesi için; gizli değildir).
    - **iOS:**
-     - Bundle ID `tr.com.rango.app`, Team ID `VYVFYV3996`.
+     - Bundle ID `tr.com.rango.app`, Team ID `RB4H4UYU2R`.
      - Çıkan Client ID'yi iOS derlerken `VITE_GOOGLE_IOS_CLIENT_ID` olarak verin (Mac'te `.env.production.local` dosyasına ya da komut satırına).
    - **Android:**
      - Paket adı `tr.com.rango.app`.
@@ -174,7 +174,7 @@ Site ve uygulama bir sağlayıcının düğmesini, Supabase'te o sağlayıcı **
      - Yükleme anahtarının SHA-1 değeri için ikinci bir Android istemcisi oluşturun.
 
 **D) Supabase Edge Function gizli değerleri** (Edge Functions → Secrets). Supabase'te Apple'ı açmadan **önce** girin; adım adım [`APPLE-GIRIS-REHBERI.md`](APPLE-GIRIS-REHBERI.md) bölüm 5.2:
-- `APPLE_TEAM_ID` = `VYVFYV3996`
+- `APPLE_TEAM_ID` = `RB4H4UYU2R`
 - `APPLE_KEY_ID` = A'daki Key ID (büyük harflerle)
 - `APPLE_PRIVATE_KEY` = `.p8` dosyasının tüm içeriği (`-----BEGIN PRIVATE KEY-----` satırları dahil)
 - `APPLE_CLIENT_IDS` = `tr.com.rango.web,tr.com.rango.app`

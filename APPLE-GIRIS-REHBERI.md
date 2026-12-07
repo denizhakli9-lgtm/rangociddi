@@ -6,14 +6,14 @@ Bu rehber, sitede ve iPhone uygulamasında **Apple ile devam et** düğmesinin �
 
 ## 0. Başlamadan önce
 
-- **Hazır olsun:** Mac'iniz ve üzerinde proje klasörü (yoksa önce APP-STORE-REHBERI.md → Adım 2'nin 4. ve 5. maddeleri), Apple Developer ve Supabase giriş bilgileriniz, doğrulama kodları için iPhone'unuz, yedek yol için Chrome ya da Firefox. 1–3 ve 5. bölümleri tek oturumda yapın. iPhone testi yeni uygulama sürümünü ister; sürüm hazır değilse web testini yapıp iPhone testini sonraya bırakın.
+- **Hazır olsun:** Mac'iniz (Terminal ve Node.js; Node yoksa 5.1'de kurulur), Apple Developer ve Supabase giriş bilgileriniz, doğrulama kodları için iPhone'unuz, yedek yol için Chrome ya da Firefox. 1–3 ve 5. bölümleri tek oturumda yapın. iPhone testi yeni uygulama sürümünü ister; sürüm hazır değilse web testini yapıp iPhone testini sonraya bırakın.
 - **Kim yapabilir?** Apple Developer hesabında rolü **Account Holder** (hesap sahibi) ya da **Admin** olan kişi. Bireysel üyelikte hesap sahibi sizsiniz.
 - **Nereden?** https://developer.apple.com → sağ üstte **Account** → Apple hesabınızla giriş → **Program resources** bölümünde **Certificates, Identifiers & Profiles**. Giriş yaptıktan sonra doğrudan bağlantılar: [Identifiers](https://developer.apple.com/account/resources/identifiers/list), [Services IDs](https://developer.apple.com/account/resources/identifiers/list/serviceId), [Keys](https://developer.apple.com/account/resources/authkeys/list), [Services](https://developer.apple.com/account/resources/services/list).
-- **Doğru ekip mi?** Account sayfasındaki **Membership details** bölümünde **Team ID** `VYVFYV3996` olmalı; rolünüz de orada yazar. Başka bir Team ID görürseniz sağ üstte adınızın ya da ekip adının yanındaki menüden (varsa) doğru ekibi seçin; `VYVFYV3996` yoksa devam etmeyin. Sayfanın üstünde yeni bir sözleşmeyi kabul etmenizi isteyen bir uyarı görürseniz önce onu kabul edin (bunu yalnızca Account Holder yapabilir).
+- **Doğru ekip mi?** Account sayfasındaki **Membership details** bölümünde **Team ID** `RB4H4UYU2R` olmalı (Certificates, Identifiers & Profiles sayfalarında da sağ üstte ekip adının yanında yazar). Kayıt e-postasındaki **Enrollment ID** başka bir numaradır, Team ID değildir. Başka bir Team ID görürseniz sağ üstte adınızın yanındaki menüden (varsa) doğru ekibi seçin; `RB4H4UYU2R` yoksa devam etmeyin. **Identifiers** listesinde `tr.com.rango.app` görünüyorsa doğru ekiptesiniz (bir uygulama kimliği yalnızca tek bir ekipte bulunabilir). Sayfanın üstünde yeni bir sözleşmeyi kabul etmenizi isteyen bir uyarı görürseniz önce onu kabul edin (bunu yalnızca Account Holder yapabilir).
 - **Supabase'te doğru proje:** **rangociddi** (`lvpmtvixzfhyndfnyyvn`). Bu rehberdeki Supabase bağlantıları doğrudan bu projeyi açar. Eski Tokyo projesi **dating**'de hiçbir şeyi değiştirmeyin.
 - **Kısa sözlük:**
   - **App ID** (`tr.com.rango.app`): iPhone uygulamasının Apple'daki kimliği. **Services ID** (`tr.com.rango.web`): web sitesinin Apple'daki kimliği.
-  - **Anahtar (.p8):** Apple'a kim olduğunuzu kanıtlayan gizli dosya. **Key ID:** bu anahtarın 10 karakterlik adı. **Team ID** (`VYVFYV3996`): geliştirici hesabınızın numarası. Key ID ve Team ID gizli değildir.
+  - **Anahtar (.p8):** Apple'a kim olduğunuzu kanıtlayan gizli dosya. **Key ID:** bu anahtarın 10 karakterlik adı. **Team ID** (`RB4H4UYU2R`): geliştirici hesabınızın numarası. Key ID ve Team ID gizli değildir.
   - **Secret Key:** `.p8`'den üretilen, 6 ay geçerli gizli metin; yalnızca Supabase'teki Apple ayarına girer.
 - **3. bölümün sonunda elinizde olacaklar:** bir **Key ID** (ör. `ABC123DEFG`) ve İndirilenler klasöründe `AuthKey_ABC123DEFG.p8` adlı anahtar dosyası. 5. bölümde ikisini birden kullanacaksınız.
 - Ekranlarda **Sign In with Apple** ya da **Sign in with Apple** yazabilir; ikisi aynı şeydir.
@@ -31,7 +31,7 @@ Bu rehber, sitede ve iPhone uygulamasında **Apple ile devam et** düğmesinin �
 6. **Server-to-Server Notification Endpoint** kutusunu **boş bırakın**. Supabase bunu desteklemez; bu alan yalnızca Güney Kore'de yerleşik geliştiriciler için zorunludur.
 7. Penceredeki **Save** düğmesine basın (**OK** görürseniz ona).
 8. Sayfanın sağ üstündeki **Save** düğmesine basın. Hiçbir şeyi değiştirmediyseniz **Save** gri kalabilir; bu normaldir.
-9. **Modify App Capabilities** uyarısı çıkarsa **Confirm** düğmesine basın. Uyarı, uygulamayı imzalamak için kullanılan eski profillerin (provisioning profile) geçersiz olacağını söyler; bu normaldir. App Store'daki mevcut uygulama ve kullanıcılarınız etkilenmez; Xcode'da otomatik imzalama açık olduğu için sonraki derlemede yeni profil kendiliğinden alınır.
+9. **Modify App Capabilities** uyarısı çıkarsa **Confirm** düğmesine basın. Uyarı, uygulamayı imzalamak için kullanılan profillerin (provisioning profile; ör. **Profiles** listesindeki **Rango App Store**) geçersiz olacağını söyler; bu normaldir. Bu profil bundan sonra **Invalid** görünebilir; silmeyin. App Store'daki mevcut uygulama ve kullanıcılarınız etkilenmez. Yeni sürüm Xcode'da otomatik imzalamayla derlenir ve Xcode gereken profili kendisi alır.
 10. **Kontrol:** Sayfayı yenileyin. **Sign In with Apple** işaretli olmalı; yanındaki **Edit** (ya da **Configure**) düğmesine basınca **Enable as a primary App ID** seçili görünmeli. Pencereyi hiçbir şeyi değiştirmeden kapatın.
 
 **Yapmayın:** Bu kutunun işaretini ileride kaldırmayın; kaldırırsanız Apple bütün Sign in with Apple ayarlarını sıfırlar. Sağ üstteki **Remove** düğmesine basmayın; App ID'yi siler.
@@ -94,22 +94,25 @@ Bu bölüm e-posta sağlayıcınızın DNS ayarlarını (SPF/DKIM) gerektirir; g
 
 **Sıra önemli:** Supabase'te Apple'ı açtığınız an (5.4) sitede **Apple ile devam et** düğmesi herkese görünür. Önce 5.1–5.3'ü yapın. 5.4'ü, hemen ardından 6. bölümdeki web testini yapabileceğiniz bir zamanda yapın.
 
-**5.1 Mac'te Terminal'i hazırlayın** (5.1–5.4'ü aynı Terminal penceresinde, ara vermeden yapın). Mac, Terminal'in **Belgeler** ya da **İndirilenler** klasörüne erişmesi için izin isterse **İzin Ver**'e (ya da **Tamam**'a) basın.
+**5.1 Mac'te Terminal'i hazırlayın** (5.1–5.4'ü aynı Terminal penceresinde, ara vermeden yapın). Mac, Terminal'in **İndirilenler** klasörüne erişmesi için izin isterse **İzin Ver**'e (ya da **Tamam**'a) basın.
 1. Terminal'i açın (Spotlight → "Terminal").
-2. `node -v` yazıp Enter'a basın. `v22` ya da daha yeni bir sürüm görmelisiniz. `command not found` görürseniz https://nodejs.org adresinde **LTS** yazan sürümü **macOS Installer (.pkg)** olarak indirip kurun, Terminal'i kapatıp açın ve 5.1'e baştan başlayın.
-3. `cd ~/Documents/rangociddi` yazıp Enter'a basın. Projeyi başka bir yere indirdiyseniz `cd` yazın, bir boşluk bırakın, Finder'dan proje klasörünü Terminal penceresine sürükleyip bırakın ve Enter'a basın.
-4. `git pull` yazıp Enter'a basın. **Already up to date.** ya da değişen dosyaların listesi görünmelidir. İçinde **error**, **conflict** ya da **divergent** geçen bir mesaj çıkarsa hiçbir dosyayı silmeyin; mesajı geliştiricinize iletin ve Secret Key için 5.3'teki yedek yolu kullanın.
-5. **Kontrol:** `ls scripts/apple-client-secret.mjs` yazıp Enter'a basın. Ekranda `scripts/apple-client-secret.mjs` görünmeli. **No such file or directory** görürseniz yanlış klasördesiniz ya da `git pull` tamamlanmamıştır.
-6. `.p8` dosyası, adı değiştirilmeden (`AuthKey_….p8`), **İndirilenler** klasöründe olmalı. Başka yerdeyse oraya geçici olarak bir kopyasını koyun.
-7. `KEYID=` yazın, hemen ardından boşluk bırakmadan kendi Key ID'nizi Apple'da göründüğü gibi (büyük harflerle) yazıp Enter'a basın. Örnek: `KEYID=ABC123DEFG` (`ABC123DEFG` yerine kendi Key ID'niz). Ekranda bir şey yazmaz; bu normaldir.
-8. **Kontrol:** `ls ~/Downloads/AuthKey_$KEYID.p8` yazıp Enter'a basın. Dosyanın yolu (ör. `/Users/…/Downloads/AuthKey_ABC123DEFG.p8`) görünmeli. **No such file or directory** görürseniz Key ID'yi ya da dosyanın yerini düzeltin. Bu pencereyi 6. bölümdeki web testi bitene kadar kapatmayın; kapanırsa 5.1'i baştan yapın.
+2. `node -v` yazıp Enter'a basın. Bir sürüm numarası (ör. `v22.12.0`) görmelisiniz. `command not found` görürseniz https://nodejs.org adresinde **LTS** yazan sürümü **macOS Installer (.pkg)** olarak indirip kurun, Terminal'i kapatıp açın ve 5.1'e baştan başlayın.
+3. `cd ~/Downloads` yazıp Enter'a basın.
+4. Anahtar üreten küçük betiği indirin. Şu satırı olduğu gibi yapıştırıp Enter'a basın; başarılı olursa ekranda **hiçbir şey yazmaz**:
+   ```bash
+   curl -fsSLO https://raw.githubusercontent.com/denizhakli9-lgtm/rangociddi/main/scripts/apple-client-secret.mjs
+   ```
+   Bu, projedeki tek bir dosyayı (`apple-client-secret.mjs`) İndirilenler'e indirir; proje klasörüne ve `git`'e gerek kalmaz. **curl:** ile başlayan bir hata çıkarsa internet bağlantınızı kontrol edip satırı tekrar yapıştırın.
+5. `.p8` dosyası, adı değiştirilmeden (`AuthKey_….p8`), **İndirilenler** klasöründe olmalı. Başka yerdeyse oraya geçici olarak bir kopyasını koyun.
+6. `KEYID=` yazın, hemen ardından boşluk bırakmadan kendi Key ID'nizi Apple'da göründüğü gibi (büyük harflerle) yazıp Enter'a basın. Örnek: `KEYID=ABC123DEFG` (`ABC123DEFG` yerine kendi Key ID'niz). Ekranda bir şey yazmaz; bu normaldir.
+7. **Kontrol:** `ls apple-client-secret.mjs AuthKey_$KEYID.p8` yazıp Enter'a basın. İki dosya adı da görünmeli. Biri için **No such file or directory** yazarsa onu düzeltin: betik için 4. adımı tekrarlayın; `.p8` için Key ID'yi ya da dosyanın yerini düzeltin. Bu pencereyi 6. bölümdeki web testi bitene kadar kapatmayın; kapanırsa 5.1'i baştan yapın.
 
 **5.2 Supabase Edge Function gizli değerleri** ([Edge Functions → Secrets](https://supabase.com/dashboard/project/lvpmtvixzfhyndfnyyvn/functions/secrets))
 - **Add or replace secrets** bölümünde **Name** kutusuna (bazı ekranlarda **Key**) tablodaki adı, **Value** kutusuna değeri yazın. Sonraki satır için **Add another**'a basın. `APPLE_PRIVATE_KEY`'i en sona bırakın.
 
 | Name | Value |
 |---|---|
-| `APPLE_TEAM_ID` | `VYVFYV3996` |
+| `APPLE_TEAM_ID` | `RB4H4UYU2R` |
 | `APPLE_KEY_ID` | 3. bölümdeki Key ID (Apple'da göründüğü gibi, büyük harflerle) |
 | `APPLE_CLIENT_IDS` | `tr.com.rango.web,tr.com.rango.app` (boşluksuz) |
 | `APPLE_PRIVATE_KEY` | `.p8` dosyasının tüm içeriği (`-----BEGIN PRIVATE KEY-----` ve `-----END PRIVATE KEY-----` satırları dahil) |
@@ -122,14 +125,14 @@ Bu bölüm e-posta sağlayıcınızın DNS ayarlarını (SPF/DKIM) gerektirir; g
 **5.3 Supabase için Secret Key üretin.** Terminal'e şu satırı olduğu gibi yapıştırıp Enter'a basın:
 
 ```bash
-node scripts/apple-client-secret.mjs --team VYVFYV3996 --key $KEYID --client tr.com.rango.web --p8 ~/Downloads/AuthKey_$KEYID.p8 | tr -d '\n' | pbcopy
+node apple-client-secret.mjs --team RB4H4UYU2R --key $KEYID --client tr.com.rango.web --p8 ~/Downloads/AuthKey_$KEYID.p8 | tr -d '\n' | pbcopy
 ```
 
 - **Ne görmelisiniz:** Yalnızca `Geçerlilik: 2027-06-05 tarihine kadar. Bu tarihten önce yeniden üretin.` gibi bir satır. Tarih, komutu çalıştırdığınız günden 180 gün sonrasıdır; kayıt notunuza yazın. Anahtar ekrana yazılmaz, panoya kopyalanır; 5.4'te yapıştırana kadar başka bir şey kopyalamayın.
 - **Hata görürseniz:** Bu satır yerine hata çıkarsa Supabase'e hiçbir şey yapıştırmayın (7. bölüm).
 - **`--client` değerini değiştirmeyin:** uygulama kimliğiyle üretilen anahtar web girişini bozar.
-- **Yedek yol** (yalnızca `git pull` hata verirse ya da 5.1–5.3 iki denemede de çalışmazsa):
-  - **Secret Key:** Chrome ya da Firefox'ta (Safari'de çalışmaz) https://supabase.com/docs/guides/auth/social-sign-in/auth-apple sayfasındaki anahtar üretme aracını bulun (**Account ID**, **Service ID** ve **Key ID** kutuları olan bölüm). **Account ID** = `VYVFYV3996`, **Service ID** = `tr.com.rango.web`, **Key ID** = kendi Key ID'niz; dosya olarak `AuthKey_….p8`'i seçin → **Generate Secret Key** → çıkan metni kopyalayıp 5.4'e yapıştırın. Araç dosyayı bilgisayarınızdan dışarı göndermez. Son geçerlilik tarihi bugünden 180 gün sonradır.
+- **Yedek yol** (yalnızca 5.1–5.3 iki denemede de çalışmazsa):
+  - **Secret Key:** Chrome ya da Firefox'ta (Safari'de çalışmaz) https://supabase.com/docs/guides/auth/social-sign-in/auth-apple sayfasındaki anahtar üretme aracını bulun (**Account ID**, **Service ID** ve **Key ID** kutuları olan bölüm). **Account ID** = `RB4H4UYU2R`, **Service ID** = `tr.com.rango.web`, **Key ID** = kendi Key ID'niz; dosya olarak `AuthKey_….p8`'i seçin → **Generate Secret Key** → çıkan metni kopyalayıp 5.4'e yapıştırın. Araç dosyayı bilgisayarınızdan dışarı göndermez. Son geçerlilik tarihi bugünden 180 gün sonradır.
   - **5.2'deki `APPLE_PRIVATE_KEY` için:** Finder'da `.p8` dosyasına sağ tıklayın → **Birlikte Aç → TextEdit** → **Cmd+A**, **Cmd+C** → pencereyi **kaydetmeden** kapatın. Bu sırada ekran paylaşımı ya da ekran kaydı açık olmasın.
 
 **5.4 Supabase'te Apple'ı açın** ([Authentication → Sign In / Providers](https://supabase.com/dashboard/project/lvpmtvixzfhyndfnyyvn/auth/providers) → **Auth Providers** listesinde **Apple**)
@@ -165,7 +168,7 @@ Düğme yalnızca Supabase'te **Enable Sign in with Apple** açıkken görünür
    select client_id, created_at from private.apple_refresh_tokens order by created_at desc limit 3;
    ```
    En üstteki satırda `client_id` **tr.com.rango.web** olmalı ve `created_at` birkaç dakika öncesini göstermeli (saat UTC'dir; Türkiye saatinden 3 saat geridir). Yoksa **Edge Functions → apple-token → Logs** sayfasına bakın: `is missing` geçen bir satır varsa 5.2'de bir ad eksik ya da yanlış yazılmıştır. 5.2'yi aynı adlarla tekrarlayın (Supabase üzerine yazmak için onay ister), sitede **Çıkış yap**'a basıp Apple ile yeniden girin ve sorguyu tekrarlayın. Yine yoksa geliştiricinize bildirin (web'de silinen hesapların Apple yetkisi bu durumda iptal edilemez).
-5. **Temizlik:** `.p8` dosyasının bir kopyasını yalnızca sizin erişebildiğiniz bir yere koyun (ör. şifre yöneticinizde dosya eki ya da kilitli bir USB bellek). Sonra İndirilenler'deki kopyayı silip Çöp Sepeti'ni boşaltın ve Terminal'i kapatın. Test o gün başarılı olmasa da gün sonunda bunu yapın.
+5. **Temizlik:** `.p8` dosyasının bir kopyasını yalnızca sizin erişebildiğiniz bir yere koyun (ör. şifre yöneticinizde dosya eki ya da kilitli bir USB bellek). Sonra İndirilenler'deki kopyayı silip Çöp Sepeti'ni boşaltın ve Terminal'i kapatın. İndirilenler'deki `apple-client-secret.mjs` gizli bilgi içermez; silebilirsiniz. Test o gün başarılı olmasa da gün sonunda bunu yapın.
 
 **iPhone uygulaması** (APP-STORE-REHBERI.md'deki "Yeni sürüm" adımlarıyla yeni derleme yapıldıktan sonra; Xcode **Signing & Capabilities** listesinde **Sign in with Apple** görünmeli):
 1. Uygulamada işletme hesabınızla girişliyseniz önce **Çıkış yap**'a basın. iPhone her zaman telefonda açık olan Apple hesabını kullanır; web'de aynı Apple hesabını kullandıysanız oradaki deneme hesabına girersiniz, bu normaldir.
@@ -192,9 +195,9 @@ Düğme yalnızca Supabase'te **Enable Sign in with Apple** açıkken görünür
 | **Primary App ID** listesinde `tr.com.rango.app` yok | 1. bölüm kaydedilmedi ya da **Enable as a primary App ID** seçilmedi | 1. bölümü tamamlayın (sağ üstte **Save** → **Confirm**). |
 | `.p8` dosyasını bulamıyorsunuz (**Download** gri ve dosya İndirilenler'de ya da yedekte yok) | Dosya yalnızca bir kez indirilir. **Download**'un gri olması tek başına sorun değildir; dosya Mac'te duruyorsa yeni anahtar açmayın. | Yeni anahtar oluşturun (3. bölüm) ve yeni Key ID'yi not edin. 5.1–5.4'ü yeni Key ID ile tekrarlayın (5.2'de `APPLE_KEY_ID` ve `APPLE_PRIVATE_KEY` adlarını aynen yazın, **Replace secret** ile onaylayın). 6. bölümdeki web testini yapın. **Yalnızca test başarılıysa** eski anahtarı iptal edin: **Keys** listesinde **Key ID**'si **eski** Key ID'nizle harfi harfine aynı olan ve hizmet olarak **Sign in with Apple** yazan anahtarı açıp **Revoke**'a basın. Yeni anahtarı ya da başka hizmetlerin anahtarlarını iptal etmeyin; iptal geri alınamaz. Apple yeni anahtara izin vermezse (en fazla 2) hiçbir şeyi iptal etmeden geliştiricinize yazın. |
 | `.p8` dosyası ya da Secret Key sızdı (sohbete, e-postaya, ekran görüntüsüne ya da proje klasörüne girdi) | Bunlarla başkası sizin adınıza Apple'a istek imzalayabilir | Aynı gün bir üstteki satırı uygulayın (yeni anahtar → 5.1–5.4 → web testi → eskisini **Revoke**). Üretilmiş bir Secret Key tek başına iptal edilemez; ancak imzalandığı anahtar iptal edilince geçersiz olur. |
-| Terminal'de **Cannot find module**, **no such file or directory**, **Eksik parametre**, **command not found: node** ya da **Operation not permitted** | Proje klasöründe değilsiniz ya da klasör eski; `.p8` İndirilenler'de değil; `KEYID` yanlış ya da Terminal kapandığı için silindi; komut eksik yapıştırıldı; Node kurulu değil; Mac'in izin penceresinde **İzin Verme**'ye basıldı | 5.1'i baştan sırayla yapın ve komutu eksiksiz yapıştırın. **Operation not permitted** için: **Sistem Ayarları → Gizlilik ve Güvenlik → Dosyalar ve Klasörler** → **Terminal** altında **İndirilenler Klasörü** ve **Belgeler Klasörü**'nü açın, Terminal'i kapatıp açın. |
+| Terminal'de **Cannot find module**, **no such file or directory**, **Eksik parametre**, **command not found: node** ya da **Operation not permitted** | Terminal İndirilenler klasöründe değil (5.1'in 3. adımı) ya da betik inmedi (5.1'in 4. adımı); `.p8` İndirilenler'de değil; `KEYID` yanlış ya da Terminal kapandığı için silindi; komut eksik yapıştırıldı; Node kurulu değil; Mac'in izin penceresinde **İzin Verme**'ye basıldı | 5.1'i baştan sırayla yapın ve komutu eksiksiz yapıştırın. **Operation not permitted** için: **Sistem Ayarları → Gizlilik ve Güvenlik → Dosyalar ve Klasörler** → **Terminal** altında **İndirilenler Klasörü** ve **Belgeler Klasörü**'nü açın, Terminal'i kapatıp açın. |
 | iPhone'da Apple penceresi açılmıyor ya da hemen hata veriyor | Uygulamada ya da App ID'de Sign in with Apple yetkisi eksik olabilir | Xcode **Signing & Capabilities**'te **Sign in with Apple** var mı ve 1. bölüm kaydedildi mi bakın; sonra yeniden derleyin. |
 | Test sırasında **Bu e-posta adresiyle kayıtlı bir Rango hesabı var…** ya da **Google ve Apple ile giriş yalnızca müşteri hesaplarında kullanılabilir** | Kurulum hatası değil: Rango'da kayıtlı bir e-postayı paylaştınız (ikincisinde işletme ya da yönetici e-postanızı) | Rango'yu Apple listesinden kaldırıp **E-postamı Gizle** ile yeniden deneyin (6. bölüm, web 2. adım). |
-| **Sign Up Not Completed** (bazen ardından bir bağlantı sorunu uyarısı) | Çoğunlukla Apple'ın kendi sunucularından kaynaklanır; Kasım 2026'da özellikle ilk kez kaydolan iPhone kullanıcılarında sık bildirildi | Ayarları değiştirmeyin. Birkaç saat sonra tekrar deneyin; bir de **E-postamı Paylaş** seçeneğiyle deneyin. Düzelmezse tarih ve saati, iOS sürümünü (**Ayarlar → Genel → Hakkında**), Team ID `VYVFYV3996` ve App ID `tr.com.rango.app`'i (hata web'deyse Services ID `tr.com.rango.web`'i) geliştiricinize iletin. |
+| **Sign Up Not Completed** (bazen ardından bir bağlantı sorunu uyarısı) | Çoğunlukla Apple'ın kendi sunucularından kaynaklanır; Kasım 2026'da özellikle ilk kez kaydolan iPhone kullanıcılarında sık bildirildi | Ayarları değiştirmeyin. Birkaç saat sonra tekrar deneyin; bir de **E-postamı Paylaş** seçeneğiyle deneyin. Düzelmezse tarih ve saati, iOS sürümünü (**Ayarlar → Genel → Hakkında**), Team ID `RB4H4UYU2R` ve App ID `tr.com.rango.app`'i (hata web'deyse Services ID `tr.com.rango.web`'i) geliştiricinize iletin. |
 
 **Takılırsanız:** Geliştiricinize hangi bölüm ve adımda olduğunuzu, ekrandaki hata metnini (yazıyla ya da gizli değer içermeyen bir ekran görüntüsüyle), saati ve kullandığınız cihazı/tarayıcıyı gönderin. `.p8` dosyasını, içeriğini ya da Secret Key'i asla göndermeyin.

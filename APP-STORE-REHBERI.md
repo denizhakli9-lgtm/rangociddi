@@ -21,9 +21,10 @@ Bu sürüm **yeni bir derleme ister**, çünkü uygulamaya yerel giriş eklentis
 1. `YAYINLAMA-REHBERI.md` → "Kampanyalar, hizmet kategorileri, ödeme sonrası mesajlaşma, Google/Apple ile giriş (7 Aralık 2026)" bölümündeki veritabanı, Edge Function ve **Apple, Google, Supabase panel ayarlarını** tamamla.
 2. Mac'te:
    ```bash
-   git pull && npm ci
+   git stash -u && git pull && npm ci
    VITE_GOOGLE_IOS_CLIENT_ID=<Google iOS istemci kimliği> IOS_BUILD_NUMBER=<öncekinden büyük> npm run ios
    ```
+   `git stash -u`, önceki derlemede `npm run ios`'un ve Xcode'un değiştirdiği ya da oluşturduğu dosyaları kenara alır (silmez); `npm run ios` gerekenleri yeniden oluşturur. Bu olmadan `git pull` "Your local changes … would be overwritten" hatası verebilir. `<…>` yazan yerlere açılı parantezler olmadan gerçek değeri yazın (ör. `IOS_BUILD_NUMBER=4`).
    `npm run ios`, `Info.plist` içine Google URL şemasını yazar, `App.entitlements` dosyasını bağlar ve eklentiyi Swift Package Manager ile ekler.
 3. Xcode → App target → **Signing & Capabilities**: listede **Sign in with Apple** görünmeli. Görünmüyorsa "+ Capability" ile ekle.
 4. Gerçek iPhone'da dene:
@@ -71,7 +72,7 @@ New in this version:
 2. iPhone'a App Store'dan **Apple Developer** uygulamasını kur → **Account → Enroll Now**.
 3. Kimlik doğrulaması (TC kimlik kartı olmazsa pasaport), açık adres, ödeme.
 4. 24 saatte "Welcome" e-postası gelmezse: https://developer.apple.com/contact/ (Enrollment ID ile).
-5. Onay gelince https://developer.apple.com/account adresinden **Team ID**'ni not et (10 karakter). Bu gizli bir bilgi değil. Rango'nunki `VYVFYV3996`; projeye işlendi.
+5. Onay gelince https://developer.apple.com/account adresinden **Team ID**'ni not et (10 karakter). Bu gizli bir bilgi değil. Rango'nunki `RB4H4UYU2R`; projeye işlendi. Kayıt e-postasındaki **Enrollment ID** başka bir numaradır, Team ID değildir.
 
 ---
 
@@ -152,7 +153,7 @@ npm ci
 npm run ios
 ```
 Bu komut siteyi derler; `ios/` projesini hazırlar (simge, açılış ekranı, izin metinleri, gizlilik bildirimi, sürüm) ve Xcode'u açar.
-Rango'nun Team ID'si (`VYVFYV3996`) projeye işlendi; ayrıca yazman gerekmez. Xcode'da **App** projesi → **App** hedefi →
+Rango'nun Team ID'si (`RB4H4UYU2R`) projeye işlendi; ayrıca yazman gerekmez. Xcode'da **App** projesi → **App** hedefi →
 **Signing & Capabilities** altında "Automatically manage signing" işaretli ve **Team** Apple hesabın olmalı; Xcode bir kez
 Apple hesabınla giriş yapmanı isteyebilir (Xcode → Settings → Accounts). Bundle Identifier `tr.com.rango.app` olmalı, **değiştirme**.
 

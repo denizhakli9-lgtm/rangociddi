@@ -326,7 +326,21 @@ SELECT set_config('request.jwt.claims', jsonb_set(current_setting('request.jwt.c
 SELECT t.err($$SELECT public.begin_identity_link('google')$$, 'VEYRA_EMAIL_PROOF_REQUIRED', 'eski e-posta kodu yetmez');
 -- Fresh e-mail code (verifyOtp → amr otp): allowed.
 SELECT set_config('request.jwt.claims', jsonb_set(current_setting('request.jwt.claims')::jsonb, '{amr}',
-  jsonb_build_array(jsonb_build_object('method', 'otp', 'timestamp', extract(epoch FROM now())::bigint)))::text, false);
+  jsonb_build_array(jsonb_build_object('method', 'otp', 'timestamp', floor(extract(epoch FROM now()))::bigint)))::text, false);
+-- E-mail changed after the code: the old proof does not count, and existing intents are void.
+SELECT public.begin_identity_link('google');
+RESET ROLE;
+UPDATE auth.users SET email = 'baska@example.com' WHERE id = '00000000-0000-0000-0000-0000000000c1';
+SELECT t.ok(NOT EXISTS (SELECT 1 FROM private.identity_link_intents WHERE user_id = '00000000-0000-0000-0000-0000000000c1'),
+  'e-posta değişince bekleyen bağlama izni silinir');
+SET ROLE authenticated;
+SELECT t.err($$SELECT public.begin_identity_link('google')$$, 'VEYRA_EMAIL_PROOF_REQUIRED', 'eski adres için alınan kod yeni adreste geçmez');
+RESET ROLE;
+UPDATE auth.users SET email = 'cust1@example.com' WHERE id = '00000000-0000-0000-0000-0000000000c1';
+SELECT pg_sleep(1.1);
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claims', jsonb_set(current_setting('request.jwt.claims')::jsonb, '{amr}',
+  jsonb_build_array(jsonb_build_object('method', 'otp', 'timestamp', ceil(extract(epoch FROM now()))::bigint + 1)))::text, false);
 SELECT public.begin_identity_link('google');
 RESET ROLE;
 INSERT INTO auth.identities (provider_id, user_id, identity_data, provider) VALUES ('google-sub-c1', '00000000-0000-0000-0000-0000000000c1', '{"email":"cust1@example.com"}', 'google');

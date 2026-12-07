@@ -29,6 +29,8 @@
 
   Geri alma:
     DROP TRIGGER identities_guard_social_link ON auth.identities;
+    DROP TRIGGER users_track_email_change ON auth.users;
+    DROP FUNCTION private.track_auth_email_change(); DROP TABLE private.auth_email_changes;
     DROP TRIGGER profiles_erase_apple_token ON public.profiles;
     DROP FUNCTION public.begin_identity_link(text), private.begin_identity_link(text),
       private.guard_social_identity_link(), private.erase_apple_token(),
@@ -68,13 +70,40 @@ CREATE TABLE IF NOT EXISTS private.identity_link_intents (
   expires_at timestamptz NOT NULL,
   PRIMARY KEY (user_id, provider)
 );
+-- The address that was proven: an intent is void once the account's e-mail is something else.
+ALTER TABLE private.identity_link_intents ADD COLUMN IF NOT EXISTS email text;
 REVOKE ALL ON private.identity_link_intents FROM PUBLIC, anon, authenticated;
+
+-- Last e-mail change per account. With "Confirm email" off an address change is applied at once, so a code
+-- proven for the OLD address must not open a link window for the NEW one.
+CREATE TABLE IF NOT EXISTS private.auth_email_changes (
+  user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  changed_at timestamptz NOT NULL
+);
+REVOKE ALL ON private.auth_email_changes FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION private.track_auth_email_change()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = private, public AS $$
+BEGIN
+  INSERT INTO private.auth_email_changes (user_id, changed_at) VALUES (NEW.id, now())
+  ON CONFLICT (user_id) DO UPDATE SET changed_at = EXCLUDED.changed_at;
+  DELETE FROM private.identity_link_intents WHERE user_id = NEW.id;
+  RETURN NULL;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION private.track_auth_email_change() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS users_track_email_change ON auth.users;
+CREATE TRIGGER users_track_email_change AFTER UPDATE OF email ON auth.users
+  FOR EACH ROW WHEN (lower(OLD.email) IS DISTINCT FROM lower(NEW.email))
+  EXECUTE FUNCTION private.track_auth_email_change();
 
 -- The signed-in owner of a password account announces "I am about to link my Google/Apple account".
 CREATE OR REPLACE FUNCTION private.begin_identity_link(p_provider text)
 RETURNS timestamptz LANGUAGE plpgsql SECURITY DEFINER SET search_path = private, public AS $$
 DECLARE
   v_expires timestamptz := now() + interval '10 minutes';
+  v_email text;
+  v_changed timestamptz;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'VEYRA_AUTH_REQUIRED'; END IF;
   PERFORM private.assert_active_member();
@@ -89,11 +118,16 @@ BEGIN
     WHERE a ->> 'method' IN ('otp', 'magiclink', 'recovery', 'invite', 'email/signup', 'email_change')
       AND (a ->> 'timestamp') ~ '^[0-9]+$'
       AND to_timestamp((a ->> 'timestamp')::bigint) > now() - interval '10 minutes'
+      -- ...and the code was for the CURRENT address (made after its last change).
+      AND to_timestamp((a ->> 'timestamp')::bigint) > coalesce(
+            (SELECT ec.changed_at FROM private.auth_email_changes ec WHERE ec.user_id = auth.uid()), '-infinity')
   ) THEN
     RAISE EXCEPTION 'VEYRA_EMAIL_PROOF_REQUIRED';
   END IF;
-  INSERT INTO identity_link_intents (user_id, provider, expires_at) VALUES (auth.uid(), p_provider, v_expires)
-  ON CONFLICT (user_id, provider) DO UPDATE SET expires_at = EXCLUDED.expires_at;
+  SELECT lower(u.email) INTO v_email FROM auth.users u WHERE u.id = auth.uid();
+  IF coalesce(v_email, '') = '' THEN RAISE EXCEPTION 'VEYRA_EMAIL_PROOF_REQUIRED'; END IF;
+  INSERT INTO identity_link_intents (user_id, provider, expires_at, email) VALUES (auth.uid(), p_provider, v_expires, v_email)
+  ON CONFLICT (user_id, provider) DO UPDATE SET expires_at = EXCLUDED.expires_at, email = EXCLUDED.email;
   RETURN v_expires;
 END;
 $$;
@@ -121,6 +155,7 @@ BEGIN
     -- One intent, used once.
     DELETE FROM private.identity_link_intents
     WHERE user_id = NEW.user_id AND provider = NEW.provider AND expires_at > now()
+      AND email = (SELECT lower(u.email) FROM auth.users u WHERE u.id = NEW.user_id)
     RETURNING true INTO v_intent;
     IF v_intent THEN RETURN NEW; END IF;
   END IF;

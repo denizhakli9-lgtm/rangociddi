@@ -64,7 +64,7 @@ Dört yeni özellik. Canlıdaki iOS sürümünün (eski uygulama paketi) kulland
 - İlk girişte ek form olmadan müşteri hesabı açılır. Sonraki girişlerde aynı hesaba girilir. Bu hesaplar yalnızca müşteri yetkisi alır.
 - Apple "E-postamı gizle" (`…@privaterelay.appleid.com`) desteklenir.
 - Kimlik sunucuda doğrulanır: Supabase, Google ve Apple kimlik jetonunun imzasını ve nonce değerini kontrol eder.
-- **Aynı e-postayla bir Rango hesabı varsa** hesap sessizce birleştirilmez; veritabanı reddeder (`VEYRA_IDENTITY_LINK_REQUIRED`). Müşterinin e-postasına tek kullanımlık bir **doğrulama kodu** gönderilir. Kod girilince Google/Apple hesabı mevcut hesaba bağlanır (Profil → **Bağlı hesaplar**'dan da yapılabilir). Bağlama izni 10 dakika geçerli ve tek kullanımlıktır. Şifreyi bilmek yetmez: e-posta onayı kapalı olduğundan şifreyi başkasının e-postasıyla hesap açan biri de bilebilir; veritabanı, son 10 dakikada e-posta koduyla açılmış oturum ister (`VEYRA_EMAIL_PROOF_REQUIRED`). Böylece mevcut randevular kaybolmaz ve kimse başkasının e-postasını kullanarak Google/Apple girişini ele geçiremez.
+- **Aynı e-postayla bir Rango hesabı varsa** hesap sessizce birleştirilmez; veritabanı reddeder (`VEYRA_IDENTITY_LINK_REQUIRED`). Müşterinin e-postasına tek kullanımlık bir **doğrulama kodu** gönderilir. Kod girilince Google/Apple hesabı mevcut hesaba bağlanır (Profil → **Bağlı hesaplar**'dan da yapılabilir). Bağlama izni 10 dakika geçerli, tek kullanımlıktır ve doğrulanan e-posta adresine bağlıdır; hesabın e-postası değişirse iptal olur. Şifreyi bilmek yetmez: e-posta onayı kapalı olduğundan şifreyi başkasının e-postasıyla hesap açan biri de bilebilir; veritabanı, son 10 dakikada e-posta koduyla açılmış oturum ister (`VEYRA_EMAIL_PROOF_REQUIRED`). Böylece mevcut randevular kaybolmaz ve kimse başkasının e-postasını kullanarak Google/Apple girişini ele geçiremez.
 - Randevu sırasında girişe yönlendirilen müşteri aynı işletmeye, hizmete ve adıma döner.
 - Apple ile açılmış hesap silindiğinde Apple yetkisi de iptal edilir (App Store kuralı 5.1.1(v)).
 
@@ -91,6 +91,7 @@ select to_regclass('public.service_categories') is not null as kategoriler,
        to_regclass('public.campaigns') is not null as kampanyalar,
        to_regclass('public.appointment_conversations') is not null as sohbetler,
        exists (select 1 from pg_trigger where tgname = 'identities_guard_social_link') as sosyal_giris_korumasi,
+       exists (select 1 from pg_trigger where tgname = 'users_track_email_change') as eposta_degisikligi_takibi,
        exists (select 1 from pg_trigger where tgname = 'payments_open_conversation') as odeme_sohbet_tetikleyici;
 ```
 

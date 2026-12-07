@@ -151,7 +151,7 @@ Bu ayarlar tamamlanmadan site ve uygulama düğmeleri **göstermez**. Uygulama h
    <p>Hesabınızı doğrulamak için bu kodu girin: <strong>{{ .Token }}</strong></p>
    <p>Kod kısa süre geçerlidir. Bu isteği siz yapmadıysanız bu e-postayı yok sayın.</p>
    ```
-   Konu: `Rango doğrulama kodu`. **Authentication → Rate Limits** bölümündeki e-posta gönderim sınırının düşük olmadığını kontrol edin. Supabase'in yerleşik e-postası saatte yalnızca birkaç ileti gönderir; özel SMTP (aşağıda A-4) bu sınırı kaldırır.
+   Konu: `Rango doğrulama kodu`. **Sign In / Providers → Email** altında kod uzunluğu (Email OTP Length) 6–8, geçerlilik süresi (Email OTP Expiration) yaklaşık 600 saniye olmalı. **Authentication → Rate Limits** bölümündeki e-posta gönderim sınırının düşük olmadığını kontrol edin. Supabase'in yerleşik e-postası saatte yalnızca birkaç ileti gönderir; özel SMTP (aşağıda A-4) bu sınırı kaldırır.
 4. **Sign In / Providers** sayfasının üstündeki genel ayarlarda **Allow manual linking: açık** (Profil → Bağlı hesaplar ve güvenli hesap bağlama bunu kullanır).
 5. **Confirm email** bugünkü gibi **kapalı** kalabilir. Veritabanındaki `identities_guard_social_link` tetikleyicisi, aynı e-postalı mevcut hesaba izinsiz bağlamayı engeller.
 6. **URL Configuration → Redirect URLs:** `https://rango.com.tr/giris` zaten var. Site `www` ile de açılıyorsa `https://www.rango.com.tr/giris` ekleyin. Test sunucusu varsa onun `/giris` adresini de ekleyin.
@@ -187,6 +187,8 @@ Bunlar hesap silindiğinde Apple yetkisini iptal etmek için gereklidir (App Sto
 - **Android'de yalnızca Google** sunulur. Apple'ın Android için yerel girişi yok; Apple hesabıyla kayıt olan müşteri Android'de "Şifremi unuttum" ile şifre belirleyip girebilir.
 - **Web'de** Apple yetkisinin iptali, yalnızca Supabase Apple'ın yenileme anahtarını döndürdüğünde yapılabilir. iOS'ta her zaman yapılır.
 - Google ve Apple ile kaydolan müşterinin telefonu kayıtlı değildir. Kapora ödemesinden önce ödeme ekranı ad ve telefonu aynı sayfada ister (ayrı bir form açılmaz).
+
+**Bilinen risk (e-posta onayı kapalı olduğu için, sosyal girişten bağımsız):** Biri başkasının e-postasıyla önceden şifreli hesap açtıysa, gerçek sahip e-posta koduyla doğrulayıp Google/Apple hesabını bağladıktan sonra da o şifre çalışmaya devam eder. Gerçek sahip **Şifremi unuttum** ile şifreyi değiştirerek bunu kapatabilir. Kalıcı çözüm, müşteri hesaplarında e-posta onayını açmaktır; telefonla kayıt olan işletme hesapları nedeniyle bu ayrı bir çalışma gerektirir.
 
 ### Yayından sonra test edin
 

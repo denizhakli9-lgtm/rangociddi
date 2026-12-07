@@ -35,13 +35,18 @@ export function ProfileLoadError() {
   );
 }
 
-export function RequireAuth({ roles, children }: { roles?: Role[]; children: ReactNode }) {
+/**
+ * allowGuest: signed-out visitors see the page too (the page asks them to sign in at the step that needs an
+ * account, e.g. the booking wizard's confirm step). Signed-in users still need one of `roles`.
+ */
+export function RequireAuth({ roles, allowGuest = false, children }: { roles?: Role[]; allowGuest?: boolean; children: ReactNode }) {
   const { session, profile, loading, signOut } = useAuth();
   const location = useLocation();
 
   // Never unmount a page that is already showing because of a background auth event.
   if (loading && !profile) return <PageLoader />;
   if (session && !profile) return <ProfileLoadError />;
+  if (!session && allowGuest) return <>{children}</>;
   if (!session) return <Navigate to={`/giris?sonra=${encodeURIComponent(location.pathname + location.search)}`} replace />;
   if (profile?.is_suspended) {
     const supportEmail = filled(COMPANY.email) && !isPlaceholder(COMPANY.email) ? COMPANY.email : null;

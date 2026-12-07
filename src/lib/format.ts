@@ -132,9 +132,15 @@ export function slugify(text: string): string {
  */
 export function depositFor(price: number, type: 'percentage' | 'fixed', value: number): number {
   const cents = toKurus(price);
+  if (cents <= 0) return 0;
+  let deposit: number;
   if (type === 'percentage') {
     const bp = Math.round(Number(value) * 100);
-    return Math.round((cents * bp) / 10000) / 100;
+    deposit = Math.round((cents * bp) / 10000);
+  } else {
+    deposit = Math.min(toKurus(value), cents);
   }
-  return Math.min(toKurus(value), cents) / 100;
+  // Same as private.deposit_for: PayTR takes at least 1 TL, so 0.01–0.99 becomes 1 TL (or nothing under 1 TL).
+  if (deposit > 0 && deposit < 100) deposit = cents >= 100 ? 100 : 0;
+  return deposit / 100;
 }

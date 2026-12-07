@@ -1,0 +1,305 @@
+-- Feature tests for campaigns, service categories, post-payment chat and social login.
+-- Run as postgres on a fresh DB with all migrations: psql -v ON_ERROR_STOP=1 -f 10_features_test.sql
+\set QUIET on
+SET client_min_messages = warning;
+
+CREATE SCHEMA t;
+GRANT USAGE ON SCHEMA t TO anon, authenticated, service_role;
+CREATE FUNCTION t.login(p uuid) RETURNS void LANGUAGE sql AS $$
+  SELECT set_config('request.jwt.claims', CASE WHEN p IS NULL THEN '{"role":"anon"}'
+    ELSE json_build_object('sub', p, 'role', 'authenticated', 'is_anonymous', false)::text END, false); $$;
+CREATE FUNCTION t.ok(c boolean, msg text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN IF c IS NOT TRUE THEN RAISE EXCEPTION 'ASSERT FAILED: %', msg; END IF; RAISE NOTICE 'ok: %', msg; END $$;
+CREATE FUNCTION t.err(q text, code text, msg text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  BEGIN EXECUTE q;
+  EXCEPTION WHEN others THEN
+    IF SQLERRM LIKE '%' || code || '%' THEN RAISE NOTICE 'ok: % (%)', msg, SQLERRM; RETURN; END IF;
+    RAISE EXCEPTION 'ASSERT FAILED: % expected % got %', msg, code, SQLERRM;
+  END;
+  RAISE EXCEPTION 'ASSERT FAILED: % expected error %', msg, code;
+END $$;
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA t TO anon, authenticated, service_role;
+SET client_min_messages = notice;
+
+-- ---------------------------------------------------------------- seed
+INSERT INTO auth.users (id, email, raw_user_meta_data, raw_app_meta_data, email_confirmed_at) VALUES
+ ('00000000-0000-0000-0000-0000000000a1', 'owner@example.com', '{"account_type":"business","full_name":"Salon Sahibi","phone":"05321112233"}', '{"provider":"email"}', now()),
+ ('00000000-0000-0000-0000-0000000000a2', 'owner2@example.com', '{"account_type":"business","full_name":"Diğer Sahip"}', '{"provider":"email"}', now()),
+ ('00000000-0000-0000-0000-0000000000c1', 'cust1@example.com', '{"account_type":"customer","full_name":"Ayşe Müşteri","phone":"05329998877"}', '{"provider":"email"}', now()),
+ ('00000000-0000-0000-0000-0000000000c2', 'cust2@example.com', '{"account_type":"customer","full_name":"Başka Müşteri","phone":"05329998866"}', '{"provider":"email"}', now()),
+ ('00000000-0000-0000-0000-0000000000ad', 'admin@example.com', '{"full_name":"Yönetici"}', '{"provider":"email"}', now());
+UPDATE profiles SET role = 'admin' WHERE id = '00000000-0000-0000-0000-0000000000ad';
+
+INSERT INTO businesses (id, owner_id, category_id, name, slug, status, phone, deposit_type, deposit_value, auto_confirm)
+SELECT '00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000a1', id, 'Işıl Güzellik', 'isil-guzellik', 'approved', '0532 111 22 33', 'percentage', 20, true
+FROM categories WHERE slug = 'kuafor';
+INSERT INTO businesses (id, owner_id, category_id, name, slug, status, deposit_type, deposit_value)
+SELECT '00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000000a2', id, 'Diğer Salon', 'diger-salon', 'approved', 'percentage', 20
+FROM categories WHERE slug = 'kuafor';
+INSERT INTO working_hours (business_id, weekday, open_time, close_time)
+SELECT b, d, '00:00', '23:59' FROM unnest(ARRAY['00000000-0000-0000-0000-0000000000b1'::uuid, '00000000-0000-0000-0000-0000000000b2']) b, generate_series(1,7) d;
+INSERT INTO employees (id, business_id, full_name) VALUES
+ ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000b1', 'Deniz Usta'),
+ ('00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000b2', 'Can Usta');
+INSERT INTO service_categories (id, business_id, name, sort_order) VALUES
+ ('00000000-0000-0000-0000-00000000ca01', '00000000-0000-0000-0000-0000000000b1', 'Saç Boyama', 0),
+ ('00000000-0000-0000-0000-00000000ca02', '00000000-0000-0000-0000-0000000000b1', 'Kesim', 1);
+INSERT INTO services (id, business_id, name, price, duration_minutes, category_id) VALUES
+ ('00000000-0000-0000-0000-00000000d001', '00000000-0000-0000-0000-0000000000b1', 'Ombre', 1000, 60, '00000000-0000-0000-0000-00000000ca01'),
+ ('00000000-0000-0000-0000-00000000d002', '00000000-0000-0000-0000-0000000000b1', 'Röfle', 1000, 60, '00000000-0000-0000-0000-00000000ca01'),
+ ('00000000-0000-0000-0000-00000000d003', '00000000-0000-0000-0000-0000000000b1', 'Saç Kesimi', 500, 30, '00000000-0000-0000-0000-00000000ca02'),
+ ('00000000-0000-0000-0000-00000000d004', '00000000-0000-0000-0000-0000000000b2', 'Ombre (diğer)', 1000, 60, NULL);
+INSERT INTO employee_services (employee_id, service_id)
+SELECT '00000000-0000-0000-0000-0000000000e1', id FROM services WHERE business_id = '00000000-0000-0000-0000-0000000000b1';
+INSERT INTO employee_services VALUES ('00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-00000000d004');
+
+-- A bookable slot: tomorrow 10:00 Istanbul (and more for later tests).
+CREATE TABLE t.slot AS SELECT ((((now() AT TIME ZONE 'Europe/Istanbul')::date + 1 + n) + time '10:00') AT TIME ZONE 'Europe/Istanbul') AS ts, n
+FROM generate_series(0, 9) n;
+GRANT SELECT ON t.slot TO authenticated;
+
+\echo '=== Senaryo 1: Saç Boyama kategorisinde %20 indirim'
+SELECT t.login('00000000-0000-0000-0000-0000000000a1'); SET ROLE authenticated;
+SELECT public.save_campaign('00000000-0000-0000-0000-0000000000b1', NULL, 'Kış indirimi', now(), now() + interval '7 days',
+  'percentage', 20, 'category', '00000000-0000-0000-0000-00000000ca01', NULL) AS camp1 \gset
+SELECT t.err($$SELECT public.save_campaign('00000000-0000-0000-0000-0000000000b2', NULL, 'Başkasının', now(), now() + interval '1 day', 'percentage', 10, 'all')$$,
+  'VEYRA_FORBIDDEN', 'sahip başka işletmeye kampanya açamaz');
+SELECT t.err($$SELECT public.save_campaign('00000000-0000-0000-0000-0000000000b1', NULL, 'Yanlış kategori', now(), now() + interval '1 day', 'percentage', 10, 'services', NULL, ARRAY['00000000-0000-0000-0000-00000000d004'::uuid])$$,
+  'VEYRA_NOT_FOUND', 'başka işletmenin hizmeti kampanyaya eklenemez');
+SELECT t.err($$SELECT public.save_campaign('00000000-0000-0000-0000-0000000000b1', NULL, 'Yüzde fazla', now(), now() + interval '1 day', 'percentage', 120, 'all')$$,
+  'VEYRA_INVALID_INPUT', 'yüzde 100 üstü reddedilir');
+SELECT t.err($$SELECT public.admin_save_campaign(NULL, 'platform', NULL, 'Sahte admin', now(), now() + interval '1 day', 'percentage', 10, 'all')$$,
+  'VEYRA_FORBIDDEN', 'işletme sahibi admin kampanyası açamaz');
+-- A scheduled (future) campaign is not applied yet.
+SELECT public.save_campaign('00000000-0000-0000-0000-0000000000b1', NULL, 'Gelecek hafta', now() + interval '3 days', now() + interval '10 days',
+  'percentage', 50, 'all') AS camp_future \gset
+SELECT t.ok((SELECT count(*) FROM campaigns WHERE business_id = '00000000-0000-0000-0000-0000000000b1') = 2, 'sahip kendi kampanyalarını görür');
+RESET ROLE;
+
+SELECT t.login('00000000-0000-0000-0000-0000000000c2'); SET ROLE authenticated;
+SELECT t.err($$SELECT public.set_campaign_status('$$ || :'camp1' || $$', 'stopped')$$, 'VEYRA_FORBIDDEN', 'müşteri kampanya durduramaz');
+SELECT t.ok((SELECT count(*) FROM campaigns) = 0, 'müşteri kampanya tablosunu okuyamaz');
+RESET ROLE;
+
+SELECT t.login(NULL); SET ROLE anon;
+SELECT t.ok((SELECT final_price FROM public.business_service_prices('00000000-0000-0000-0000-0000000000b1') WHERE service_id = '00000000-0000-0000-0000-00000000d001') = 800,
+  'ziyaretçi profilde Ombre 1000 → 800 görür');
+SELECT t.ok((SELECT final_price FROM public.business_service_prices('00000000-0000-0000-0000-0000000000b1') WHERE service_id = '00000000-0000-0000-0000-00000000d003') = 500,
+  'diğer kategorideki Saç Kesimi 500 olarak kalır');
+SELECT t.ok((SELECT campaign_name FROM public.business_service_prices('00000000-0000-0000-0000-0000000000b1') WHERE service_id = '00000000-0000-0000-0000-00000000d001') = 'Kış indirimi',
+  'planlanmış %50 kampanya henüz uygulanmaz, aktif kampanya adı döner');
+RESET ROLE;
+
+SELECT t.login('00000000-0000-0000-0000-0000000000c1'); SET ROLE authenticated;
+SELECT t.err($$SELECT public.create_appointment('00000000-0000-0000-0000-00000000d001', '00000000-0000-0000-0000-0000000000e1', (SELECT ts FROM t.slot WHERE n=0), '', 1000)$$,
+  'VEYRA_INVALID_STATE_PRICE_CHANGED', 'müşterinin gördüğü tutar sunucudan farklıysa randevu oluşmaz');
+SELECT public.create_appointment('00000000-0000-0000-0000-00000000d001', '00000000-0000-0000-0000-0000000000e1', (SELECT ts FROM t.slot WHERE n=0), '', 800) AS appt1 \gset
+SELECT t.ok((SELECT total_price = 800 AND list_price = 1000 AND discount_amount = 200 AND deposit_amount = 160 AND remaining_amount = 640
+             AND campaign_name = 'Kış indirimi' AND campaign_funded_by = 'business' AND service_fee = 0 AND status = 'pending_payment'
+             FROM appointments WHERE id = :'appt1'), 'randevu: liste 1000, indirim 200, toplam 800, kapora 160 (sunucu hesabı)');
+SELECT t.ok((SELECT amount FROM payments WHERE appointment_id = :'appt1') = 160, 'ödeme satırı indirimli kapora (160)');
+SELECT t.ok((public.prepare_payment(:'appt1') ->> 'changed')::boolean = false, 'ödeme başlarken kampanya geçerli: tutar değişmedi');
+-- Old app: 4 named arguments still work.
+SELECT public.create_appointment(p_service => '00000000-0000-0000-0000-00000000d003', p_employee => '00000000-0000-0000-0000-0000000000e1',
+  p_starts_at => (SELECT ts FROM t.slot WHERE n=1), p_note => '') AS appt_kesim \gset
+SELECT t.ok((SELECT total_price = 500 AND discount_amount = 0 AND campaign_id IS NULL FROM appointments WHERE id = :'appt_kesim'),
+  'eski uygulama çağrısı (4 parametre) çalışır; Kesim indirimsiz 500');
+SELECT public.record_sale_consent(:'appt1', '2026-11-20', 'tr');
+SELECT t.ok((SELECT list_price = 1000 AND discount_amount = 200 AND campaign_name = 'Kış indirimi' FROM sale_consents WHERE appointment_id = :'appt1'),
+  'satış onayı kampanya bilgisini saklar');
+SELECT t.ok(public.pay_deposit(:'appt1', '4242', 'Test', 160) IN ('confirmed', 'pending_approval'), 'test ödemesi 160 TL ile tamamlandı');
+RESET ROLE;
+
+\echo '=== Kampanya bitince/düzenlenince eski randevu aynı kalır; ödeme anında yeniden doğrulama'
+SELECT t.login('00000000-0000-0000-0000-0000000000c1'); SET ROLE authenticated;
+SELECT public.create_appointment('00000000-0000-0000-0000-00000000d002', '00000000-0000-0000-0000-0000000000e1', (SELECT ts FROM t.slot WHERE n=2), '', 800) AS appt2 \gset
+SELECT public.record_sale_consent(:'appt2', '2026-11-20', 'tr');
+RESET ROLE;
+SELECT t.login('00000000-0000-0000-0000-0000000000a1'); SET ROLE authenticated;
+SELECT public.set_campaign_status(:'camp1', 'stopped');
+RESET ROLE;
+SELECT t.login('00000000-0000-0000-0000-0000000000c1'); SET ROLE authenticated;
+SELECT t.ok(public.pay_deposit(:'appt2', '4242', 'Test', 160) = 'price_changed', 'kampanya durduruldu: ödeme yapılmaz, price_changed döner');
+SELECT t.ok((SELECT total_price = 1000 AND discount_amount = 0 AND deposit_amount = 200 AND campaign_id IS NULL FROM appointments WHERE id = :'appt2'),
+  'bekleyen randevu yeni tutara (1000 / kapora 200) güncellendi');
+SELECT t.ok(NOT EXISTS (SELECT 1 FROM sale_consents WHERE appointment_id = :'appt2'), 'eski satış onayı silindi (yeniden onay gerekir)');
+SELECT t.ok(public.pay_deposit(:'appt2', '4242', 'Test', 200) IN ('confirmed', 'pending_approval'), 'müşteri yeni tutarı onaylayınca ödeme alındı');
+SELECT t.ok((SELECT total_price = 800 AND discount_amount = 200 AND campaign_name = 'Kış indirimi' FROM appointments WHERE id = :'appt1'),
+  'ödenmiş eski randevu kampanya durdurulsa da 800 / 200 indirim olarak görünür');
+RESET ROLE;
+
+\echo '=== En yüksek indirim kuralı, platform kampanyası, sıfırın altına inmeme'
+SELECT t.login('00000000-0000-0000-0000-0000000000ad'); SET ROLE authenticated;
+SELECT public.set_campaign_status(:'camp1', 'active');
+SELECT public.admin_save_campaign(NULL, 'platform', NULL, 'Rango Haftası', now(), now() + interval '2 days', 'percentage', 25, 'all') AS camp_platform \gset
+SELECT t.err($$SELECT public.admin_save_campaign(NULL, 'selected', ARRAY['00000000-0000-0000-0000-0000000000b1'::uuid], 'Kategori çoklu', now(), now() + interval '1 day', 'percentage', 10, 'category', '00000000-0000-0000-0000-00000000ca01')$$,
+  'VEYRA_INVALID_INPUT', 'çoklu işletme kampanyasında kategori kapsamı reddedilir');
+SELECT public.admin_save_campaign(NULL, 'selected', ARRAY['00000000-0000-0000-0000-0000000000b2'::uuid], 'Seçili işletme', now(), now() + interval '2 days', 'fixed', 5000, 'all') AS camp_sel \gset
+RESET ROLE;
+SELECT t.login(NULL); SET ROLE anon;
+SELECT t.ok((SELECT final_price = 750 AND campaign_name = 'Rango Haftası' AND funded_by = 'platform' FROM public.business_service_prices('00000000-0000-0000-0000-0000000000b1') WHERE service_id = '00000000-0000-0000-0000-00000000d001'),
+  '%20 (işletme) ve %25 (Rango) çakışınca yalnızca en yüksek indirim uygulanır: 750');
+SELECT t.ok((SELECT final_price = 0 AND discount_amount = 1000 FROM public.business_service_prices('00000000-0000-0000-0000-0000000000b2') WHERE service_id = '00000000-0000-0000-0000-00000000d004'),
+  '5000 TL sabit indirim 1000 TL hizmeti 0 TL yapar, eksiye düşmez');
+RESET ROLE;
+SELECT t.login('00000000-0000-0000-0000-0000000000a2'); SET ROLE authenticated;
+SELECT t.ok((SELECT count(*) FROM campaigns WHERE id = :'camp_sel') = 1, 'seçili işletme sahibi Rango kampanyasını görür');
+SELECT t.ok((SELECT count(*) FROM campaigns WHERE id = :'camp1') = 0, 'başka işletmenin kampanyasını göremez');
+SELECT t.err($$SELECT public.set_campaign_status('$$ || :'camp_sel' || $$', 'stopped')$$, 'VEYRA_FORBIDDEN', 'işletme Rango kampanyasını durduramaz');
+RESET ROLE;
+
+\echo '=== PayTR: fiyat değişince onay, sipariş anlık görüntüsü, komisyon (Rango katkısı)'
+UPDATE platform_settings SET payment_mode = 'live', payment_provider = 'paytr', paytr_test_mode = true WHERE id = 1;
+SELECT t.login('00000000-0000-0000-0000-0000000000c2'); SET ROLE authenticated;
+SELECT public.create_appointment('00000000-0000-0000-0000-00000000d001', '00000000-0000-0000-0000-0000000000e1', (SELECT ts FROM t.slot WHERE n=3), '', 750) AS appt3 \gset
+RESET ROLE;
+SET ROLE service_role;
+SELECT public.paytr_begin_order('00000000-0000-0000-0000-0000000000c2', :'appt3', 'RGTEST0001', 15000) AS o1 \gset
+SELECT t.ok((:'o1'::jsonb ->> 'amount_kurus')::int = 15000, 'PayTR siparişi 150,00 TL (750 x %20)');
+RESET ROLE;
+-- Admin stops the platform campaign while the customer is still on the payment page.
+SELECT t.login('00000000-0000-0000-0000-0000000000ad'); SET ROLE authenticated;
+SELECT public.set_campaign_status(:'camp_platform', 'stopped');
+RESET ROLE;
+UPDATE private.paytr_orders SET created_at = now() - interval '1 minute';
+SET ROLE service_role;
+SELECT public.paytr_begin_order('00000000-0000-0000-0000-0000000000c2', :'appt3', 'RGTEST0002', 15000) AS o2 \gset
+SELECT t.ok(:'o2'::jsonb ->> 'error' = 'VEYRA_INVALID_STATE_PRICE_CHANGED' AND (:'o2'::jsonb ->> 'total_price')::numeric = 800,
+  'kampanya bitti: yeni sipariş açılmaz, yeni toplam (800) müşteriye döner');
+RESET ROLE;
+SELECT t.ok(NOT EXISTS (SELECT 1 FROM private.paytr_orders WHERE merchant_oid = 'RGTEST0002'), 'onaysız yeni tutarla sipariş kaydı yok');
+SET ROLE service_role;
+-- The first order (opened at 150 TL) is paid anyway: the booking keeps what the customer paid for.
+SELECT t.ok(public.paytr_apply_callback('RGTEST0001', true, 15000, NULL, true) = 'paid', 'ilk sipariş ödendi');
+SELECT t.ok((SELECT total_price = 750 AND deposit_amount = 150 AND campaign_funded_by = 'platform' FROM appointments WHERE id = :'appt3'),
+  'randevu ödenen siparişin tutarlarına (750/150, Rango kampanyası) sabitlendi');
+SELECT t.ok(public.paytr_apply_callback('RGTEST0001', true, 15000, NULL, true) = 'duplicate', 'tekrarlanan bildirim: duplicate');
+RESET ROLE;
+SELECT t.ok((SELECT count(*) FROM appointment_conversations WHERE appointment_id = :'appt3') = 1, 'tekrarlanan bildirime rağmen tek sohbet');
+
+-- Commission when the business completes the visit.
+UPDATE appointments SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour', status = 'confirmed' WHERE id = :'appt3';
+SELECT t.login('00000000-0000-0000-0000-0000000000a1'); SET ROLE authenticated;
+SELECT public.business_update_appointment(:'appt3', 'complete', '');
+RESET ROLE;
+SELECT t.ok((SELECT total_amount = 1000 AND commission_amount = 100 AND platform_discount_amount = 250 AND platform_discount_status = 'pending'
+             FROM commission_records WHERE appointment_id = :'appt3'),
+  'Rango kampanyası: komisyon liste fiyatından (1000 x %10 = 100), 250 TL Rango katkısı bekliyor, hakedişten düşülmedi');
+
+\echo '=== Senaryo 2: 120 hizmet toplu kategori taşıma'
+INSERT INTO services (business_id, name, price, duration_minutes)
+SELECT '00000000-0000-0000-0000-0000000000b1', 'Hizmet ' || g, 100 + g, 30 FROM generate_series(1, 117) g;
+UPDATE services SET name = 'Ombre Bakım' WHERE name = 'Hizmet 117';
+INSERT INTO employee_services SELECT '00000000-0000-0000-0000-0000000000e1', id FROM services WHERE name LIKE 'Hizmet %' OR name = 'Ombre Bakım';
+SELECT t.login('00000000-0000-0000-0000-0000000000a1'); SET ROLE authenticated;
+SELECT public.save_service_category('00000000-0000-0000-0000-0000000000b1', NULL, 'Bakım') AS cat_bakim \gset
+SELECT t.err($$SELECT public.save_service_category('00000000-0000-0000-0000-0000000000b1', NULL, 'bakım')$$, 'VEYRA_INVALID_INPUT', 'aynı adlı kategori engellenir');
+SELECT t.ok(public.assign_services_category('00000000-0000-0000-0000-0000000000b1',
+  ARRAY(SELECT id FROM services WHERE business_id = '00000000-0000-0000-0000-0000000000b1' AND category_id IS NULL), :'cat_bakim') = 117,
+  '117 hizmet tek işlemde Bakım kategorisine taşındı');
+SELECT t.ok((SELECT count(*) FROM services WHERE business_id = '00000000-0000-0000-0000-0000000000b1') = 120, 'işletmede 120 hizmet var');
+SELECT t.err($$SELECT public.assign_services_category('00000000-0000-0000-0000-0000000000b1', ARRAY['00000000-0000-0000-0000-00000000d004'::uuid], NULL)$$,
+  'VEYRA_NOT_FOUND', 'başka işletmenin hizmeti taşınamaz');
+SELECT public.reorder_service_categories('00000000-0000-0000-0000-0000000000b1', ARRAY[:'cat_bakim'::uuid, '00000000-0000-0000-0000-00000000ca02', '00000000-0000-0000-0000-00000000ca01']);
+SELECT t.ok((SELECT sort_order FROM service_categories WHERE id = :'cat_bakim') = 0, 'kategori sıralaması güncellendi');
+SELECT public.save_service_category('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-00000000ca02', 'Kesim & Fön');
+SELECT public.delete_service_category('00000000-0000-0000-0000-00000000ca02');
+SELECT t.ok((SELECT is_active AND category_id IS NULL FROM services WHERE id = '00000000-0000-0000-0000-00000000d003'),
+  'kategori silinince hizmet silinmez, kategorisiz kalır');
+RESET ROLE;
+SELECT t.login('00000000-0000-0000-0000-0000000000c1'); SET ROLE authenticated;
+SELECT t.err($$SELECT public.save_service_category('00000000-0000-0000-0000-0000000000b1', NULL, 'Hack')$$, 'VEYRA_FORBIDDEN', 'müşteri kategori oluşturamaz');
+DO $$ BEGIN UPDATE services SET category_id = NULL WHERE business_id = '00000000-0000-0000-0000-0000000000b1';
+EXCEPTION WHEN insufficient_privilege THEN NULL; END $$;
+RESET ROLE;
+SELECT t.ok((SELECT count(*) FROM services WHERE category_id = :'cat_bakim') = 117, 'müşteri güncellemesi hiçbir satırı değiştirmedi');
+SELECT t.login(NULL); SET ROLE anon;
+SELECT t.ok((SELECT count(*) FROM service_categories WHERE business_id = '00000000-0000-0000-0000-0000000000b1') = 2, 'ziyaretçi kategori başlıklarını okur');
+SELECT t.ok((SELECT count(*) FROM services WHERE business_id = '00000000-0000-0000-0000-0000000000b1' AND lower(name) LIKE '%ombre%') = 2,
+  '"ombre" araması tüm kategorilerde 2 hizmet bulur');
+RESET ROLE;
+SELECT t.login('00000000-0000-0000-0000-0000000000c1'); SET ROLE authenticated;
+SELECT public.create_appointment((SELECT id FROM services WHERE name = 'Ombre Bakım'), '00000000-0000-0000-0000-0000000000e1', (SELECT ts FROM t.slot WHERE n=4), '', NULL) AS appt_search \gset
+SELECT t.ok((SELECT service_name FROM appointments WHERE id = :'appt_search') = 'Ombre Bakım', 'aramayla bulunan hizmetten randevu oluştu');
+RESET ROLE;
+
+\echo '=== Senaryo 3: ödeme sonrası mesajlaşma'
+SELECT t.ok((SELECT count(*) FROM appointment_conversations WHERE appointment_id = :'appt1') = 1, 'ödenen randevuda sohbet açıldı');
+SELECT t.ok(NOT EXISTS (SELECT 1 FROM appointment_conversations WHERE appointment_id = :'appt_kesim'), 'ödeme bekleyen randevuda sohbet yok');
+SELECT t.login('00000000-0000-0000-0000-0000000000c1'); SET ROLE authenticated;
+SELECT t.err($$SELECT public.send_appointment_message('$$ || :'appt_kesim' || $$', 'Merhaba')$$, 'VEYRA_CHAT_CLOSED', 'ödeme beklerken mesaj gönderilemez');
+SELECT public.send_appointment_message(:'appt1', 'Merhaba, saat 10:30 olabilir mi?');
+SELECT t.ok((public.appointment_chat_info(:'appt1') ->> 'title') = 'Işıl Güzellik', 'sohbet başlığı işletme profil adı');
+SELECT t.ok(public.appointment_chat_info(:'appt1')::text NOT LIKE '%532%' AND public.appointment_chat_info(:'appt1')::text NOT LIKE '%phone%',
+  'sohbet bilgisinde işletme telefonu yok');
+SELECT t.ok((public.appointment_chat_info(:'appt1') ->> 'service_name') = 'Ombre', 'sohbet ekranı hizmeti gösterir');
+RESET ROLE;
+SELECT t.login('00000000-0000-0000-0000-0000000000a1'); SET ROLE authenticated;
+SELECT t.ok((SELECT unread FROM public.unread_message_counts() WHERE appointment_id = :'appt1') = 1, 'işletmede 1 okunmamış mesaj');
+SELECT t.ok((SELECT link FROM notifications WHERE user_id = auth.uid() AND type = 'appointment_message' ORDER BY created_at DESC LIMIT 1)
+  = '/isletme/randevular?randevu=' || :'appt1', 'işletme bildirimi ilgili randevuyu açar');
+SELECT public.mark_appointment_messages_read(:'appt1');
+SELECT public.send_appointment_message(:'appt1', 'Olur, 10:30 için randevu güncelleme ekranından değiştirebilirsiniz.');
+RESET ROLE;
+SELECT t.login('00000000-0000-0000-0000-0000000000c1'); SET ROLE authenticated;
+SELECT t.ok((SELECT count(*) FROM appointment_messages WHERE appointment_id = :'appt1') = 2, 'müşteri (web) aynı geçmişi görür: 2 mesaj');
+SELECT t.ok((SELECT unread FROM public.unread_message_counts() WHERE appointment_id = :'appt1') = 1, 'müşteride 1 okunmamış yanıt');
+SELECT t.ok((SELECT link FROM notifications WHERE user_id = auth.uid() AND type = 'appointment_message' ORDER BY created_at DESC LIMIT 1)
+  = '/randevularim?randevu=' || :'appt1' || '&mesaj=1', 'müşteri bildirimi sohbeti açar');
+SELECT t.ok((SELECT string_agg(coalesce(body,'') || coalesce(link,''), ' ') FROM notifications WHERE user_id = auth.uid()) NOT LIKE '%532 111%',
+  'müşteri bildirimlerinde işletme telefonu yok');
+RESET ROLE;
+SELECT t.login('00000000-0000-0000-0000-0000000000c2'); SET ROLE authenticated;
+SELECT t.ok((SELECT count(*) FROM appointment_messages WHERE appointment_id = :'appt1') = 0, 'başka müşteri sohbet bağlantısıyla mesajları okuyamaz');
+SELECT t.err($$SELECT public.appointment_chat_info('$$ || :'appt1' || $$')$$, 'VEYRA_NOT_FOUND', 'başka müşteri sohbet bilgisini alamaz');
+SELECT t.err($$SELECT public.send_appointment_message('$$ || :'appt1' || $$', 'sızma')$$, 'VEYRA_NOT_FOUND', 'başka müşteri mesaj gönderemez');
+SELECT t.ok((SELECT count(*) FROM appointment_conversations WHERE appointment_id = :'appt1') = 0, 'başka müşteri sohbet kaydını göremez');
+RESET ROLE;
+SELECT t.login('00000000-0000-0000-0000-0000000000ad'); SET ROLE authenticated;
+SELECT t.ok((SELECT count(*) FROM appointment_messages) = 0, 'yönetici mesaj içeriğini doğrudan okuyamaz');
+RESET ROLE;
+-- A failed PayTR payment never opens a chat.
+SELECT t.login('00000000-0000-0000-0000-0000000000c2'); SET ROLE authenticated;
+SELECT public.create_appointment('00000000-0000-0000-0000-00000000d003', '00000000-0000-0000-0000-0000000000e1', (SELECT ts FROM t.slot WHERE n=5), '', 500) AS appt_fail \gset
+RESET ROLE;
+SET ROLE service_role;
+SELECT (public.paytr_begin_order('00000000-0000-0000-0000-0000000000c2', :'appt_fail', 'RGFAIL0001') ->> 'amount_kurus') AS fk \gset
+SELECT t.ok(public.paytr_apply_callback('RGFAIL0001', false, 10000, 'kart reddedildi', true) = 'failed', 'başarısız ödeme');
+RESET ROLE;
+SELECT t.ok(NOT EXISTS (SELECT 1 FROM appointment_conversations WHERE appointment_id = :'appt_fail'), 'başarısız ödemede sohbet açılmadı');
+
+\echo '=== Senaryo 4: Google / Apple girişi'
+INSERT INTO auth.users (id, email, raw_user_meta_data, raw_app_meta_data, email_confirmed_at) VALUES
+ ('00000000-0000-0000-0000-00000000f001', 'yeni@gmail.com', '{"name":"Google Kullanıcı","account_type":"business","email_verified":true}', '{"provider":"google","providers":["google"]}', now()),
+ ('00000000-0000-0000-0000-00000000f002', 'x7k2abc@privaterelay.appleid.com', '{"email_verified":true,"is_private_email":true}', '{"provider":"apple","providers":["apple"]}', now());
+INSERT INTO auth.identities (provider_id, user_id, identity_data, provider) VALUES
+ ('google-sub-1', '00000000-0000-0000-0000-00000000f001', '{"email":"yeni@gmail.com"}', 'google'),
+ ('apple-sub-1', '00000000-0000-0000-0000-00000000f002', '{"email":"x7k2abc@privaterelay.appleid.com"}', 'apple');
+SELECT t.ok((SELECT role = 'customer' AND full_name = 'Google Kullanıcı' FROM profiles WHERE id = '00000000-0000-0000-0000-00000000f001'),
+  'Google ile ilk giriş: müşteri hesabı otomatik oluştu (metaveride business olsa da)');
+SELECT t.ok((SELECT role = 'customer' AND email = 'x7k2abc@privaterelay.appleid.com' FROM profiles WHERE id = '00000000-0000-0000-0000-00000000f002'),
+  'Apple "E-postamı Gizle": röle adresiyle müşteri hesabı');
+-- Existing password account with the same e-mail: no silent auto-link.
+INSERT INTO auth.identities (provider_id, user_id, identity_data, provider) VALUES
+ ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000c1', '{"email":"cust1@example.com"}', 'email');
+SELECT t.err($$INSERT INTO auth.identities (provider_id, user_id, identity_data, provider) VALUES ('google-sub-c1', '00000000-0000-0000-0000-0000000000c1', '{"email":"cust1@example.com"}', 'google')$$,
+  'VEYRA_IDENTITY_LINK_REQUIRED', 'aynı e-postalı şifreli hesaba otomatik bağlama reddedilir');
+SELECT t.login('00000000-0000-0000-0000-0000000000c1'); SET ROLE authenticated;
+SELECT public.begin_identity_link('google');
+RESET ROLE;
+INSERT INTO auth.identities (provider_id, user_id, identity_data, provider) VALUES ('google-sub-c1', '00000000-0000-0000-0000-0000000000c1', '{"email":"cust1@example.com"}', 'google');
+SELECT t.ok((SELECT count(*) FROM auth.identities WHERE user_id = '00000000-0000-0000-0000-0000000000c1') = 2,
+  'şifreyle giriş yapan sahip niyet bildirince Google kimliği aynı hesaba bağlandı (randevular korunur)');
+SELECT t.ok((SELECT count(*) FROM private.identity_link_intents) = 0, 'bağlama niyeti tek kullanımlık');
+SELECT t.err($$INSERT INTO auth.identities (provider_id, user_id, identity_data, provider) VALUES ('apple-sub-c1', '00000000-0000-0000-0000-0000000000c1', '{}', 'apple')$$,
+  'VEYRA_IDENTITY_LINK_REQUIRED', 'niyet kullanıldıktan sonra yeni bağlama yine reddedilir');
+INSERT INTO auth.identities (provider_id, user_id, identity_data, provider) VALUES
+ ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a1', '{"email":"owner@example.com"}', 'email');
+SELECT t.login('00000000-0000-0000-0000-0000000000a1'); SET ROLE authenticated;
+SELECT t.err($$SELECT public.begin_identity_link('google')$$, 'VEYRA_CUSTOMER_ONLY', 'işletme hesabına sosyal giriş bağlanamaz');
+RESET ROLE;
+SELECT t.ok((SELECT count(*) FROM appointments WHERE customer_id = '00000000-0000-0000-0000-0000000000c1') >= 3,
+  'bağlanan hesap önceki randevularını korur');
+
+\echo 'TÜM TESTLER GEÇTİ'

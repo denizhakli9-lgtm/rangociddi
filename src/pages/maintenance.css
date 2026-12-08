@@ -510,6 +510,40 @@
 
 /* ---------- Footer ---------- */
 
+/* The two ways into the parts of the site that stay open during maintenance. */
+.deco-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 12px;
+  margin-top: 26px;
+}
+
+.deco-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 22px;
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  border-radius: 2px;
+  color: #f5ecc8;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.deco-actions a:hover {
+  border-color: #d4af37;
+  background: rgba(212, 175, 55, 0.12);
+}
+
+.deco-actions a:focus-visible {
+  outline: 2px solid #d4af37;
+  outline-offset: 3px;
+}
+
 .deco-footer {
   width: 100%;
   color: #a9a291;

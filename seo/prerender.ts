@@ -411,7 +411,7 @@ function legalBlock(block: LegalBlock): string {
 function legalBody(slug: keyof typeof LEGAL_DOCUMENTS): string {
   const doc = LEGAL_DOCUMENTS[slug];
   const sections = doc.sections
-    .map((section) => `<section lang="tr" class="space-y-3"><h2 class="font-display text-2xl text-white">${e(section.title)}</h2>${section.blocks.map(legalBlock).join('')}</section>`)
+    .map((section) => `<section lang="tr" class="space-y-3">${section.title ? `<h2 class="font-display text-2xl text-white">${e(section.title)}</h2>` : ''}${section.blocks.map(legalBlock).join('')}</section>`)
     .join('');
   return shell(`<article class="mx-auto max-w-5xl space-y-8">
           <header lang="tr">

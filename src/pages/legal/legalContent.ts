@@ -487,34 +487,25 @@ const basvuru: LegalDocument = {
   ],
 };
 
+// Contact page: only these five rows are shown. The phone falls back to the WhatsApp support line.
 const kunye: LegalDocument = {
   slug: 'kunye',
-  eyebrow: 'Künye',
-  title: 'Künye ve İletişim',
-  summary: '6563 sayılı Elektronik Ticaretin Düzenlenmesi Hakkında Kanun md. 3 kapsamında hizmet sağlayıcı bilgileri.',
+  eyebrow: 'İletişim',
+  title: 'İletişim',
+  summary: 'Sorularınız, destek talepleriniz ve iş birliği için bize aşağıdaki kanallardan ulaşabilirsiniz.',
   sections: [
     {
-      title: 'Hizmet sağlayıcı',
+      title: '',
       blocks: [
         table(
           ['Bilgi', 'Değer'],
-          (
-            [
-              ['Unvan', COMPANY.legalName],
-              ['Marka', COMPANY.brand],
-              ['Vergi kimlik no', COMPANY.taxNumber],
-              ['MERSİS no', COMPANY.mersis],
-              ['Vergi dairesi', COMPANY.taxOffice],
-              ['Ticaret sicili', COMPANY.tradeRegistry],
-              ['Adres', COMPANY.address],
-              ['E-posta', COMPANY.email],
-              ['KVKK başvuru e-postası', COMPANY.email === COMPANY.kvkkEmail ? '' : COMPANY.kvkkEmail],
-              ['KEP', COMPANY.kep],
-              ['Telefon', COMPANY.phone],
-              ['VERBİS kayıt no', COMPANY.verbis],
-              ['Web sitesi', COMPANY.website],
-            ] as [string, string][]
-          ).filter(([, value]) => filled(value)),
+          [
+            ['Firma', `${COMPANY.brand} · ${COMPANY.legalName}`],
+            ['Telefon', filled(COMPANY.phone) ? COMPANY.phone : WHATSAPP_SUPPORT.display],
+            ['WhatsApp', WHATSAPP_SUPPORT.display],
+            ['E-posta', COMPANY.email],
+            ['Adres', COMPANY.address],
+          ],
         ),
       ],
     },

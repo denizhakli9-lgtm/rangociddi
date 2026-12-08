@@ -183,7 +183,7 @@ function PreContractInfo({ appt, address, testMode, policyHours, needsApproval }
         <InfoRow label={tx('Aracı hizmet sağlayıcı', 'Intermediary platform')}>
           {COMPANY.legalName}
           <span className="block text-sm text-mist">{COMPANY.address} · {COMPANY.email}</span>
-          <span className="block text-sm"><Link to={legalPath('kunye')} className={linkCls}>{tx('Künye ve iletişim bilgileri', 'Company and contact details')}</Link></span>
+          <span className="block text-sm"><Link to={legalPath('kunye')} className={linkCls}>{tx('İletişim bilgileri', 'Contact details')}</Link></span>
         </InfoRow>
         <InfoRow label={tx('Ödeme kuruluşu', 'Payment institution')}>
           {testMode ? tx('Test modu: ödeme kuruluşuna işlem gönderilmez.', 'Test mode: nothing is sent to the payment institution.') : PAYMENT_PROVIDER.name}

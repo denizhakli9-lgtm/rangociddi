@@ -151,8 +151,8 @@ export function forBusinessPage(lang: SeoLang): PageModel {
         ),
         pick(
           lang,
-          'Güncel komisyon oranını ve koşulları öğrenmek için bize WhatsApp’tan ya da Künye ve İletişim sayfasındaki e-posta adresinden ulaşabilirsiniz.',
-          'For the current commission rate and terms, contact us on WhatsApp or by e-mail at the address on the Company & Contact page.',
+          'Güncel komisyon oranını ve koşulları öğrenmek için bize WhatsApp’tan ya da İletişim sayfasındaki e-posta adresinden ulaşabilirsiniz.',
+          'For the current commission rate and terms, contact us on WhatsApp or by e-mail at the address on the Contact page.',
         ),
       ],
     },

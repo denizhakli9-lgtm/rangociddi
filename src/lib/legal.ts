@@ -108,7 +108,7 @@ export const LEGAL_LINKS = [
   { slug: 'iptal-iade', label: 'İptal ve İade Koşulları', labelEn: 'Cancellation & Refunds' },
   { slug: 'kvkk-basvuru', label: 'KVKK Başvuru', labelEn: 'Data Request (KVKK)' },
   { slug: 'hesap-silme', label: 'Hesap Silme', labelEn: 'Account Deletion' },
-  { slug: 'kunye', label: 'Künye ve İletişim', labelEn: 'Company & Contact' },
+  { slug: 'kunye', label: 'İletişim', labelEn: 'Contact' },
 ] as const;
 
 export type LegalSlug = (typeof LEGAL_LINKS)[number]['slug'];

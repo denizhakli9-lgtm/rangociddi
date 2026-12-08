@@ -185,7 +185,7 @@ function businessGroup(lang: SeoLang): FaqItem[] {
         'Rango komisyon modeliyle çalışır: komisyon, “Tamamlandı” olarak işaretlenen randevuların hizmet bedeli üzerinden hesaplanır ve işletme panelindeki Kazanç & Komisyon sayfasında görünür. Güncel oran ve koşullar için bizimle iletişime geçebilirsiniz.',
         'Rango works on commission: it is calculated on the service price of bookings marked “Completed” and is shown on the Earnings & Commission page of the business panel. Contact us for the current rate and terms.',
       ),
-      link: { label: pick(lang, 'Künye ve İletişim', 'Company & Contact'), path: '/yasal/kunye' },
+      link: { label: pick(lang, 'İletişim', 'Contact'), path: '/yasal/kunye' },
     },
     {
       q: pick(lang, 'Kaporayı ve iptal süresini kim belirler?', 'Who sets the deposit and the cancellation window?'),
@@ -213,10 +213,10 @@ function accountGroup(lang: SeoLang): FaqItem[] {
       q: pick(lang, 'Destek almak için ne yapmalıyım?', 'How do I get support?'),
       a: pick(
         lang,
-        'Giriş yaptıktan sonra Yardım ve Destek sayfasından destek talebi oluşturabilir ya da WhatsApp destek hattımıza yazabilirsiniz. İletişim bilgilerimiz Künye ve İletişim sayfasında yer alır.',
-        'After signing in you can open a request from Help & support, or message our WhatsApp support line. Our contact details are on the Company & Contact page.',
+        'Giriş yaptıktan sonra Yardım ve Destek sayfasından destek talebi oluşturabilir ya da WhatsApp destek hattımıza yazabilirsiniz. Bilgilerimiz İletişim sayfasında yer alır.',
+        'After signing in you can open a request from Help & support, or message our WhatsApp support line. Our details are on the Contact page.',
       ),
-      link: { label: pick(lang, 'Künye ve İletişim', 'Company & Contact'), path: '/yasal/kunye' },
+      link: { label: pick(lang, 'İletişim', 'Contact'), path: '/yasal/kunye' },
     },
   ];
 }

@@ -1,93 +1,87 @@
 # Rango – Tema Rehberi
 
-Rango'nun iki görünümü vardır:
+Rango'nun tek görünümü vardır: nötr zemin, beş sektörün kendi rengi ve tek yazı ailesi (Figtree). Aydınlık ve
+karanlık tema aynı görünümün iki halidir; ziyaretçi aydınlık temayla başlar, karanlığı kendisi seçer.
 
-- **Klasik (`classic`)**: bugünkü tasarım. Krem zemin, altın vurgu, serifli başlıklar.
-- **Yeni (`v2`)**: beş sektör için hazırlanan tasarım. Nötr zemin, sektör renkleri, tek yazı ailesi (Figtree).
-
-Yeni görünümün altyapısı koddadır ama **kapalıdır**: herkes klasik görünümü görür. Bu rehber önizlemeyi,
-herkes için geçişi ve geçişten önce kalan işleri anlatır.
+Bu rehber renklerin ve bileşenlerin nerede durduğunu, sektörlerin nasıl açıldığını ve geçişten sonra kalan işleri anlatır.
 
 ---
 
-## 1. Önizleme (kimseyi etkilemez)
+## 1. Nasıl çalışır
 
-Herhangi bir sayfanın adresine `?skin=v2` ekleyin. Örnek:
+- `index.html` içindeki `<html data-skin="v2" data-theme="light">` görünümü ve temayı taşır. `public/theme.js`
+  sayfa çizilmeden önce ziyaretçinin tema seçimini (`rango-theme`) uygular.
+- Renkler `src/index.css` içinde değişkendir (`data-skin='v2'` blokları). Bileşenler renkleri adlarıyla kullanır;
+  bir değer değiştiğinde bütün site birlikte değişir.
+- `src/index.css` dosyasının başındaki `:root` değerleri eski (altın-krem) görünümden kalmıştır ve artık hiçbir
+  sayfada kullanılmaz.
 
-```
-https://rango.com.tr/tema-onizleme?skin=v2
-```
+| Sınıf | Anlamı | Aydınlık / karanlık |
+|---|---|---|
+| `bg-ink` | Sayfa zemini | beyaz / `#0E1013` |
+| `bg-coal`, `bg-coal-2`, `bg-coal-3` | Kart ve iç yüzeyler | |
+| `bg-soft` | Sakin bölüm zemini (alt bilgi, liste bandı) | `#F5F5F2` / `#14161A` |
+| `text-white`, `text-mist`, `text-mist-2` | Metin, ikincil metin, soluk metin | |
+| `border-line`, `border-line-strong` | Çizgi, belirgin çizgi | |
+| `bg-primary` + `text-primary-fg` | Ana eylem | siyah üstüne beyaz / tersi |
+| `bg-band`, `text-band-fg`, `text-band-sub`, `border-band-line` | Koyu panel (işletme çağrısı, yaklaşan randevu) | |
+| `font-display` | Başlıklar | Figtree, kalın |
+| `rounded-xl` / `2xl` / `3xl` | Köşeler | 12 / 18 / 28 px |
+| `shadow-float`, `shadow-tile` | Yüzen kutu (arama), kart | |
+| `.tile` | Kart yüzeyi | |
+| `.bleed` | İçeriği ortada tutup zemini ekranın iki kenarına taşıyan bant | |
 
-- Seçim yalnızca o tarayıcıda saklanır (`rango-skin`); diğer ziyaretçiler klasik görünümü görmeye devam eder.
-- Açıldıktan sonra sitenin bütün sayfaları (arama, işletme sayfası, işletme paneli...) yeni görünümle gezilir.
-- Geri dönmek için adrese `?skin=classic` ekleyin ya da `/tema-onizleme` sayfasında **Klasik**'e basın.
-- `/tema-onizleme` renkleri, yazıyı, düğmeleri ve sektör bileşenlerini tek sayfada gösterir. Hiçbir yerden
-  bağlantı verilmez, arama motorlarına kapalıdır.
-- Mobil uygulama site kodunu kendi içinde taşır; önizleme için telefonun tarayıcısını kullanın.
+Adlar tarihseldir: `text-white` "metin rengi", `bg-ink` "sayfa zemini" demektir ve temaya göre değişir.
 
-## 2. Herkes için geçiş
-
-1. `public/theme.js` içinde `DEFAULT_SKIN = 'classic'` satırını `'v2'` yapın.
-2. `index.html` içinde `<html lang="tr" data-theme="light">` etiketine `data-skin="v2"` ekleyin ve
-   `theme-color` değerini `#ffffff` yapın (betik çalışmadan önceki ilk boyama için).
-3. `public/site.webmanifest` içindeki `theme_color` ve `background_color` değerlerini `#ffffff` yapın.
-4. `main`'e birleştirin; site yeniden yayınlanır.
-5. Mobil uygulamalar yeni sürüm derlenip mağazalara gönderilene kadar klasik görünümde kalır.
-
-**Geri alma:** 1–3. adımları eski değerlerine döndürüp yeniden yayınlayın. Veritabanında hiçbir şey değişmez.
-
-## 3. Nasıl çalışır
-
-- `public/theme.js` sayfa çizilmeden önce `<html>` etiketine `data-skin` (görünüm) ve `data-theme` (açık/koyu) yazar.
-- Renkler `src/index.css` içinde değişken olarak durur. `data-skin='v2'` blokları aynı değişkenleri yeniden
-  tanımlar; bileşenlerdeki sınıflar (`bg-ink`, `text-white`, `border-line`, `rounded-2xl`...) değişmeden yeni
-  değerleri alır.
-- Kodda `useSkin()` / `currentSkin()` (`src/lib/theme.ts`) etkin görünümü verir.
-
-| Sınıf | Anlamı | Klasik | Yeni |
-|---|---|---|---|
-| `bg-ink` | Sayfa zemini | krem / siyah | beyaz / `#0E1013` |
-| `bg-coal`, `bg-coal-2`, `bg-coal-3` | Kart ve iç yüzeyler | | |
-| `bg-soft` | Bölüm zemini (alt bilgi, sakin şeritler) | | `#F5F5F2` / `#14161A` |
-| `text-white`, `text-mist`, `text-mist-2` | Metin, ikincil metin, soluk metin | | |
-| `border-line`, `border-line-strong` | Çizgi, belirgin çizgi | | |
-| `bg-primary` + `text-primary-fg` | Ana eylem | siyah / altın | siyah / beyaz |
-| `text-gold-300/400/500`, `bg-gold-500`, `border-gold-500` | Vurgu | altın | metin rengi (nötr) |
-| `bg-band`, `text-band-fg`, `text-band-sub`, `border-band-line` | Ters panel | | |
-| `font-display` | Başlık ailesi | Rango Display (serif) | Figtree, kalın |
-| `rounded-xl` / `2xl` / `3xl` | Köşeler | 10 / 14 / 20 px | 12 / 18 / 28 px |
-| `shadow-float` | Yüzen kart, arama kutusu | | |
-
-### Sektörler
+## 2. Sektörler
 
 Beş sektör `src/lib/sectors.ts` dosyasındadır: `guzellik`, `saglik`, `spor`, `egitim`, `evcil`.
-Bir öğeye `data-sector="saglik"` verildiğinde içindeki şu sınıflar o sektörün rengini alır (açık ve koyu temada ayrı):
+Bir öğeye `data-sector="saglik"` verildiğinde içindeki şu sınıflar o sektörün rengini alır (iki temada ayrı):
 
-- `text-sector`, `bg-sector`: sektörün koyu tonu (yazı, nokta, simge)
-- `bg-sector-tint`: açık zemini (kart)
+- `text-sector`, `bg-sector`: sektörün koyu tonu (yazı, nokta)
+- `bg-sector-tint`: açık zemini (kart, sayfa bandı)
 - `text-sector-sub`: o zemindeki ikincil metin
 
-Hazır bileşenler `src/components/sector/` altındadır: `SectorCard`, `SectorFilter`, `SectorTag`, `SectorDot`, `SectorIcon`.
-Bir kategorinin sektörünü `categorySector(kategori)` verir; listede olmayan her kategori Güzellik ve Bakım sayılır.
+**Bir sektör ne zaman "açık" görünür?** Elle açılmaz: sektörde randevu alınabilen (gerçek ve en az bir hizmeti
+olan) ilk işletme yayına girdiğinde kartı kendiliğinden "Keşfet"e döner ve `/izmir/<sektör>` sayfası açılır.
+O zamana kadar kart "Yakında" der. Veritabanında sektör sütunu yoktur; bir kategorinin sektörünü
+`categorySector(kategori)` slug'dan bulur, listede olmayan her kategori Güzellik ve Bakım sayılır.
 
-## 4. Geçişten önce kalan işler
+**Yeni sektöre kategori eklemek:** `categories` tablosuna satır (taslak liste: `PLANNED_CATEGORIES`; başka bir
+slug kullanılırsa `LIVE_CATEGORIES`'e yazılır), İngilizce adı `src/i18n/categories.ts`. Kendi fotoğrafı olmayan
+işletme sektörünün fotoğrafını kapak olarak alır (`sektor-<ad>.webp`; kaynaklar `GORSEL-KAYNAKLARI.md`).
 
-Altyapı var olan sayfaları yeni renklere, yazıya ve köşelere çevirir; tasarımdaki yeni sayfa düzenleri ayrı iştir.
+## 3. Sayfalar iki kez çizilir
 
-- **Sayfa düzenleri:** ana sayfa (sektör kartları, fotoğraf kolajı, uygulama bölümü), sektör sayfası, işletme
-  kartında saat düğmeleri.
-- **Yeni sektörleri açmak:** `categories` tablosuna satırlar (taslak liste: `PLANNED_CATEGORIES`), İngilizce adlar
-  (`src/i18n/categories.ts`), kapak fotoğrafları (`src/lib/sectorCovers.ts`; kaynak ve lisans `GORSEL-KAYNAKLARI.md`
-  dosyasına yazılır), ardından `sectors.ts` içinde sektörün `status` değeri `open` yapılır.
-- **Metinler:** site başlığı ve açıklamaları bugün "kuaför, berber ve güzellik" der (`index.html`, `src/lib/seo`).
-- **Görseller:** favicon, uygulama simgesi, paylaşım görseli (`og-image.jpg`) ve açılış ekranı siyah-altın kalır.
-- **Kendi rengini taşıyan sayfalar:** bakım sayfası (`src/pages/Maintenance.tsx`) ve `public/odeme-sonuc.html`.
-- **Mağaza:** App Store / Google Play ekran görüntüleri.
+Arama motorlarına açık sayfalar hem uygulamada (React) hem de derleme sırasında statik HTML olarak üretilir.
+İkisinin aynı görünmesi için sınıflar tek yerde durur:
+
+- İçerik blokları: `src/lib/seo/blockStyles.ts` → `src/components/seo/Blocks.tsx` ve `seo/renderBlocks.ts`
+- Ana sayfa ve kategoriler: `src/lib/seo/homeStyles.ts` → `src/pages/customer/Home.tsx`, `Categories.tsx` ve `seo/prerender.ts`
+- Üst menü ve alt bilgi: `src/components/layout/CustomerLayout.tsx`, `src/components/legal/LegalFooter.tsx` ve `seo/prerender.ts` içindeki `shell()`
+- Süs öğeleri (fotoğraf kolajı, örnek takvim): `src/lib/seo/homeArt.ts`
+
+Birini değiştiren öbürünü de değiştirir; `npm run build` statik sayfaları `dist/_seo` altına yazar.
+
+## 4. Geçişten sonra kalan işler
+
+- **Mobil uygulamalar:** yeni görünüm uygulamalara yeni sürüm derlenip mağazalara gönderildiğinde gelir.
+  Uygulama simgesi, açılış ekranı ve mağaza ekran görüntüleri eski (siyah-altın) haldedir.
+- **Bakım sayfası:** `src/pages/Maintenance.tsx` kendi (siyah-altın) tasarımını taşır.
+- **Metinler:** site başlığı ve açıklamaları "kuaför, berber ve güzellik" der (`index.html`, `src/lib/seo`);
+  yeni sektörler açıldıkça güncellenmelidir. "İşletmeler için" sayfası da güzellik işletmelerine seslenir.
+- **Hazır kapaklar:** işletme panelindeki kapak seçici yalnızca güzellik fotoğrafları sunar.
+- **Uygulama indirme bölümü:** App Store bağlantısı geldiğinde ana sayfaya eklenecek.
+- **Eski değerler:** `src/index.css` içindeki eski görünüm değişkenleri temizlenebilir.
 
 ## 5. Test
 
 ```bash
+npm run typecheck
+npm run lint
+npm run build
 bash tests/e2e/run_all.sh
 ```
 
-`s5_skin.cjs` anahtarı dener: normal ziyaret klasik kalır, `?skin=v2` yalnızca o cihazda açar, `?skin=classic` geri alır.
+`tests/e2e/s5_skin.cjs` görünümü ve temayı dener: her ziyaret yeni görünümle ve aydınlık başlar, karanlık mod
+seçimi hatırlanır, sektör renkleri temaya uyar.

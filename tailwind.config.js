@@ -73,6 +73,8 @@ export default {
         pop: '0 4px 12px -2px rgb(24 23 20 / 0.08), 0 24px 56px -20px rgb(24 23 20 / 0.32)',
         // Fotoğraf üstünde yüzen kartlar ve arama kutusu; temaya göre değişir.
         float: 'var(--shadow-float)',
+        // Kart çerçevesi (.tile): temaya göre ince çizgi ya da çizgi ve hafif gölge.
+        tile: 'var(--shadow-tile)',
       },
       keyframes: {
         'fade-up': { '0%': { opacity: 0, transform: 'translateY(6px)' }, '100%': { opacity: 1, transform: 'translateY(0)' } },

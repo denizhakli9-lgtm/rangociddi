@@ -11,6 +11,7 @@ import type { Block, BlockLink, FaqItem } from '../blocks';
 import type { SeoLang } from '../meta';
 import { locativeTr } from '../places';
 import { PAYMENTS_IN_TEST_MODE } from '../config';
+import { whatsAppUrl } from '../../contact';
 
 const pick = (lang: SeoLang, tr: string, en: string) => (lang === 'en' ? en : tr);
 
@@ -18,6 +19,12 @@ export const FOR_BUSINESS_PATH = '/isletmeler-icin';
 export const FAQ_PATH = '/sss';
 export const BUSINESS_SIGNUP_PATH = '/kayit?tip=isletme';
 export const CANCELLATION_POLICY_PATH = '/yasal/iptal-iade';
+export const CATEGORIES_PATH = '/kategoriler';
+
+/** A sector's place on the categories page, which lists every category under its sector. */
+export function sectorAnchorPath(sectorId: string): string {
+  return `${CATEGORIES_PATH}#${sectorId}`;
+}
 
 /** The site-wide links shown in the footer of every customer page (and of the static pages). */
 export function siteLinks(lang: SeoLang): BlockLink[] {
@@ -112,21 +119,46 @@ export function bookingFaqItems(lang: SeoLang): FaqItem[] {
   ];
 }
 
-/** `placeName` ("Karşıyaka") makes the call local: "Karşıyaka’da işletmeniz mi var?". */
+/**
+ * The call to business owners. On a listing page it is short and local (`placeName`:
+ * "Karşıyaka’da işletmeniz mi var?"); on the home page it is the full panel, with what the
+ * owner gets (the same facts as on /isletmeler-icin) and a sample day from the calendar.
+ */
 export function ownerCtaBlock(lang: SeoLang, placeName?: string): Block {
+  const signup = { label: pick(lang, 'İşletme hesabı oluştur', 'Create a business account'), path: BUSINESS_SIGNUP_PATH };
+  if (placeName) {
+    return {
+      kind: 'cta',
+      title: pick(lang, `${locativeTr(placeName)} işletmeniz mi var?`, `Do you run a business in ${placeName}?`),
+      text: pick(
+        lang,
+        'İşletmenizi Rango’ya ekleyin: hizmetlerinizi, fiyatlarınızı ve çalışma saatlerinizi tanımlayın, müşterileriniz sizden online randevu alsın.',
+        'Add your business to Rango: set up your services, prices and opening hours, and let customers book you online.',
+      ),
+      actions: [{ label: pick(lang, 'İşletmeler için Rango', 'Rango for businesses'), path: FOR_BUSINESS_PATH, primary: true }, signup],
+    };
+  }
   return {
     kind: 'cta',
-    title: placeName
-      ? pick(lang, `${locativeTr(placeName)} işletmeniz mi var?`, `Do you run a business in ${placeName}?`)
-      : pick(lang, 'İşletme sahibi misiniz?', 'Do you run a business?'),
+    lang,
+    art: 'calendar',
+    title: pick(lang, 'İşletmeniz ya da uzmanlık alanınız mı var?', 'Do you run a business or a practice?'),
     text: pick(
       lang,
-      'İşletmenizi Rango’ya ekleyin: hizmetlerinizi, fiyatlarınızı ve çalışma saatlerinizi tanımlayın, müşterileriniz sizden online randevu alsın.',
-      'Add your business to Rango: set up your services, prices and opening hours, and let customers book you online.',
+      'Müşterileriniz hizmeti, uzmanı ve saati kendileri seçer; siz takviminizi, hizmetlerinizi ve ekibinizi tek panelden yönetirsiniz.',
+      'Your customers pick the service, the specialist and the time themselves; you manage your calendar, services and team from one panel.',
     ),
+    facts: [
+      pick(lang, 'Müşteriye yalnızca gerçekten boş olan saatler gösterilir.', 'Customers only see times that are really free.'),
+      pick(lang, 'Kapora ve iptal kurallarını siz belirlersiniz.', 'You set the deposit and cancellation rules.'),
+      pick(lang, 'Randevuları otomatik ya da tek tek onaylarsınız.', 'You confirm bookings automatically or one by one.'),
+    ],
     actions: [
-      { label: pick(lang, 'İşletmeler için Rango', 'Rango for businesses'), path: FOR_BUSINESS_PATH, primary: true },
-      { label: pick(lang, 'İşletme hesabı oluştur', 'Create a business account'), path: BUSINESS_SIGNUP_PATH },
+      { ...signup, primary: true },
+      {
+        label: pick(lang, 'WhatsApp’tan sorun', 'Ask on WhatsApp'),
+        path: whatsAppUrl(pick(lang, 'Merhaba, işletmemi Rango’ya eklemek istiyorum.', 'Hello, I would like to add my business to Rango.')),
+      },
     ],
   };
 }

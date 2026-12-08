@@ -6,6 +6,8 @@
  * Tarayıcıya ve `import.meta.env`'e bağlı değildir; hem uygulama (`placeholderImages.ts`) hem de
  * derleme eklentisi (statik sayfalar) aynı işletme için aynı görseli seçsin diye ayrı tutulur.
  */
+import { categorySector, sectorPhoto } from './sectors';
+
 const SECTORS: Record<string, string> = {
   kuafor: 'hair',
   berber: 'barber',
@@ -84,6 +86,16 @@ export function placeholderKey(key: string, category: CategoryRef): string {
 }
 
 /**
+ * File name of the automatic cover, relative to the site root. The ready-made covers are all
+ * beauty photographs, so a business of another sector (a pet groomer, a dietitian...) gets its
+ * sector's own photograph instead of a make-up brush.
+ */
+export function placeholderFile(key: string, category: CategoryRef): string {
+  const sector = categorySector(category);
+  return sector === 'guzellik' ? sectorFileName(placeholderKey(key, category)) : sectorPhoto(sector);
+}
+
+/**
  * Image URLs stored in the database (covers, galleries, staff avatars) can be written through
  * the REST API, so they are only rendered when they point at public objects in our own
  * `business-media` storage bucket or at the Pexels seed images. Anything else (tracking pixels,
@@ -127,7 +139,8 @@ export function coverChoice(
 ): CoverChoice {
   const own = safeImageUrlFor(b.cover_url, supabaseUrl, allowHttp);
   if (own) return { src: own, placeholder: false };
-  return { src: sectorFileName(sectorChoiceKey(b.cover_url) ?? placeholderKey(b.id ?? b.slug ?? '', b.categories)), placeholder: true };
+  const picked = sectorChoiceKey(b.cover_url);
+  return { src: picked ? sectorFileName(picked) : placeholderFile(b.id ?? b.slug ?? '', b.categories), placeholder: true };
 }
 
 /**

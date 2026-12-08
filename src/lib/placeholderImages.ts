@@ -2,7 +2,7 @@ import {
   SECTOR_CHOICE_PREFIX,
   SECTOR_VARIANTS,
   coverChoice,
-  placeholderKey,
+  placeholderFile,
   sectorChoiceKey,
   sectorFileName,
   sectorOf,
@@ -30,7 +30,7 @@ export function sectorChoiceSrc(coverUrl?: string | null): string | null {
 }
 
 export function placeholderCover(key: string, category: CategoryRef): string {
-  return fileFor(placeholderKey(key, category));
+  return `${import.meta.env.BASE_URL}${placeholderFile(key, category)}`;
 }
 
 export interface CoverImage {

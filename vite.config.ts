@@ -44,8 +44,6 @@ function headHints(supabaseUrl: string): Plugin {
   const PRELOAD_FONTS = [
     /^assets\/figtree-latin-wght-normal-[\w-]+\.woff2$/,
     /^assets\/figtree-latin-ext-wght-normal-[\w-]+\.woff2$/,
-    /^assets\/newsreader-latin-wght-normal-[\w-]+\.woff2$/,
-    /^assets\/newsreader-latin-ext-wght-normal-[\w-]+\.woff2$/,
   ];
   return {
     name: 'rango-head-hints',

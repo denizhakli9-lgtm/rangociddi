@@ -43,7 +43,6 @@ const AdminSetup = lazy(() => import('@/pages/admin/AdminSetup'));
 const FieldArea = lazy(() => import('@/pages/field/FieldArea'));
 const Maintenance = lazy(() => import('@/pages/Maintenance'));
 // Unlinked page that shows the new look's tokens and sector components (TEMA-REHBERI.md).
-const ThemePreview = lazy(() => import('@/pages/ThemePreview'));
 
 /** True when the site was opened through a password-recovery link (read before the auth client tidies the address). */
 const OPENED_WITH_RECOVERY = /type=recovery/.test(window.location.hash);
@@ -133,7 +132,6 @@ export default function App() {
           <Route path="/yonetim/*" element={<RequireAuth roles={['admin']}><AdminArea /></RequireAuth>} />
           {/* Field agents are ordinary accounts listed in field_agents; FieldArea checks membership itself. */}
           <Route path="/saha/*" element={<RequireAuth><FieldArea /></RequireAuth>} />
-          <Route path="/tema-onizleme" element={<ThemePreview />} />
           <Route path="*" element={<Navigate to="/kesfet" replace />} />
         </Routes>
       </Suspense>

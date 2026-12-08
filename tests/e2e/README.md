@@ -11,7 +11,7 @@ veritabanına, PayTR'ye, Google'a veya Apple'a bağlanılmaz.
 | `s2_search_bulk.cjs` | 120 hizmet: telefonda "ombre" araması ve randevuya geçiş, işletme panelinde toplu kategori taşıma |
 | `s3_chat.cjs` | Ödeme sonrası sohbet, işletme telefonunun sayfada görünmemesi, başka müşterinin erişememesi |
 | `s4_social.cjs` | Google/Apple ile kayıt, çıkış ve aynı hesaba tekrar giriş, Apple gizli e-posta, randevuya dönüş, e-posta koduyla hesap bağlama |
-| `s5_skin.cjs` | Görünüm anahtarı: normal ziyaret klasik kalır, `?skin=v2` yalnızca o cihazda yeni görünümü açar, `?skin=classic` ve önizleme sayfası geri alır (TEMA-REHBERI.md) |
+| `s5_skin.cjs` | Görünüm ve tema: her ziyaret yeni görünümle ve aydınlık başlar, eski `?skin=` anahtarı etkisizdir, karanlık mod seçimi hatırlanır ve sektör renkleri temaya uyar (TEMA-REHBERI.md) |
 
 Çalıştırma (proje klasöründe):
 

@@ -1,8 +1,11 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { BusinessCard } from '@/components/BusinessCard';
 import { ErrorState } from '@/components/ui/Feedback';
+import type { TodayAvailability } from '@/lib/homeData';
 import type { DiscoveryItem } from '@/lib/useDiscovery';
+import { BLOCK_STYLES as S } from '@/lib/seo/blockStyles';
 import { tx } from '@/i18n/locale';
 
 interface Props {
@@ -17,33 +20,39 @@ interface Props {
   favorites: Set<string>;
   toggle: (id: string) => void;
   showDistance: boolean;
-  availability?: Map<string, string>;
+  availability?: Map<string, TodayAvailability>;
   /** A secondary section: it shows nothing while loading or on error, so it never draws attention to itself. */
   quiet?: boolean;
+  /** Drawn on the calm, page-wide band (the main list of the home page). */
+  soft?: boolean;
+  /** Shown between the heading and the list, e.g. the sector pills. */
+  filter?: ReactNode;
 }
 
+/** On phones the cards scroll sideways; from tablets up they form a grid. */
+const LIST = 'no-scrollbar -mx-4 mt-6 flex snap-x snap-mandatory scroll-pl-4 gap-3 overflow-x-auto px-4 pb-1 pt-px sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:p-0 lg:grid-cols-3';
+
 /** A titled list of businesses on the home page. A section without businesses is not shown at all. */
-export function HomeBusinessSection({ title, description, href, items, loading, error, reload, favorites, toggle, showDistance, availability, quiet }: Props) {
+export function HomeBusinessSection({ title, description, href, items, loading, error, reload, favorites, toggle, showDistance, availability, quiet, soft, filter }: Props) {
   if (quiet && (loading || error)) return null;
-  if (!loading && !error && !items.length) return null;
+  if (!loading && !error && !items.length && !filter) return null;
   return (
-    <section aria-label={title}>
-      <div className="mb-5 flex items-end justify-between gap-4">
-        <div>
-          <h2 className="font-display text-[26px] text-white sm:text-3xl">{title}</h2>
-          {description && <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-mist">{description}</p>}
-        </div>
-        {href && <Link to={href} className="flex min-h-11 shrink-0 items-center gap-1 text-[13px] font-medium text-mist transition-colors hover:text-white">{tx('Tümünü gör', 'See all')} <ArrowRight className="h-3.5 w-3.5" /></Link>}
+    <section aria-label={title} className={soft ? S.softBand : undefined}>
+      <div className={S.sectionHead}>
+        <h2 className={S.sectionTitle}>{title}</h2>
+        {href && <Link to={href} className={S.sectionAction}>{tx('Tümünü gör', 'See all')}<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>}
       </div>
-      {error ? <ErrorState onRetry={reload} /> : loading ? (
-        <div className="grid grid-cols-2 gap-x-5 gap-y-8 lg:grid-cols-3" aria-label={tx('İşletmeler yükleniyor', 'Loading businesses')} aria-busy="true">
-          {[0, 1, 2].map((i) => <div key={i} className={`skeleton aspect-[4/3] !rounded-2xl ${i === 2 ? 'hidden lg:block' : ''}`} />)}
+      {description && <p className={S.sectionText}>{description}</p>}
+      {filter}
+      {error ? <div className="mt-6"><ErrorState onRetry={reload} /></div> : loading ? (
+        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-label={tx('İşletmeler yükleniyor', 'Loading businesses')} aria-busy="true">
+          {[0, 1, 2].map((i) => <div key={i} className={`skeleton h-[330px] !rounded-2xl ${i === 1 ? 'hidden sm:block' : i === 2 ? 'hidden lg:block' : ''}`} />)}
         </div>
       ) : (
-        <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-pl-4 gap-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-x-5 sm:gap-y-8 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3">
+        <div className={LIST}>
           {items.map((item) => (
-            <div key={item.business.id} className="w-[78%] max-w-[320px] shrink-0 snap-start sm:w-auto sm:max-w-none">
-              <BusinessCard business={item.business} distance={showDistance ? item.distance : null} openNow={item.openNow} favorite={favorites.has(item.business.id)} onToggleFavorite={toggle} availableAt={availability?.get(item.business.id)} />
+            <div key={item.business.id} className="w-[76%] min-w-[236px] max-w-[280px] shrink-0 snap-start sm:w-auto sm:min-w-0 sm:max-w-none">
+              <BusinessCard business={item.business} distance={showDistance ? item.distance : null} openNow={item.openNow} favorite={favorites.has(item.business.id)} onToggleFavorite={toggle} today={availability?.get(item.business.id)} />
             </div>
           ))}
         </div>

@@ -43,3 +43,21 @@
 | `public/sector-tattoo-6.webp` | Dövme | Tristan Sosteric | https://unsplash.com/photos/a-group-of-colorful-plastic-birds-XNsRMigT5M0 |
 | `public/sector-tattoo-7.webp` | Dövme | Ilya Godze | https://unsplash.com/photos/hand-with-tattoo-machine-creating-art-jHsbRYzXr1k |
 | `public/sector-tattoo-8.webp` | Dövme | Alex Ugolkov | https://unsplash.com/photos/a-table-topped-with-lots-of-bottles-of-liquid-nGb3VXlsORU |
+
+## Sektör fotoğrafları
+
+Ana sayfadaki sektör kartlarında, sektör sayfalarının üst bandında, paylaşım görselinde (`og-image.jpg`) ve kendi
+fotoğrafı olmayan Güzellik ve Bakım dışı işletmelerin kapağında kullanılır. Her fotoğrafın iki boyu vardır:
+`sektor-<ad>.webp` (1200 piksel) ve `sektor-<ad>-k.webp` (640 piksel). Hepsi Unsplash'ten alınmıştır
+([Unsplash Lisansı](https://unsplash.com/license)).
+
+Dört fotoğraf Unsplash'in görsel sunucusundaki adresinden indirildi; fotoğraf sayfaları indirme sırasında
+açılamadığı için fotoğrafçı adları kaydedilemedi. Adres, fotoğrafın Unsplash'teki kimliğini taşır.
+
+| Dosya | Sektör | Fotoğrafçı | Kaynak |
+|---|---|---|---|
+| `public/sektor-guzellik.webp` | Güzellik ve Bakım | Henry Davidson | `sector-beauty-4.webp` ile aynı fotoğraf (yukarıdaki tablo) |
+| `public/sektor-saglik.webp` | Sağlık | kaydedilemedi | https://images.unsplash.com/photo-1629909613654-28e377c37b09 |
+| `public/sektor-spor.webp` | Spor ve Hareket | kaydedilemedi | https://images.unsplash.com/photo-1544367567-0f2fcb009e0b |
+| `public/sektor-egitim.webp` | Eğitim ve Dersler | kaydedilemedi | https://images.unsplash.com/photo-1434030216411-0b793f4b4173 |
+| `public/sektor-evcil.webp` | Evcil Hayvan | kaydedilemedi | https://images.unsplash.com/photo-1548199973-03cce0bbc87b |

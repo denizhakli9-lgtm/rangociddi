@@ -113,6 +113,11 @@ export function cityCategoryPath(city: PlaceCity, categorySlug: string): string 
   return `/${city.slug}/${categorySlug}`;
 }
 
+/** `/izmir/guzellik-ve-bakim`: a sector's page (slugs: src/lib/sectors.ts). */
+export function citySectorPath(city: PlaceCity, sectorSlug: string): string {
+  return `/${city.slug}/${sectorSlug}`;
+}
+
 /** `/izmir/karsiyaka` */
 export function districtPath(city: PlaceCity, district: PlaceDistrict): string {
   return `/${city.slug}/${district.slug}`;

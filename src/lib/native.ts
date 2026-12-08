@@ -3,16 +3,18 @@ import { Browser } from '@capacitor/browser';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { isNative } from '@/lib/platform';
+import { currentSkin, pageColor } from '@/lib/theme';
 
 const SITE_HOSTS = ['rango.com.tr', 'www.rango.com.tr'];
 
-/** Status bar follows the app's light/dark theme. */
+/** Status bar follows the app's light/dark theme and, in the new look, its page background. */
 async function syncStatusBar() {
   const dark = document.documentElement.dataset.theme === 'dark';
+  const classic = dark ? '#080808' : '#f8f7f3';
   try {
     await StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light });
     // On iOS the background colour is only visible when overlaysWebView is false (it is true here).
-    await StatusBar.setBackgroundColor({ color: dark ? '#080808' : '#f8f7f3' });
+    await StatusBar.setBackgroundColor({ color: currentSkin() === 'classic' ? classic : pageColor() });
   } catch {
     /* not available on this platform */
   }

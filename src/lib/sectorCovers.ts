@@ -1,5 +1,7 @@
 /**
  * Sektör kapak görsellerinin saf çekirdeği (`/public/sector-<ad><varyant>.webp`).
+ * Buradaki "sektör" hazır kapak fotoğraflarının dosya grubudur (hair, barber, nails...); beş
+ * sektörlü üst başlık modeli `sectors.ts` dosyasındadır.
  *
  * Tarayıcıya ve `import.meta.env`'e bağlı değildir; hem uygulama (`placeholderImages.ts`) hem de
  * derleme eklentisi (statik sayfalar) aynı işletme için aynı görseli seçsin diye ayrı tutulur.

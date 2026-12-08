@@ -187,8 +187,8 @@ export default function Maintenance() {
 
               <p className="deco-body deco-rise" style={{ animationDelay: '0.35s' }}>
                 {tx(
-                  'Rango’yu sizin için yeniliyoruz. Randevularınız ve hesabınız güvende; kısa süre içinde daha iyi bir deneyimle yeniden buradayız.',
-                  'We are giving Rango a refresh. Your appointments and your account are safe, and we will be back shortly with a better experience.',
+                  'Rango’yu sizin için yeniliyoruz. Randevularınız ve hesabınız güvende; kısa süre içinde daha iyi bir deneyimle yeniden buradayız. Rango mobil uygulaması bu sürede çalışmaya devam ediyor.',
+                  'We are giving Rango a refresh. Your appointments and your account are safe, and we will be back shortly with a better experience. The Rango mobile app keeps working in the meantime.',
                 )}
               </p>
 

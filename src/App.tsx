@@ -70,7 +70,18 @@ function WebHome() {
   return <Home />;
 }
 
-/** The website while maintenance mode is on: every page shows the notice, only the legal texts stay open. */
+/** The notice every closed address shows. A password-recovery link that lands on "/" still reaches the reset page. */
+function MaintenanceNotice() {
+  const location = useLocation();
+  if (OPENED_WITH_RECOVERY && location.pathname === '/' && location.key === 'default') return <Navigate to="/sifre-yenile" replace />;
+  return <Maintenance />;
+}
+
+/**
+ * The website while maintenance mode is on: every page shows the notice. The legal texts stay
+ * open, and so do the two password pages: the mobile app is not in maintenance, and the
+ * password e-mail it sends leads to the website.
+ */
 function MaintenanceRoutes() {
   return (
     <BrowserRouter>
@@ -94,7 +105,9 @@ function MaintenanceRoutes() {
               </div>
             }
           />
-          <Route path="*" element={<Maintenance />} />
+          <Route path="/sifremi-unuttum" element={<ForgotPassword />} />
+          <Route path="/sifre-yenile" element={<ResetPassword />} />
+          <Route path="*" element={<MaintenanceNotice />} />
         </Routes>
       </Suspense>
     </BrowserRouter>

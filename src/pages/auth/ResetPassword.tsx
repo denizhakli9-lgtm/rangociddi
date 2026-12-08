@@ -15,6 +15,7 @@ import { AuthShell } from './AuthShell';
 import { publicUrl } from '@/lib/platform';
 import { tx } from '@/i18n/locale';
 import { isPhoneLoginEmail } from '@/lib/phoneLogin';
+import { maintenanceActive } from '@/lib/maintenance';
 
 // 'signed-in': an ordinary session without a recovery link. Setting a new
 // password from it would skip any proof of account ownership, so the person is
@@ -96,6 +97,12 @@ export default function ResetPassword() {
     };
   }, [linkError]);
 
+  // While the website is in maintenance there is no page to continue to: the confirmation stays
+  // on screen and says where the new password can be used.
+  const leave = (profile: Profile | null) => {
+    if (!maintenanceActive) setTimeout(() => navigate(homePathFor(profile), { replace: true }), 1600);
+  };
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (loading) return;
@@ -120,7 +127,7 @@ export default function ResetPassword() {
     setLoading(false);
     setStatus('done');
     window.history.replaceState(null, '', window.location.pathname);
-    setTimeout(() => navigate(homePathFor(profile as Profile | null), { replace: true }), 1600);
+    leave(profile as Profile | null);
   };
 
   // Phone accounts: prove the current password by signing in again (no e-mail or SMS is involved),
@@ -170,7 +177,7 @@ export default function ResetPassword() {
     setPassword2('');
     toast(tx('Şifreniz değiştirildi.', 'Your password has been changed.'));
     setStatus('done');
-    setTimeout(() => navigate(homePathFor(profile as Profile | null), { replace: true }), 1600);
+    leave(profile as Profile | null);
   };
 
   const sendLink = async () => {
@@ -274,7 +281,7 @@ export default function ResetPassword() {
 
   if (status === 'done') {
     return (
-      <AuthShell eyebrow={tx('Hesap kurtarma', 'Account recovery')} title={tx('Şifreniz Yenilendi', 'Password updated')} subtitle={tx('Yeni şifrenizle oturumunuz açıldı, sizi yönlendiriyoruz.', 'You are signed in with your new password; redirecting you now.')}>
+      <AuthShell eyebrow={tx('Hesap kurtarma', 'Account recovery')} title={tx('Şifreniz Yenilendi', 'Password updated')} subtitle={maintenanceActive ? tx('Yeni şifrenizle Rango uygulamasında giriş yapabilirsiniz.', 'You can now sign in to the Rango app with your new password.') : tx('Yeni şifrenizle oturumunuz açıldı, sizi yönlendiriyoruz.', 'You are signed in with your new password; redirecting you now.')}>
         <div className="flex animate-fade-up items-center gap-4 rounded-2xl border border-success-500/30 bg-success-500/10 p-6">
           <CheckCircle2 className="h-6 w-6 shrink-0 text-success-300" />
           <p className="text-sm text-success-300">{tx('Şifreniz başarıyla güncellendi.', 'Your password has been updated.')}</p>

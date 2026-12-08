@@ -6,20 +6,23 @@ import { useCategories, useCityListing } from '@/lib/landingApi';
 import { checkTodayAvailability, fetchUpcomingAppointment } from '@/lib/homeData';
 import { formatDate, formatTime } from '@/lib/format';
 import { isDemoBusiness } from '@/lib/demo';
+import { businessCover } from '@/lib/placeholderImages';
+import { SECTORS, categorySector, type SectorId } from '@/lib/sectors';
 import { isTestBusiness } from '@/lib/seo/config';
 import { useAsync } from '@/lib/useAsync';
 import { useFavorites } from '@/lib/useFavorites';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUserLocation } from '@/contexts/LocationContext';
-import { CategoryIcon } from '@/components/CategoryIcon';
 import { ErrorState } from '@/components/ui/Feedback';
-import { AppointmentStatusBadge } from '@/components/ui/Badge';
+import { SectorFilter } from '@/components/sector/SectorFilter';
 import { HomeBusinessSection } from './HomeSections';
 import { categoryName } from '@/i18n/categories';
-import { locale, tx } from '@/i18n/locale';
-import { DEFAULT_CITY, cityCategoryPath, locativeTr } from '@/lib/seo/places';
+import { dict, locale, tx } from '@/i18n/locale';
+import { DEFAULT_CITY, locativeTr } from '@/lib/seo/places';
+import { heroCollageHtml } from '@/lib/seo/homeArt';
+import { HOME_STYLES as H } from '@/lib/seo/homeStyles';
 import { homeMeta } from '@/lib/seo/meta';
-import { homeExtraBlocks, homeSchemas } from '@/lib/seo/pages/home';
+import { homeExtraBlocks, homeLead, homeSchemas, popularCategories } from '@/lib/seo/pages/home';
 import { useSeo } from '@/lib/seo/useSeo';
 import { Blocks } from '@/components/seo/Blocks';
 
@@ -27,8 +30,6 @@ import { Blocks } from '@/components/seo/Blocks';
 const HOME_PAGE_SIZE = 36;
 const MAX_BOOKABLE = 9;
 const MAX_SAMPLES = 6;
-
-const heroPhoto = (name: string) => `${import.meta.env.BASE_URL}sector-${name}.webp`;
 
 export default function Home() {
   const { profile } = useAuth();
@@ -53,7 +54,7 @@ export default function Home() {
     document.addEventListener('visibilitychange', refresh);
     return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
   }, []);
-  // The first free time today, shown on the card of each bookable business that still has one.
+  // Today's next free times, shown on the card of each bookable business that still has one.
   const availabilityQ = useAsync(async () => (discoveryQ.loading ? null : checkTodayAvailability(bookable.filter((i) => i.availableToday))), [bookable, discoveryQ.loading, availabilityVersion]);
   const { ids, toggle } = useFavorites();
   const navigate = useNavigate();
@@ -64,8 +65,8 @@ export default function Home() {
   };
   const shared = { favorites: ids, toggle, showDistance: hasChosen, loading: discoveryQ.loading, error: discoveryQ.error, reload: discoveryQ.reload };
   const lang = locale();
-  // How it works, links by service and area, the common questions and the call to business owners:
-  // the same blocks (and structured data) the static home page carries.
+  // The sector cards, how it works, links by service and area, the common questions and the call to
+  // business owners: the same blocks (and structured data) the static home page carries.
   const extrasInput = useMemo(
     () => ({
       lang,
@@ -76,74 +77,84 @@ export default function Home() {
     }),
     [lang, categoriesQ.data, listingQ.data],
   );
-  // The bookable businesses and the categories are already listed above, with live opening and availability details.
-  const extras = useMemo(() => homeExtraBlocks(extrasInput).filter((block) => block.kind !== 'businesses' && block.kind !== 'links'), [extrasInput]);
+  const blocks = useMemo(() => homeExtraBlocks(extrasInput), [extrasInput]);
+  const sectorBlocks = useMemo(() => blocks.filter((block) => block.kind === 'sectors'), [blocks]);
+  // The bookable businesses are listed by the live section below, with today's free times.
+  const extras = useMemo(() => blocks.filter((block) => block.kind !== 'sectors' && block.kind !== 'businesses'), [blocks]);
+  const popular = useMemo(() => popularCategories(extrasInput), [extrasInput]);
   useSeo(useMemo(() => ({ ...homeMeta(lang), jsonLd: [...(homeMeta(lang).jsonLd ?? []), ...homeSchemas(extrasInput)] }), [lang, extrasInput]));
+
+  // The sector pills appear once the list spans more than one sector.
+  const [sector, setSector] = useState<SectorId | null>(null);
+  const listedSectors = useMemo(() => SECTORS.filter((s) => bookable.some((i) => categorySector(i.business.categories) === s.id)), [bookable]);
+  const activeSector = sector && listedSectors.some((s) => s.id === sector) ? sector : null;
+  const listed = useMemo(() => (activeSector ? bookable.filter((i) => categorySector(i.business.categories) === activeSector) : bookable), [bookable, activeSector]);
+
   const upcoming = upcomingQ.data;
+  const upcomingCover = upcoming?.businesses ? businessCover(upcoming.businesses) : null;
   const firstName = profile?.full_name?.trim().split(/\s+/)[0];
-  const searchLabel = tx('İşletme, hizmet veya semt ara', 'Search businesses, services or areas');
+  const searchLabel = tx('Hizmet veya işletme ara', 'Search services or businesses');
 
   return (
-    <div className="space-y-12 sm:space-y-16">
-      <section className="grid items-center gap-10 pt-4 sm:pt-8 lg:grid-cols-[minmax(0,1fr)_420px] lg:gap-16 lg:pb-6 lg:pt-10">
-        <div>
-          {firstName && <p className="mb-3 text-sm text-mist">{tx(`Merhaba, ${firstName}`, `Hello, ${firstName}`)}</p>}
-          <h1 className="font-display text-[42px] leading-[1.04] tracking-[-0.02em] text-white sm:text-6xl lg:text-[68px]">{tx('Randevunun yeni yolu.', 'The new way to book.')}</h1>
-          <p className="mt-4 max-w-md text-[15px] leading-relaxed text-mist sm:text-base">{tx(`Kuaför, berber ve güzellik randevunuzu online alın: ${locativeTr(location.city)}ki işletmeleri keşfedin, size en uygun saati seçin.`, `Book hair, barber and beauty appointments online: discover businesses in ${location.city} and pick the time that suits you.`)}</p>
-          <form onSubmit={submit} role="search" className="mt-7 flex max-w-xl items-center gap-1 rounded-2xl border border-line bg-coal p-1.5 shadow-gold transition-colors focus-within:border-white/50">
-            <Search className="ml-2.5 h-[18px] w-[18px] shrink-0 text-mist-3" strokeWidth={1.75} />
-            <input aria-label={searchLabel} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={searchLabel} enterKeyHint="search" className="h-11 min-w-0 flex-1 bg-transparent px-1.5 text-[15px] text-white placeholder:text-mist-3 focus:outline-none" />
-            <Link to="/konum" aria-label={tx(`Konum: ${location.label}. Değiştir`, `Location: ${location.label}. Change`)} className="hidden h-11 max-w-[150px] shrink-0 items-center gap-1.5 border-l border-line pl-3 pr-2 text-[13px] text-mist transition-colors hover:text-white sm:flex">
-              <MapPin className="h-4 w-4 shrink-0 text-mist-3" strokeWidth={1.75} />
+    <div className={H.page}>
+      <section className={H.hero}>
+        <div className="min-w-0">
+          {firstName && <p className={H.greeting}>{tx(`Merhaba, ${firstName}`, `Hello, ${firstName}`)}</p>}
+          <h1 className={H.title}>{tx('Randevunun', 'The new way')}<br />{tx('yeni yolu.', 'to book.')}</h1>
+          <p className={H.lead}>{homeLead(lang, location.city, extrasInput.businesses, extrasInput.categories)}</p>
+          <form onSubmit={submit} role="search" className={H.search}>
+            <label className={H.searchField}>
+              <Search className="h-[19px] w-[19px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <input type="search" aria-label={searchLabel} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={searchLabel} enterKeyHint="search" className={H.searchInput} />
+            </label>
+            <Link to="/konum" aria-label={tx(`Konum: ${location.label}. Değiştir`, `Location: ${location.label}. Change`)} className={H.searchPlace}>
+              <MapPin className="h-[18px] w-[18px] shrink-0 text-mist-2" strokeWidth={1.75} aria-hidden="true" />
               <span className="truncate">{location.label}</span>
             </Link>
-            <button type="submit" className="h-11 shrink-0 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-fg transition-colors hover:bg-primary/90">{tx('Ara', 'Search')}</button>
+            <button type="submit" className={H.searchButton}>{tx('Ara', 'Search')}</button>
           </form>
-          <Link to="/konum" className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-[13px] text-mist sm:hidden">
-            <MapPin className="h-4 w-4 text-mist-3" strokeWidth={1.75} />
+          <Link to="/konum" className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm text-mist sm:hidden">
+            <MapPin className="h-4 w-4 shrink-0 text-mist-2" strokeWidth={1.75} aria-hidden="true" />
             {hasChosen ? location.label : tx('Yakınınızdaki işletmeler için konum seçin', 'Choose a location to see businesses near you')}
-            <ArrowRight className="h-3.5 w-3.5" />
+            <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           </Link>
+          {popular.length > 0 && (
+            <ul className={H.popular} aria-label={tx('Çok arananlar', 'Popular searches')}>
+              {popular.map((link) => (
+                <li key={link.path}><Link to={link.path} className={H.popularChip}>{link.label}</Link></li>
+              ))}
+            </ul>
+          )}
         </div>
-        <div className="relative hidden lg:block" aria-hidden="true">
-          <img src={heroPhoto('barber-3')} alt="" width={840} height={1050} loading="lazy" decoding="async" className="aspect-[4/5] w-full rounded-3xl object-cover" />
-          <img src={heroPhoto('nails-7')} alt="" width={352} height={352} loading="lazy" decoding="async" className="absolute -bottom-8 -left-12 aspect-square w-44 rounded-2xl border-[5px] border-ink object-cover" />
-        </div>
+        {/* A fixed illustration built from constants (src/lib/seo/homeArt.ts); it carries no user data. */}
+        <div className={H.collage} aria-hidden="true" dangerouslySetInnerHTML={{ __html: heroCollageHtml(lang, import.meta.env.BASE_URL) }} />
       </section>
 
-      <section aria-label={tx('Hizmet kategorileri', 'Service categories')}>
-        <div className="mb-4 flex items-end justify-between gap-4">
-          <h2 className="font-display text-[26px] text-white sm:text-3xl">{tx('Hizmete göre keşfedin', 'Browse by service')}</h2>
-          <Link to="/kategoriler" className="flex min-h-11 shrink-0 items-center gap-1 text-[13px] font-medium text-mist transition-colors hover:text-white">{tx('Tüm kategoriler', 'All categories')} <ArrowRight className="h-3.5 w-3.5" /></Link>
-        </div>
-        {categoriesQ.error ? <ErrorState onRetry={categoriesQ.reload} /> : (
-          <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
-            {categoriesQ.loading ? Array.from({ length: 8 }).map((_, i) => <div key={i} className="skeleton h-11 w-28 shrink-0 !rounded-full" />) : (categoriesQ.data ?? []).map((c) => (
-              <Link key={c.id} to={cityCategoryPath(DEFAULT_CITY, c.slug)} className="flex h-11 shrink-0 items-center gap-2 rounded-full border border-line bg-coal pl-3.5 pr-4 text-sm text-white transition-colors hover:border-white/40">
-                <CategoryIcon name={c.icon} className="h-4 w-4 text-mist-2" />
-                {categoryName(c)}
-              </Link>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {profile?.role === 'customer' && (upcomingQ.loading ? <div className="skeleton h-32" aria-label={tx('Yaklaşan randevu yükleniyor', 'Loading your upcoming booking')} /> : upcomingQ.error ? <ErrorState message={tx('Yaklaşan randevunuz şu anda yüklenemedi.', 'Your upcoming booking could not be loaded right now.')} onRetry={upcomingQ.reload} /> : upcoming && (
-        <section className="card flex flex-wrap items-center justify-between gap-x-8 gap-y-4 p-5 sm:p-6" aria-label={tx('Yaklaşan randevunuz', 'Your upcoming booking')}>
-          <div className="min-w-0">
-            <p className="text-[13px] font-medium text-mist-2">{tx('Yaklaşan randevunuz', 'Your upcoming booking')}</p>
-            <h2 className="mt-1 truncate text-lg font-semibold text-white">{upcoming.businesses?.name ?? upcoming.service_name}</h2>
-            <p className="mt-0.5 text-sm text-mist">{upcoming.service_name} · {upcoming.employee_name}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-            <p className="text-sm font-semibold text-white">{formatDate(upcoming.starts_at, { day: 'numeric', month: 'long', weekday: 'short' })} · {formatTime(upcoming.starts_at)}</p>
-            <AppointmentStatusBadge status={upcoming.status} />
-            <Link to="/randevularim" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-white underline-offset-4 hover:underline">{tx('Randevuyu görüntüle', 'View booking')} <ArrowRight className="h-4 w-4" /></Link>
-          </div>
+      {profile?.role === 'customer' && (upcomingQ.loading ? <div className="skeleton h-[76px] !rounded-2xl" aria-label={tx('Yaklaşan randevu yükleniyor', 'Loading your upcoming booking')} /> : upcomingQ.error ? <ErrorState message={tx('Yaklaşan randevunuz şu anda yüklenemedi.', 'Your upcoming booking could not be loaded right now.')} onRetry={upcomingQ.reload} /> : upcoming && (
+        <section aria-label={tx('Yaklaşan randevunuz', 'Your upcoming booking')}>
+          <Link to="/randevularim" className="flex items-center gap-3.5 rounded-2xl bg-band p-3 pr-4 text-band-fg sm:p-4 sm:pr-5">
+            {upcomingCover?.src && !upcomingCover.placeholder && <img src={upcomingCover.src} alt="" loading="lazy" decoding="async" className="h-12 w-12 shrink-0 rounded-xl object-cover sm:h-14 sm:w-14" />}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-xs font-semibold leading-4 text-band-sub">{tx('Yaklaşan randevunuz', 'Your upcoming booking')} · {dict().appointmentStatus[upcoming.status]}</span>
+              <span className="mt-0.5 block truncate text-[15px] font-bold leading-[21px] sm:text-base">{[upcoming.service_name, upcoming.businesses?.name].filter(Boolean).join(' · ')}</span>
+              <span className="block truncate text-[13px] leading-[18px] tabular-nums text-band-sub sm:text-sm">{[`${formatDate(upcoming.starts_at, { day: 'numeric', month: 'long', weekday: 'short' })} ${formatTime(upcoming.starts_at)}`, upcoming.employee_name, upcoming.businesses?.district].filter(Boolean).join(' · ')}</span>
+            </span>
+            <ArrowRight className="h-[18px] w-[18px] shrink-0 text-band-sub" aria-hidden="true" />
+          </Link>
         </section>
       ))}
 
-      <HomeBusinessSection {...shared} items={bookable} availability={availabilityQ.data ?? undefined} title={tx(`${locativeTr(location.city)} randevu alabileceğiniz işletmeler`, `Businesses you can book in ${location.city}`)} href="/ara" />
+      <Blocks blocks={sectorBlocks} />
+
+      <HomeBusinessSection
+        {...shared}
+        soft
+        items={listed}
+        availability={availabilityQ.data ?? undefined}
+        title={tx(`${locativeTr(location.city)} randevu alabileceğiniz işletmeler`, `Businesses you can book in ${location.city}`)}
+        href="/ara"
+        filter={listedSectors.length > 1 ? <SectorFilter value={activeSector} onChange={setSector} sectors={listedSectors} className="-mx-4 mt-5 px-4 sm:mx-0 sm:px-0" /> : undefined}
+      />
       <HomeBusinessSection {...shared} items={samples} quiet title={tx('Örnek profiller', 'Sample profiles')} description={tx('Bir işletme sayfasının Rango’da nasıl göründüğünü gösteren örnekler. Bu profillerden randevu alınamaz.', 'Examples of how a business page looks on Rango. These profiles cannot be booked.')} />
 
       <Blocks blocks={extras} />

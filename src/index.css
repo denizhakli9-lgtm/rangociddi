@@ -33,8 +33,6 @@
     --radius-2xl: 0.875rem;
     --radius-3xl: 1.25rem;
     --shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 14px 36px rgb(0 0 0 / 0.5);
-    /* Kart çerçevesi: koyu temada ince çizgi, açık temada çizgi ve hafif gölge. */
-    --shadow-tile: 0 0 0 1px rgb(var(--line));
     /* Sektör renkleri (src/lib/sectors.ts): koyu ton metin ve nokta, "tint" kart zemini içindir. */
     --sector-guzellik: 245 141 180;
     --sector-guzellik-tint: 51 20 31;
@@ -74,7 +72,6 @@
     --band-sub: 190 186 176;
     --band-line: 58 56 51;
     --shadow-float: 0 1px 2px rgb(19 21 25 / 0.06), 0 14px 36px rgb(19 21 25 / 0.1);
-    --shadow-tile: 0 0 0 1px rgb(var(--line)), 0 1px 2px rgb(19 21 25 / 0.05);
     --sector-guzellik: 190 30 90;
     --sector-guzellik-tint: 252 233 240;
     --sector-saglik: 11 119 114;
@@ -234,11 +231,6 @@
   .card {
     @apply rounded-2xl border border-line bg-coal;
   }
-  /* İşletme ve sonuç kartı: fotoğraf üstte, bilgiler altta; çerçevesi temaya göre çizgi ya da hafif gölgedir. */
-  .tile {
-    @apply flex h-full flex-col overflow-hidden rounded-2xl bg-coal;
-    box-shadow: var(--shadow-tile);
-  }
   /* Vurgulu kart: ince altın kenar, düz zemin. */
   .card-gold {
     @apply rounded-2xl border border-gold-500/45 bg-coal;
@@ -272,15 +264,6 @@
    */
   .safe-bottom {
     padding-bottom: env(safe-area-inset-bottom);
-  }
-  /*
-   * Sayfa genişliğindeki şerit: ortalanmış içerik sütununun içinden ekranın iki kenarına uzanır,
-   * içeriği yine sütunla hizalı kalır. Kaydırma çubuğunun payı, kapsayıcıdaki overflow-x: clip ile
-   * kırpılır (CustomerLayout ve statik sayfa çerçevesi).
-   */
-  .bleed {
-    margin-inline: calc(50% - 50vw);
-    padding-inline: calc(50vw - 50%);
   }
   /*
    * While the on-screen keyboard is open in the iOS app (html.kb-open, src/lib/keyboard.ts),

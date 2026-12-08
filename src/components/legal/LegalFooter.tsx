@@ -3,8 +3,7 @@ import { Logo } from '@/components/ui/Brand';
 import { WhatsAppIcon } from '@/components/WhatsAppSupport';
 import { COMPANY, LEGAL_LINKS, PAYMENT_PROVIDER, isPlaceholder, legalPath } from '@/lib/legal';
 import { locale, tx } from '@/i18n/locale';
-import { BUSINESS_SIGNUP_PATH, FOR_BUSINESS_PATH, sectorAnchorPath, siteLinks } from '@/lib/seo/pages/common';
-import { SECTORS } from '@/lib/sectors';
+import { BUSINESS_SIGNUP_PATH, siteLinks } from '@/lib/seo/pages/common';
 import { isNative, newTabClick, openedFromApp } from '@/lib/platform';
 import { whatsAppLinkProps } from '@/lib/whatsapp';
 
@@ -56,34 +55,29 @@ export function LegalFooter({ className = '' }: { className?: string }) {
   );
 }
 
-const columnTitle = 'mb-2 text-sm font-bold leading-5 text-white';
-const columnLink = 'block py-[7px] text-sm leading-5 text-mist transition-colors hover:text-white';
+const columnTitle = 'text-[13px] font-semibold text-white';
+const columnLink = 'text-[13px] text-mist transition-colors hover:text-white';
 
-/**
- * The website footer of the customer pages. The static pages carry the same footer
- * (`shell` in seo/prerender.ts); change both together.
- */
+/** The website footer of the customer pages. */
 export function SiteFooter() {
-  const lang = locale();
-  // "For businesses" has a column of its own.
-  const links = siteLinks(lang).filter((l) => l.path !== FOR_BUSINESS_PATH);
+  const links = siteLinks(locale());
   return (
-    <footer className="bg-soft pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-[env(safe-area-inset-bottom)]">
+    <footer className="border-t border-line-soft pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-[env(safe-area-inset-bottom)]">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="grid grid-cols-2 gap-x-8 gap-y-9 pb-10 pt-12 sm:pt-14 md:grid-cols-3 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1.25fr]">
-          <div className="col-span-2 md:col-span-3 lg:col-span-1">
+        <div className="grid gap-x-8 gap-y-10 py-12 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1.2fr]">
+          <div>
             <Logo size="sm" />
-            <p className="mt-3 max-w-[260px] text-sm leading-[1.55] text-mist">
+            <p className="mt-4 max-w-xs text-[13px] leading-relaxed text-mist">
               {tx('İzmir’de kuaför, berber ve güzellik işletmeleri için online randevu.', 'Online booking for hair, barber and beauty businesses in İzmir.')}
             </p>
-            <a {...whatsAppLinkProps()} className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-white underline-offset-4 hover:underline">
-              <WhatsAppIcon className="h-[18px] w-[18px] text-[#1fa855]" />
+            <a {...whatsAppLinkProps()} className="mt-5 inline-flex items-center gap-2 text-[13px] font-medium text-white transition-colors hover:text-mist">
+              <WhatsAppIcon className="h-4 w-4 text-[#1fa855]" />
               {tx('WhatsApp destek', 'WhatsApp support')}
             </a>
           </div>
           <nav aria-label={tx('Site bağlantıları', 'Site links')}>
             <p className={columnTitle}>{tx('Keşfet', 'Explore')}</p>
-            <ul>
+            <ul className="mt-4 space-y-2.5">
               {links.map((l) => (
                 <li key={l.path}>
                   <Link to={l.path} className={columnLink}>{l.label}</Link>
@@ -92,27 +86,17 @@ export function SiteFooter() {
               <li><Link to="/ara" className={columnLink}>{tx('İşletme ara', 'Search businesses')}</Link></li>
             </ul>
           </nav>
-          <nav aria-label={tx('Sektörler', 'Sectors')}>
-            <p className={columnTitle}>{tx('Sektörler', 'Sectors')}</p>
-            <ul>
-              {SECTORS.map((s) => (
-                <li key={s.id}>
-                  <Link to={sectorAnchorPath(s.id)} className={columnLink}>{s.name[lang]}</Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
           <nav aria-label={tx('İşletme bağlantıları', 'Business links')}>
-            <p className={columnTitle}>{tx('İşletmeler için', 'For businesses')}</p>
-            <ul>
-              <li><Link to={FOR_BUSINESS_PATH} className={columnLink}>{tx('Rango’ya katılın', 'Join Rango')}</Link></li>
+            <p className={columnTitle}>{tx('İşletmeler', 'Businesses')}</p>
+            <ul className="mt-4 space-y-2.5">
+              <li><Link to="/isletmeler-icin" className={columnLink}>{tx('Rango’ya katılın', 'Join Rango')}</Link></li>
               <li><Link to={BUSINESS_SIGNUP_PATH} className={columnLink}>{tx('İşletme hesabı oluştur', 'Create a business account')}</Link></li>
               <li><Link to="/giris" className={columnLink}>{tx('İşletme girişi', 'Business sign-in')}</Link></li>
             </ul>
           </nav>
-          <nav aria-label={tx('Yasal bağlantılar', 'Legal links')} className="col-span-2 md:col-span-1">
+          <nav aria-label={tx('Yasal bağlantılar', 'Legal links')}>
             <p className={columnTitle}>{tx('Yasal', 'Legal')}</p>
-            <ul className="grid grid-cols-2 gap-x-8 md:block">
+            <ul className="mt-4 space-y-2.5">
               {FOOTER_LEGAL_LINKS.map((l) => (
                 <li key={l.slug}>
                   <Link to={legalPath(l.slug)} className={columnLink}>{tx(l.label, l.labelEn)}</Link>
@@ -121,8 +105,8 @@ export function SiteFooter() {
             </ul>
           </nav>
         </div>
-        <div className="flex flex-col gap-3 border-t border-line-strong py-6 text-[13px] leading-5 text-mist-2 md:flex-row md:items-start md:justify-between md:gap-10">
-          <p className="shrink-0">© {new Date().getFullYear()} {ownerName()} · {tx('İzmir, Türkiye', 'İzmir, Türkiye')}</p>
+        <div className="flex flex-col gap-3 border-t border-line-soft py-6 text-xs text-mist-2 md:flex-row md:items-start md:justify-between md:gap-10">
+          <p className="shrink-0 text-mist-3">© {new Date().getFullYear()} {ownerName()}</p>
           <PaymentDisclosure className="md:max-w-2xl md:text-right" />
         </div>
       </div>

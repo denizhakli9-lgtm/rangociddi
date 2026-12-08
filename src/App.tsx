@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { CustomerLayout } from '@/components/layout/CustomerLayout';
 import { ProfileLoadError, RequireAuth } from '@/components/layout/RequireAuth';
 import { PageLoader } from '@/components/ui/Feedback';
@@ -43,6 +43,7 @@ const AdminSetup = lazy(() => import('@/pages/admin/AdminSetup'));
 const FieldArea = lazy(() => import('@/pages/field/FieldArea'));
 const Maintenance = lazy(() => import('@/pages/Maintenance'));
 // Unlinked page that shows the new look's tokens and sector components (TEMA-REHBERI.md).
+const ThemePreview = lazy(() => import('@/pages/ThemePreview'));
 
 /** True when the site was opened through a password-recovery link (read before the auth client tidies the address). */
 const OPENED_WITH_RECOVERY = /type=recovery/.test(window.location.hash);
@@ -66,56 +67,18 @@ function WebHome() {
     // Business owners and admins continue to their own panel.
     if (!loading && profile && homePathFor(profile) !== '/kesfet') return <Navigate to={homePathFor(profile)} replace />;
   }
-  return <Home />;
-}
-
-/** The notice every closed address shows. A password-recovery link that lands on "/" still reaches the reset page. */
-function MaintenanceNotice() {
-  const location = useLocation();
-  if (OPENED_WITH_RECOVERY && location.pathname === '/' && location.key === 'default') return <Navigate to="/sifre-yenile" replace />;
-  return <Maintenance />;
+  return maintenanceActive ? <Maintenance /> : <Home />;
 }
 
 /**
- * The website while maintenance mode is on: every page shows the notice. The legal texts stay
- * open, and so do the two password pages: the mobile app is not in maintenance, and the
- * password e-mail it sends leads to the website.
+ * The addresses maintenance mode closes: the pages that present Rango (home, search, categories,
+ * city pages, FAQ, the page for businesses). Everything a customer or a business needs for a
+ * booking that exists or a link that was shared stays open: sign-in, a business's own page and
+ * booking, a customer's bookings, the business, admin and field panels, the legal texts.
  */
-function MaintenanceRoutes() {
-  return (
-    <BrowserRouter>
-      <ScrollToTop />
-      <RouteSeo />
-      <Suspense fallback={<PageLoader />}>
-        <Routes>
-          <Route path="/yasal" element={<Navigate to="/yasal/aydinlatma-metni" replace />} />
-          <Route
-            path="/yasal/:slug"
-            element={
-              <div className="min-h-screen bg-ink">
-                <header className="mx-auto max-w-6xl px-4 pt-[calc(1.5rem+env(safe-area-inset-top))] sm:px-6">
-                  <Link to="/" className="font-display text-2xl font-semibold tracking-wide text-white">
-                    Rango<span className="text-gold-500">.</span>
-                  </Link>
-                </header>
-                <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6">
-                  <LegalPage />
-                </main>
-              </div>
-            }
-          />
-          <Route path="/sifremi-unuttum" element={<ForgotPassword />} />
-          <Route path="/sifre-yenile" element={<ResetPassword />} />
-          <Route path="*" element={<MaintenanceNotice />} />
-        </Routes>
-      </Suspense>
-    </BrowserRouter>
-  );
-}
+const CLOSED_IN_MAINTENANCE = ['/', '/kesfet', '/konum', '/ara', '/kategoriler', '/sss', '/isletmeler-icin', ...CITIES.map((city) => `/${city.slug}/:first?/:second?`)];
 
 export default function App() {
-  if (maintenanceActive) return <MaintenanceRoutes />;
-
   return (
     <BrowserRouter>
       <ScrollToTop />
@@ -129,12 +92,26 @@ export default function App() {
           <Route path="/sifremi-unuttum" element={<ForgotPassword />} />
           <Route path="/sifre-yenile" element={<ResetPassword />} />
 
+          {/* Maintenance mode (website only): the notice takes the place of the closed pages, without the site's header and footer. */}
+          {maintenanceActive &&
+            CLOSED_IN_MAINTENANCE.map((path) => <Route key={path} path={path} element={path === '/' || path === '/kesfet' ? <WebHome /> : <Maintenance />} />)}
+
           <Route element={<CustomerLayout />}>
-            {!isNative && <Route path="/" element={<WebHome />} />}
-            <Route path="/kesfet" element={isNative ? <Home /> : <WebHome />} />
-            <Route path="/konum" element={<LocationSelect />} />
-            <Route path="/ara" element={<SearchPage />} />
-            <Route path="/kategoriler" element={<Categories />} />
+            {!maintenanceActive && (
+              <>
+                {!isNative && <Route path="/" element={<WebHome />} />}
+                <Route path="/kesfet" element={isNative ? <Home /> : <WebHome />} />
+                <Route path="/konum" element={<LocationSelect />} />
+                <Route path="/ara" element={<SearchPage />} />
+                <Route path="/kategoriler" element={<Categories />} />
+                <Route path="/sss" element={<Faq />} />
+                <Route path="/isletmeler-icin" element={<ForBusiness />} />
+                {/* City, district and category pages: /izmir, /izmir/kuafor, /izmir/karsiyaka, /izmir/karsiyaka/berber */}
+                {CITIES.map((city) => (
+                  <Route key={city.slug} path={`/${city.slug}/:first?/:second?`} element={<Landing />} />
+                ))}
+              </>
+            )}
             <Route path="/i/:slug" element={<BusinessDetail />} />
             <Route path="/i/:slug/randevu" element={<RequireAuth roles={['customer']} allowGuest><BookingWizard /></RequireAuth>} />
             <Route path="/odeme/:id" element={<RequireAuth roles={['customer']}><Payment /></RequireAuth>} />
@@ -147,12 +124,6 @@ export default function App() {
             <Route path="/bildirimler" element={<RequireAuth><Notifications /></RequireAuth>} />
             <Route path="/yasal" element={<Navigate to="/yasal/aydinlatma-metni" replace />} />
             <Route path="/yasal/:slug" element={<LegalPage />} />
-            <Route path="/sss" element={<Faq />} />
-            <Route path="/isletmeler-icin" element={<ForBusiness />} />
-            {/* City, district and category pages: /izmir, /izmir/kuafor, /izmir/karsiyaka, /izmir/karsiyaka/berber */}
-            {CITIES.map((city) => (
-              <Route key={city.slug} path={`/${city.slug}/:first?/:second?`} element={<Landing />} />
-            ))}
           </Route>
 
           <Route path="/isletme/*" element={<RequireAuth roles={['business']}><OwnerArea /></RequireAuth>} />
@@ -162,6 +133,7 @@ export default function App() {
           <Route path="/yonetim/*" element={<RequireAuth roles={['admin']}><AdminArea /></RequireAuth>} />
           {/* Field agents are ordinary accounts listed in field_agents; FieldArea checks membership itself. */}
           <Route path="/saha/*" element={<RequireAuth><FieldArea /></RequireAuth>} />
+          <Route path="/tema-onizleme" element={<ThemePreview />} />
           <Route path="*" element={<Navigate to="/kesfet" replace />} />
         </Routes>
       </Suspense>

@@ -12,7 +12,6 @@
  * Bu dosya saf veridir: tarayıcıya ya da `@/` takma adına bağlı hiçbir şey içermez.
  */
 import type { PageMeta } from './meta';
-import type { SectorId } from '../sectors';
 
 export interface BlockLink {
   label: string;
@@ -31,13 +30,9 @@ export interface BusinessSummary {
   name: string;
   path: string;
   category?: string;
-  /** The sector of the business's category: the colour of the dot next to it. */
-  sector?: SectorId;
   district?: string;
   /** e.g. "₺250" */
   priceFrom?: string;
-  /** How many services the business lists, e.g. "12 hizmet". */
-  serviceCount?: string;
   /** e.g. "4.8" (only when the business has reviews) */
   rating?: string;
   reviewCount?: number;
@@ -54,51 +49,17 @@ export interface FaqItem {
   link?: BlockLink;
 }
 
-/** A sector on a card: its page when it can be visited, otherwise a short note such as "Yakında". */
-export interface SectorItem {
-  id: SectorId;
-  name: string;
-  /** One word, shown instead of the name where the card shrinks to a thumbnail (phones). */
-  short?: string;
-  /** The line under the name, e.g. "Kuaför, berber, tırnak…". */
-  text?: string;
-  image: { src: string; alt: string };
-  /** The sector's page and the words that lead to it ("Keşfet"). */
-  path?: string;
-  more?: string;
-  /** Shown instead of the link, e.g. "Yakında". */
-  note?: string;
-}
-
-/**
- * The band a landing page opens with, drawn across the page in the sector's tint (a neutral one
- * without `sector`): the trail, the heading, a search box and a photograph.
- */
-export interface HeroBand {
-  sector?: SectorId;
-  crumbs?: { name: string; path?: string }[];
-  image?: { src: string; alt: string };
-  /** A search box that opens /ara; `params` are sent along (e.g. the page's category). */
-  search?: { label: string; submit: string; params?: Record<string, string> };
-}
-
 export type Block =
   | { kind: 'breadcrumb'; items: { name: string; path?: string }[] }
-  | { kind: 'hero'; eyebrow?: string; title: string; lead?: string; actions?: BlockAction[]; band?: HeroBand }
-  /** `tone: 'soft'` draws the list on a calm band across the page; `action` is the link next to the title. */
-  | { kind: 'businesses'; title?: string; text?: string; items: BusinessSummary[]; tone?: 'soft'; action?: BlockLink }
-  /** Pills that lead to sibling pages; the page's own pill is marked `current`. `sector` colours the current one. */
-  | { kind: 'chips'; label: string; sector?: SectorId; items: (BlockLink & { current?: boolean })[] }
-  /** Sector cards. `compact` draws them as one-line rows (the "other sectors" list). */
-  | { kind: 'sectors'; title: string; text?: string; id?: string; compact?: boolean; items: SectorItem[] }
+  | { kind: 'hero'; eyebrow?: string; title: string; lead?: string; actions?: BlockAction[] }
+  | { kind: 'businesses'; title?: string; text?: string; items: BusinessSummary[] }
   | { kind: 'table'; title: string; text?: string; head: string[]; rows: string[][]; note?: string }
   | { kind: 'links'; title: string; text?: string; items: BlockLink[] }
   | { kind: 'steps'; title: string; text?: string; items: { title: string; text: string }[] }
   | { kind: 'features'; title: string; text?: string; items: { title: string; text: string }[] }
   | { kind: 'faq'; title: string; text?: string; items: FaqItem[] }
   | { kind: 'prose'; title?: string; paragraphs: string[] }
-  /** The call to business owners, on the inverse band. `facts` are ticked lines; `art` adds the sample calendar. */
-  | { kind: 'cta'; title: string; text?: string; actions: BlockAction[]; facts?: string[]; art?: 'calendar'; lang?: 'tr' | 'en' }
+  | { kind: 'cta'; title: string; text?: string; actions: BlockAction[] }
   | { kind: 'notice'; text: string; link?: BlockLink };
 
 export interface PageModel {
@@ -115,16 +76,19 @@ export function faqItems(blocks: Block[]): FaqItem[] {
   return blocks.flatMap((b) => (b.kind === 'faq' ? b.items : []));
 }
 
-/** The breadcrumb trail shown on the page, if it has one (on its own or inside the opening band). */
+/** The breadcrumb trail shown on the page, if it has one. */
 export function breadcrumbItems(blocks: Block[]): { name: string; path?: string }[] {
-  for (const b of blocks) {
-    if (b.kind === 'breadcrumb') return b.items;
-    if (b.kind === 'hero' && b.band?.crumbs) return b.band.crumbs;
-  }
-  return [];
+  const block = blocks.find((b) => b.kind === 'breadcrumb');
+  return block && block.kind === 'breadcrumb' ? block.items : [];
 }
 
-/** The rating as it is written on a card: "4.8 (12)". Empty for a business without reviews. */
-export function businessRatingText(item: BusinessSummary): string {
-  return item.rating ? `${item.rating}${item.reviewCount ? ` (${item.reviewCount})` : ''}` : '';
+/** The one-line facts under a business name: "Karşıyaka · ★ 4.8 (12) · ₺250’den". */
+export function businessFactsLine(item: BusinessSummary): string {
+  return [
+    item.district,
+    item.rating ? `★ ${item.rating}${item.reviewCount ? ` (${item.reviewCount})` : ''}` : '',
+    item.priceFrom ?? '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }

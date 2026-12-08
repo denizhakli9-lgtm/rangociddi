@@ -1,6 +1,6 @@
 /**
- * Şehir, sektör, semt ve kategori sayfaları: `/izmir`, `/izmir/guzellik-ve-bakim`, `/izmir/kuafor`,
- * `/izmir/karsiyaka`, `/izmir/karsiyaka/berber`.
+ * Şehir, semt ve kategori sayfaları: `/izmir`, `/izmir/kuafor`, `/izmir/karsiyaka`,
+ * `/izmir/karsiyaka/berber`.
  *
  * Sayfanın tamamı (başlık, açıklama, metin, işletme listesi, fiyat tablosu, sık sorulan
  * sorular, iç bağlantılar, yapısal veri) işletme verisinden üretilir; elle yazılmış, yere
@@ -10,12 +10,10 @@
  * Dizin kuralı: sayfa yalnızca yeterli sayıda gerçek ve randevu alınabilir işletme
  * listeliyorsa dizine girer (`INDEX_THRESHOLDS`). Örnek işletmeler sayılmaz; yalnızca hiç
  * gerçek işletme yokken, sayfa boş kalmasın diye "örnek" olarak gösterilir (noindex).
- * Sektör sayfası ayrıca şehir sayfasından farklı bir liste gösteriyorsa dizine girer: şehrin
- * bütün işletmeleri tek sektördeyken iki sayfa aynı listeyi tekrarlar.
  */
 import type { Block, BlockLink, FaqItem, PageModel } from '../blocks';
 import { SITE_NAME, breadcrumbSchema, clip, faqSchema, itemListSchema, type PageMeta, type SeoCategory, type SeoLang } from '../meta';
-import { cityCategoryPath, cityPath, citySectorPath, districtCategoryPath, districtPath, locativeTr, type PlaceCity, type PlaceDistrict } from '../places';
+import { cityCategoryPath, cityPath, districtCategoryPath, districtPath, locativeTr, type PlaceCity, type PlaceDistrict } from '../places';
 import {
   aggregateServicePrices,
   buildFacets,
@@ -23,7 +21,6 @@ import {
   filterByScope,
   formatPrice,
   formatPriceRange,
-  inSector,
   isBookable,
   isLandingIndexable,
   isSampleBusiness,
@@ -37,8 +34,6 @@ import {
   type ListingBusiness,
 } from '../listing';
 import { bookingFaqItems, howItWorksBlock, ownerCtaBlock } from './common';
-import { categoryLeadPhoto, sectorItems } from './sectorBlocks';
-import { categoriesOfSector, categorySector, sectorById, sectorPhoto, type Sector } from '../../sectors';
 
 export interface LandingInput {
   lang: SeoLang;
@@ -46,8 +41,6 @@ export interface LandingInput {
   district?: PlaceDistrict;
   /** The page's category, with name and description in the page's language. */
   category?: SeoCategory;
-  /** The page's sector (a city-wide page of its own; not combined with a district or a category). */
-  sector?: Sector;
   /** Every active category in display order, in the page's language. */
   categories: SeoCategory[];
   /** Every approved business of the city (real and sample) with its active services. */
@@ -149,41 +142,6 @@ function copyFor(input: LandingInput, kind: LandingKind, listed: ListingBusiness
   }
 
   const mix = categoryMix(input, listed);
-  if (input.sector) {
-    const name = input.sector.name[lang];
-    const nameLower = lang === 'en' ? name.toLowerCase() : lowerTr(name);
-    const offers = joinList(
-      lang,
-      mix.slice(0, 4).map((m) => (lang === 'en' ? m.name.toLowerCase() : lowerTr(m.name))),
-    );
-    const lead = n
-      ? pick(
-          lang,
-          `${placeLoc} ${nameLower} alanında online randevu alabileceğiniz ${n} işletme var${offers ? `: ${offers}` : ''}. Hizmetleri ve fiyatları karşılaştırın, size uyan saati seçin.`,
-          `${n === 1 ? 'There is 1 business' : `There are ${n} businesses`} for ${nameLower} in ${placeEn} that you can book online${offers ? `: ${offers}` : ''}. Compare services and prices and pick a time that suits you.`,
-        )
-      : pick(
-          lang,
-          `${placeLoc} ${nameLower} alanında Rango’da henüz online randevu alınabilen bir işletme yok. Yeni işletmeler eklendikçe burada listelenir.`,
-          `There is no business for ${nameLower} in ${placeEn} that can be booked on Rango yet. New businesses appear here as they join.`,
-        );
-    return {
-      eyebrow,
-      h1: pick(lang, `${placeLoc} ${name}`, `${name} in ${placeEn}`),
-      title: pick(lang, `${place} ${name}: Online Randevu | ${SITE_NAME}`, `${name} in ${placeEn}: Book Online | ${SITE_NAME}`),
-      lead,
-      description: clip(
-        n
-          ? pick(
-              lang,
-              `${placeLoc} ${nameLower} alanında ${n} işletmeden online randevu alın${offers ? `: ${offers}` : ''}. Hizmetleri ve fiyatları inceleyin, saati seçin.`,
-              `Book ${countLabel(lang, n)} for ${nameLower} in ${placeEn} online${offers ? `: ${offers}` : ''}. Compare services and prices and pick a time.`,
-            )
-          : lead,
-      ),
-      listTitle: pick(lang, `${placeLoc}ki ${nameLower} işletmeleri`, `${name} businesses in ${placeEn}`),
-    };
-  }
   // Category names in display order (stable across builds); as many as fit a search result title.
   const mixSlugs = new Set(mix.map((m) => m.slug));
   const mixNames = input.categories.filter((c) => mixSlugs.has(c.slug)).map((c) => c.name);
@@ -235,7 +193,6 @@ function breadcrumb(input: LandingInput): { name: string; path: string }[] {
     { name: SITE_NAME, path: '/' },
     { name: city.name, path: cityPath(city) },
   ];
-  if (input.sector) items.push({ name: input.sector.name[input.lang], path: citySectorPath(city, input.sector.slug) });
   if (district) items.push({ name: district.name, path: districtPath(city, district) });
   if (category) items.push({ name: category.name, path: landingPath(city, district, category.slug) });
   return items;
@@ -363,39 +320,17 @@ function ownFaqItems(input: LandingInput, listed: ListingBusiness[]): FaqItem[] 
   return items;
 }
 
-/**
- * The pills under the opening band. A sector page lists its categories; a city-wide category
- * page lists its sector's categories with its own marked, so one can move sideways.
- */
-function categoryChips(input: LandingInput, facets: Facets, sectorOpen: (sector: Sector) => boolean): Block | null {
-  const { lang, city, district, category, categories } = input;
-  if (district) return null;
-  const sector = input.sector ?? (category ? sectorById(categorySector(category)) : undefined);
-  if (!sector) return null;
-  const items = categoriesOfSector(categories, sector.id)
-    .map((c) => ({ c, count: facets.byCategory.get(c.slug) ?? 0 }))
-    .filter(({ c, count }) => c.slug === category?.slug || isLandingIndexable('cityCategory', count))
-    .map(({ c, count }) => ({ label: c.name, path: cityCategoryPath(city, c.slug), detail: count ? String(count) : undefined, current: c.slug === category?.slug }));
-  // The pill that leads up: the sector's own page, or the city's while the sector has no page worth visiting.
-  const all = input.sector || sectorOpen(sector) ? { label: pick(lang, 'Tümü', 'All'), path: citySectorPath(city, sector.slug), current: !!input.sector } : null;
-  if (!items.length || items.length + (all ? 1 : 0) < 2) return null;
-  return { kind: 'chips', label: pick(lang, `${sector.name[lang]} kategorileri`, `${sector.name[lang]} categories`), sector: sector.id, items: all ? [all, ...items] : items };
-}
-
 export function buildLandingPage(input: LandingInput): LandingModel {
   const { lang, city, district, category } = input;
-  // A sector page is city-wide and has no category of its own.
-  const sector = district || category ? undefined : input.sector;
   const scope = { district, categorySlug: category?.slug };
-  const kind: LandingKind = sector ? 'citySector' : landingKind(scope);
-  const path = sector ? citySectorPath(city, sector.slug) : landingPath(city, district, category?.slug);
-  const inScope = sector ? inSector(input.businesses, sector.id, input.categories) : filterByScope(city, input.businesses, scope, input.categories);
+  const kind = landingKind(scope);
+  const path = landingPath(city, district, category?.slug);
+  const inScope = filterByScope(city, input.businesses, scope, input.categories);
   const listed = sortForListing(inScope.filter(isBookable));
   const samples = listed.length ? [] : sortForListing(inScope.filter((b) => isSampleBusiness(b) && b.services.length > 0)).slice(0, MAX_SAMPLES);
   const facets = buildFacets(city, input.businesses, input.categories);
-  // A sector page that lists exactly what the city page lists only repeats it.
-  const indexable = isLandingIndexable(kind, listed.length) && (!sector || listed.length < facets.total);
-  const copy = copyFor({ ...input, sector }, kind, listed);
+  const indexable = isLandingIndexable(kind, listed.length);
+  const copy = copyFor(input, kind, listed);
   const labelOf = (b: ListingBusiness) => input.categories.find((c) => c.slug === b.categories?.slug)?.name;
   const summary = (b: ListingBusiness) => toSummary(b, lang, { categoryLabel: labelOf(b), supabaseUrl: input.supabaseUrl });
   const place = district?.name ?? city.name;
@@ -406,35 +341,16 @@ export function buildLandingPage(input: LandingInput): LandingModel {
   const query = searchParams.toString();
   const searchPath = `/ara${query ? `?${query}` : ''}`;
 
-  const trail = breadcrumb({ ...input, sector });
-  const cards = sectorItems(lang, city, input.businesses, input.categories);
-  const sectorOpen = (s: Sector) => !!cards.find((card) => card.id === s.id)?.path;
-  // The band takes the colour of the page's sector; a city or district page stays neutral.
-  const tone = sector?.id ?? (category ? categorySector(category) : undefined);
-  const photo = sector
-    ? { src: `/${sectorPhoto(sector.id)}`, alt: sector.photoAlt[lang] }
-    : category
-      ? { src: categoryLeadPhoto(category), alt: '' }
-      : undefined;
   const blocks: Block[] = [
+    { kind: 'breadcrumb', items: breadcrumb(input) },
     {
       kind: 'hero',
+      eyebrow: copy.eyebrow,
       title: copy.h1,
       lead: copy.lead,
-      band: {
-        sector: tone,
-        crumbs: trail,
-        image: photo,
-        search: {
-          label: pick(lang, 'Hizmet veya işletme ara', 'Search services or businesses'),
-          submit: pick(lang, 'Ara', 'Search'),
-          params: category ? { kategori: category.slug } : undefined,
-        },
-      },
+      actions: listed.length > 1 ? [{ label: pick(lang, 'Fiyata, puana veya mesafeye göre sırala', 'Sort by price, rating or distance'), path: searchPath }] : undefined,
     },
   ];
-  const chips = categoryChips({ ...input, sector }, facets, sectorOpen);
-  if (chips) blocks.push(chips);
 
   if (listed.length) {
     blocks.push({
@@ -442,8 +358,6 @@ export function buildLandingPage(input: LandingInput): LandingModel {
       title: copy.listTitle,
       text: listed.length > MAX_LISTED ? pick(lang, `En çok tercih edilen ${MAX_LISTED} işletme gösteriliyor.`, `Showing the ${MAX_LISTED} most popular businesses.`) : undefined,
       items: listed.slice(0, MAX_LISTED).map(summary),
-      // The sector is not a search filter, so its page does not offer the sorted list.
-      action: listed.length > 1 && !sector ? { label: pick(lang, 'Filtrele ve sırala', 'Filter and sort'), path: searchPath } : undefined,
     });
   } else if (samples.length) {
     blocks.push({
@@ -460,13 +374,7 @@ export function buildLandingPage(input: LandingInput): LandingModel {
 
   const table = priceTable(input, listed);
   if (table) blocks.push(table);
-  if (sector) {
-    blocks.push({ kind: 'sectors', title: pick(lang, 'Diğer sektörler', 'Other sectors'), compact: true, items: cards.filter((card) => card.id !== sector.id) });
-  } else {
-    // The city page is where the sectors meet.
-    if (kind === 'city') blocks.push({ kind: 'sectors', title: pick(lang, 'Sektörler', 'Sectors'), compact: true, items: cards });
-    blocks.push(...siblingBlocks(input, facets));
-  }
+  blocks.push(...siblingBlocks(input, facets));
   blocks.push(howItWorksBlock(lang));
   // The page's own questions first, then the ones every listing page answers the same way. Only
   // the page's own questions are marked up as FAQPage; the common ones are marked up once, on /sss.
@@ -480,7 +388,7 @@ export function buildLandingPage(input: LandingInput): LandingModel {
     path,
     noindex: !indexable,
     jsonLd: [
-      breadcrumbSchema(trail),
+      breadcrumbSchema(breadcrumb(input)),
       ...(listed.length ? [itemListSchema(copy.listTitle, listed.slice(0, MAX_LISTED).map((b) => ({ name: b.name, path: `/i/${b.slug}` })))] : []),
       ...(indexable && ownQuestions.length ? [faqSchema(ownQuestions)] : []),
     ],

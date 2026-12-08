@@ -48,25 +48,14 @@ export async function fetchUpcomingAppointment(customerId?: string) {
 /** Services checked per business: the shortest ones are the likeliest to fit a free gap. */
 const SERVICES_CHECKED_PER_BUSINESS = 2;
 
-/** How many of today's free times a card shows. */
-const SLOTS_SHOWN = 3;
-
-/** What a business card says about today: the next free times and the service they are for. */
-export interface TodayAvailability {
-  /** Start times (ISO) of the next free slots today, earliest first. */
-  slots: string[];
-  serviceName: string;
-  price: number;
-}
-
 export async function checkTodayAvailability(items: DiscoveryItem[]) {
-  const available = new Map<string, TodayAvailability>();
+  const available = new Map<string, string>();
   // Sample (demo) businesses cannot be booked, so they never show a "free slot today".
   const bookable = items.filter((i) => !isDemoBusiness(i.business));
   if (!bookable.length) return available;
-  const { data, error } = await supabase.from('services').select('id, business_id, name, price, duration_minutes').in('business_id', bookable.map((i) => i.business.id)).eq('is_active', true).order('sort_order');
+  const { data, error } = await supabase.from('services').select('id, business_id, duration_minutes').in('business_id', bookable.map((i) => i.business.id)).eq('is_active', true).order('sort_order');
   if (error) throw error;
-  const services = (data ?? []) as Pick<Service, 'id' | 'business_id' | 'name' | 'price' | 'duration_minutes'>[];
+  const services = (data ?? []) as Pick<Service, 'id' | 'business_id' | 'duration_minutes'>[];
   const today = dateKey();
   await Promise.all(bookable.map(async ({ business }) => {
     const candidates = services
@@ -75,10 +64,9 @@ export async function checkTodayAvailability(items: DiscoveryItem[]) {
       .slice(0, SERVICES_CHECKED_PER_BUSINESS);
     for (const service of candidates) {
       const slots = await fetchSlots(service.id, null, today);
-      // The same time is offered once per free specialist; the card shows each time once.
-      const times = [...new Set(slots.map((s) => Date.parse(s.slot_start)).filter((t) => Number.isFinite(t) && t > Date.now()))].sort((a, b) => a - b);
-      if (times.length) {
-        available.set(business.id, { slots: times.slice(0, SLOTS_SHOWN).map((t) => new Date(t).toISOString()), serviceName: service.name, price: Number(service.price) });
+      const next = slots.filter((s) => Number.isFinite(Date.parse(s.slot_start)) && Date.parse(s.slot_start) > Date.now()).sort((a, b) => Date.parse(a.slot_start) - Date.parse(b.slot_start))[0];
+      if (next) {
+        available.set(business.id, next.slot_start);
         break;
       }
     }

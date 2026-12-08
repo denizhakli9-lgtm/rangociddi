@@ -91,8 +91,8 @@ export default function SearchPage() {
   return (
     <div>
       <div className="mb-6">
-        <h1 className="font-display text-[30px] font-extrabold leading-[1.1] tracking-[-0.035em] text-white sm:text-4xl">{currentCategory ? categoryName(currentCategory) : q ? tx(`“${q}” için sonuçlar`, `Results for “${q}”`) : tx('Tüm işletmeler', 'All businesses')}</h1>
-        {currentCategory?.description && <p className="mt-2.5 max-w-xl text-[15px] leading-relaxed text-mist">{categoryDescription(currentCategory)}</p>}
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px] text-white">{currentCategory ? categoryName(currentCategory) : q ? tx(`“${q}” için sonuçlar`, `Results for “${q}”`) : tx('Tüm işletmeler', 'All businesses')}</h1>
+        {currentCategory?.description && <p className="mt-2 max-w-xl text-sm text-mist">{categoryDescription(currentCategory)}</p>}
       </div>
 
       <form
@@ -104,18 +104,18 @@ export default function SearchPage() {
         className="flex items-center gap-2"
       >
         <div className="relative flex-1">
-          <SearchIcon className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-mist-2" strokeWidth={1.75} />
-          <input aria-label={tx('İşletme, hizmet veya semt ara', 'Search businesses, services or areas')} value={text} onChange={(e) => setText(e.target.value)} placeholder={tx('Hizmet, salon veya semt', 'Service, salon or area')} className="h-12 w-full rounded-2xl border border-line-strong bg-coal pl-12 pr-10 text-[15px] text-white placeholder:text-mist-2 focus:border-white/60 focus:outline-none" />
+          <SearchIcon className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-mist-2" />
+          <input aria-label={tx('İşletme, hizmet veya semt ara', 'Search businesses, services or areas')} value={text} onChange={(e) => setText(e.target.value)} placeholder={tx('Hizmet, salon veya semt', 'Service, salon or area')} className="h-12 w-full rounded-full border border-line bg-coal pl-11 pr-10 text-sm text-white placeholder:text-mist-3 focus:border-gold-500/60 focus:outline-none" />
           {text && (
             <button type="button" onClick={() => { setText(''); update({ q: null }); }} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-mist-2 hover:text-white" aria-label={tx('Temizle', 'Clear')}>
               <X className="h-4 w-4" />
             </button>
           )}
         </div>
-        <button type="button" onClick={() => setFiltersOpen(true)} aria-label={activeFilters > 0 ? tx(`Filtreler (${activeFilters} etkin)`, `Filters (${activeFilters} active)`) : tx('Filtreler', 'Filters')} className="relative flex h-12 shrink-0 items-center gap-2 rounded-2xl border border-line-strong bg-coal px-4 text-sm font-semibold text-white transition-colors hover:border-white/60">
-          <SlidersHorizontal className="h-4 w-4" />
+        <button type="button" onClick={() => setFiltersOpen(true)} aria-label={activeFilters > 0 ? tx(`Filtreler (${activeFilters} etkin)`, `Filters (${activeFilters} active)`) : tx('Filtreler', 'Filters')} className="relative flex h-12 items-center gap-2 rounded-full border border-line bg-coal px-4 text-sm text-white transition hover:border-white/30">
+          <SlidersHorizontal className="h-4 w-4 text-gold-400" />
           <span className="hidden sm:inline">{tx('Filtreler', 'Filters')}</span>
-          {activeFilters > 0 && <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-fg">{activeFilters}</span>}
+          {activeFilters > 0 && <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gold-500 text-[10px] font-bold text-ink">{activeFilters}</span>}
         </button>
       </form>
 
@@ -128,20 +128,20 @@ export default function SearchPage() {
 
       <div className="mb-5 mt-6 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <p className="shrink-0 text-sm font-medium text-mist">{loading ? t.common.loading : tx(`${total} işletme`, total === 1 ? '1 business' : `${total} businesses`)}</p>
+          <p className="shrink-0 text-sm text-mist">{loading ? t.common.loading : tx(`${total} işletme`, total === 1 ? '1 business' : `${total} businesses`)}</p>
           {/* The header shows the location on wider screens only; distances here are measured from it. */}
-          <Link to="/konum" aria-label={tx(`Konum: ${location.label}. Değiştir`, `Location: ${location.label}. Change`)} className="inline-flex min-h-11 min-w-0 items-center gap-1 text-sm text-mist lg:hidden">
-            <MapPin className="h-4 w-4 shrink-0 text-mist-2" strokeWidth={1.75} />
+          <Link to="/konum" aria-label={tx(`Konum: ${location.label}. Değiştir`, `Location: ${location.label}. Change`)} className="inline-flex min-h-11 min-w-0 items-center gap-1 text-[13px] text-mist lg:hidden">
+            <MapPin className="h-4 w-4 shrink-0 text-mist-3" strokeWidth={1.75} />
             <span className="truncate">{location.label}</span>
           </Link>
         </div>
         <div className="flex items-center gap-2">
-          <select aria-label={tx('Sıralama', 'Sort by')} value={sort} onChange={(e) => update({ sirala: e.target.value })} className="h-10 rounded-xl border border-line-strong bg-coal px-3 text-sm font-medium text-white focus:border-white/60 focus:outline-none">
+          <select aria-label={tx('Sıralama', 'Sort by')} value={sort} onChange={(e) => update({ sirala: e.target.value })} className="h-9 rounded-full border border-line bg-coal px-3 text-xs text-white focus:border-gold-500/60 focus:outline-none">
             {SORTS.map((s) => <option key={s.value} value={s.value}>{tx(...s.label)}</option>)}
           </select>
-          <div className="hidden h-10 items-center rounded-xl border border-line-strong bg-coal p-1 sm:flex">
-            <button type="button" onClick={() => setView('grid')} className={`rounded-lg p-1.5 ${view === 'grid' ? 'bg-primary text-primary-fg' : 'text-mist'}`} aria-label={tx('Izgara görünümü', 'Grid view')} aria-pressed={view === 'grid'}><LayoutGrid className="h-4 w-4" /></button>
-            <button type="button" onClick={() => setView('row')} className={`rounded-lg p-1.5 ${view === 'row' ? 'bg-primary text-primary-fg' : 'text-mist'}`} aria-label={tx('Liste görünümü', 'List view')} aria-pressed={view === 'row'}><List className="h-4 w-4" /></button>
+          <div className="hidden rounded-full border border-line bg-coal p-0.5 sm:flex">
+            <button type="button" onClick={() => setView('grid')} className={`rounded-full p-1.5 ${view === 'grid' ? 'bg-primary text-primary-fg' : 'text-mist'}`} aria-label={tx('Izgara görünümü', 'Grid view')} aria-pressed={view === 'grid'}><LayoutGrid className="h-4 w-4" /></button>
+            <button type="button" onClick={() => setView('row')} className={`rounded-full p-1.5 ${view === 'row' ? 'bg-primary text-primary-fg' : 'text-mist'}`} aria-label={tx('Liste görünümü', 'List view')} aria-pressed={view === 'row'}><List className="h-4 w-4" /></button>
           </div>
         </div>
       </div>
@@ -149,7 +149,7 @@ export default function SearchPage() {
       {error ? (
         <ErrorState onRetry={reload} error={import.meta.env.DEV ? error : undefined} />
       ) : loading ? (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="skeleton h-[330px] !rounded-2xl" />)}</div>
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="skeleton aspect-[4/3]" />)}</div>
       ) : results.length === 0 ? (
         <EmptyState
           icon={<SearchX className="h-6 w-6" />}
@@ -158,7 +158,7 @@ export default function SearchPage() {
           action={<Button variant="outline" onClick={() => setParams({}, { replace: true })}>{tx('Filtreleri temizle', 'Clear filters')}</Button>}
         />
       ) : (
-        <div className={view === 'grid' ? 'grid gap-5 sm:grid-cols-2 lg:grid-cols-3' : 'grid gap-3 lg:grid-cols-2'}>
+        <div className={view === 'grid' ? 'grid gap-6 sm:grid-cols-2 lg:grid-cols-3' : 'grid gap-3 lg:grid-cols-2'}>
           {ordered.map((i) => (
             <BusinessCard key={i.business.id} variant={view} business={i.business} distance={i.distance} openNow={i.openNow} favorite={ids.has(i.business.id)} onToggleFavorite={toggle} />
           ))}
@@ -210,7 +210,7 @@ export default function SearchPage() {
 function FilterGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <p className="mb-3 text-sm font-bold text-white">{label}</p>
+      <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-mist">{label}</p>
       <div className="flex flex-wrap gap-2">{children}</div>
     </div>
   );
@@ -222,7 +222,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`inline-flex h-10 shrink-0 items-center rounded-full border px-4 text-sm transition-colors ${active ? 'border-primary bg-primary font-semibold text-primary-fg' : 'border-line-strong font-medium text-white hover:border-white/60'}`}
+      className={`shrink-0 rounded-full border px-4 py-2 text-xs font-medium transition ${active ? 'border-gold-500 bg-primary text-primary-fg' : 'border-line bg-coal text-mist hover:border-white/30 hover:text-white'}`}
     >
       {children}
     </button>

@@ -20,7 +20,7 @@ export function LanguageToggle({ className = '' }: { className?: string }) {
       lang={next}
       aria-label={next === 'en' ? 'Switch to English' : 'Türkçe’ye geç'}
       title={next === 'en' ? 'Switch to English' : 'Türkçe’ye geç'}
-      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold text-white transition-colors hover:bg-soft ${className}`}
+      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-xs font-semibold text-mist transition-colors hover:bg-white/5 hover:text-white md:h-9 md:w-9 ${className}`}
     >
       {target.short}
     </button>

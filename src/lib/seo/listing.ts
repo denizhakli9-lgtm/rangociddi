@@ -7,7 +7,6 @@ import type { BusinessSummary } from './blocks';
 import { businessPath, clip, type SeoBusiness, type SeoHours, type SeoLang, type SeoService } from './meta';
 import { districtByName, type PlaceCity, type PlaceDistrict } from './places';
 import { coverChoice } from '../sectorCovers';
-import { categorySector, sectorsOfBusiness, type SectorId } from '../sectors';
 import { isTestBusiness } from './config';
 import { formatPrice, fromPriceLabel } from './format';
 
@@ -86,16 +85,11 @@ export function filterByScope<T extends ListingBusiness>(city: PlaceCity, busine
   });
 }
 
-export type LandingKind = 'city' | 'citySector' | 'cityCategory' | 'district' | 'districtCategory';
+export type LandingKind = 'city' | 'cityCategory' | 'district' | 'districtCategory';
 
 export function landingKind(scope: LandingScope): LandingKind {
   if (scope.district) return scope.categorySlug ? 'districtCategory' : 'district';
   return scope.categorySlug ? 'cityCategory' : 'city';
-}
-
-/** The businesses that belong to a sector, through their primary or an extra category. */
-export function inSector<T extends ListingBusiness>(businesses: T[], sector: SectorId, categories: readonly CategoryRef[] = []): T[] {
-  return businesses.filter((b) => sectorsOfBusiness(b, categories).includes(sector));
 }
 
 /**
@@ -105,7 +99,6 @@ export function inSector<T extends ListingBusiness>(businesses: T[], sector: Sec
  */
 export const INDEX_THRESHOLDS: Record<LandingKind, number> = {
   city: 1,
-  citySector: 1,
   cityCategory: 1,
   district: 2,
   districtCategory: 2,
@@ -177,10 +170,8 @@ export function toSummary(b: ListingBusiness, lang: SeoLang, options: SummaryOpt
     name: b.name,
     path: businessPath(b.slug),
     category,
-    sector: categorySector(b.categories),
     district: b.district ?? undefined,
     priceFrom: prices.length ? fromPriceLabel(Math.min(...prices), lang) : undefined,
-    serviceCount: b.services.length ? (lang === 'en' ? (b.services.length === 1 ? '1 service' : `${b.services.length} services`) : `${b.services.length} hizmet`) : undefined,
     rating: reviews > 0 && rating > 0 ? rating.toFixed(1) : undefined,
     reviewCount: reviews > 0 ? reviews : undefined,
     // Sample businesses carry invented marketing texts; their cards show facts only.

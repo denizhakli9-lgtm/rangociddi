@@ -28,10 +28,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { Plugin } from 'vite';
 import { LEGAL_LINKS, PAYMENT_PROVIDER, COMPANY } from '../src/lib/legal';
-import { ARROW_PATHS, BLOCK_STYLES as S, SEARCH_PATHS } from '../src/lib/seo/blockStyles';
+import { BLOCK_STYLES as S } from '../src/lib/seo/blockStyles';
 import type { Block, PageModel } from '../src/lib/seo/blocks';
-import { heroCollageHtml } from '../src/lib/seo/homeArt';
-import { CATEGORIES_STYLES as C, HOME_STYLES as H } from '../src/lib/seo/homeStyles';
 import { buildFacets, formatPrice, isLandingIndexable, type ListingBusiness } from '../src/lib/seo/listing';
 import {
   SITE_URL,
@@ -39,6 +37,7 @@ import {
   businessMeta,
   businessPath,
   categoriesMeta,
+  categoryPath,
   escapeHtml,
   homeMeta,
   isIndexableBusiness,
@@ -51,17 +50,14 @@ import {
   type SeoReview,
   type SeoService,
 } from '../src/lib/seo/meta';
-import { categoriesPageModel } from '../src/lib/seo/pages/categories';
-import { BUSINESS_SIGNUP_PATH, CATEGORIES_PATH, FAQ_PATH, FOR_BUSINESS_PATH, sectorAnchorPath, siteLinks } from '../src/lib/seo/pages/common';
+import { BUSINESS_SIGNUP_PATH, FAQ_PATH, FOR_BUSINESS_PATH, siteLinks } from '../src/lib/seo/pages/common';
 import { faqPage } from '../src/lib/seo/pages/faq';
 import { forBusinessPage } from '../src/lib/seo/pages/forBusiness';
-import { homeExtraBlocks, homeLead, homeSchemas, popularCategories, type HomeExtrasInput } from '../src/lib/seo/pages/home';
+import { homeExtraBlocks, homeSchemas, type HomeExtrasInput } from '../src/lib/seo/pages/home';
 import { buildLandingPage } from '../src/lib/seo/pages/landing';
 import { DEFAULT_CITY, cityCategoryPath, cityPath, pagesCityOf } from '../src/lib/seo/places';
 import { LISTING_SELECT, MAX_EMBEDDED_LISTING, PUBLIC_BUSINESS_FIELDS, PUBLIC_REVIEW_FIELDS } from '../src/lib/seo/queries';
-import { WHATSAPP_SUPPORT } from '../src/lib/contact';
 import { leadPhoto } from '../src/lib/sectorCovers';
-import { SECTORS } from '../src/lib/sectors';
 import { LEGAL_DOCUMENTS, type LegalBlock } from '../src/pages/legal/legalContent';
 import { renderBlocks } from './renderBlocks';
 
@@ -166,76 +162,56 @@ async function loadSiteData(supabaseUrl: string, key: string): Promise<SiteData 
 // Static page bodies
 // ---------------------------------------------------------------------------
 
-/**
- * The "R" monogram and the word mark, as drawn by `BrandMark` and `WordMark` in
- * src/components/ui/Brand.tsx. The brand-* classes carry no style of their own: the look
- * recolours the mark through them (src/index.css).
- */
+/** The "R" monogram, as drawn by `BrandMark` in src/components/ui/Brand.tsx. */
 const BRAND_MARK =
-  '<svg viewBox="0 0 64 64" aria-hidden="true" class="h-7 w-7 shrink-0"><rect class="brand-mark-bg" width="64" height="64" rx="15" fill="#0a0a0a"/><rect class="brand-mark-frame" x="4.5" y="4.5" width="55" height="55" rx="11" fill="none" stroke="#D4AF37" stroke-opacity="0.35" stroke-width="1.5"/><path class="brand-mark-r" d="M22 47V17h11.5a8.5 8.5 0 0 1 0 17H22m11 0l10 13" fill="none" stroke="#D4AF37" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const LOGO = `<span class="inline-flex items-center gap-2.5">${BRAND_MARK}<span class="brand-word whitespace-nowrap font-display text-[22px] font-semibold leading-none tracking-[-0.01em] text-white">Rango<span class="brand-word-dot text-gold-500">.</span></span></span>`;
+  '<svg viewBox="0 0 64 64" aria-hidden="true" class="h-7 w-7 shrink-0"><rect width="64" height="64" rx="15" fill="#0a0a0a"/><rect x="4.5" y="4.5" width="55" height="55" rx="11" fill="none" stroke="#D4AF37" stroke-opacity="0.35" stroke-width="1.5"/><path d="M22 47V17h11.5a8.5 8.5 0 0 1 0 17H22m11 0l10 13" fill="none" stroke="#D4AF37" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const LOGO = `<span class="inline-flex items-center gap-2.5">${BRAND_MARK}<span class="whitespace-nowrap font-display text-[22px] font-semibold leading-none tracking-[-0.01em] text-white">Rango<span class="text-gold-500">.</span></span></span>`;
 
-/** Line icons, drawn like the lucide icons the app uses in the same places. */
-const icon = (size: number, width: number, inner: string, className = 'shrink-0') =>
-  `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" class="${className}">${inner}</svg>`;
-const ARROW = (size = 16) => icon(size, 2, ARROW_PATHS.map((d) => `<path d="${d}"/>`).join(''));
-const CHEVRON_DOWN = icon(15, 2, '<path d="m6 9 6 6 6-6"/>');
-const SEARCH = icon(19, 1.75, `<circle cx="${SEARCH_PATHS.circle.cx}" cy="${SEARCH_PATHS.circle.cy}" r="${SEARCH_PATHS.circle.r}"/><path d="${SEARCH_PATHS.line}"/>`);
-const PIN = (size: number, className = 'shrink-0') => icon(size, 1.75, '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>', className);
-/** The WhatsApp mark of `WhatsAppIcon` (src/components/WhatsAppSupport.tsx). */
-const WHATSAPP_MARK =
-  '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="h-[18px] w-[18px] text-[#1fa855]"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/></svg>';
-
-/**
- * The static page frame: the app's header and footer as a visitor who is not signed in sees them
- * (CustomerLayout, SiteFooter), with the page's content in between. Change them together.
- * "Sektörler" opens a list in the app; here it is a plain link to the page that lists every sector.
- */
+/** The static page frame: the app's header and footer (CustomerLayout, SiteFooter), with the page's content in between. */
 function shell(content: string): string {
-  const menuPill = 'inline-flex h-10 items-center gap-1 whitespace-nowrap rounded-full px-3 text-[15px] font-medium text-white transition-colors hover:bg-soft';
-  const columnTitle = 'mb-2 text-sm font-bold leading-5 text-white';
-  const columnLink = 'block py-[7px] text-sm leading-5 text-mist transition-colors hover:text-white';
-  const column = (label: string, title: string, links: { path: string; label: string }[], navClass = '', listClass = '') =>
-    `<nav aria-label="${e(label)}"${navClass ? ` class="${navClass}"` : ''}><p class="${columnTitle}">${e(title)}</p><ul${listClass ? ` class="${listClass}"` : ''}>${links
+  const menuLink = 'relative flex items-center whitespace-nowrap px-3 text-sm text-mist transition-colors hover:text-white';
+  const columnTitle = 'text-[13px] font-semibold text-white';
+  const columnLink = 'text-[13px] text-mist transition-colors hover:text-white';
+  const column = (label: string, title: string, links: { path: string; label: string }[]) =>
+    `<nav aria-label="${e(label)}"><p class="${columnTitle}">${e(title)}</p><ul class="mt-4 space-y-2.5">${links
       .map((l) => `<li><a href="${e(l.path)}" class="${columnLink}">${e(l.label)}</a></li>`)
       .join('')}</ul></nav>`;
-  return `<div class="flex min-h-screen flex-col overflow-x-clip bg-ink">
-      <header class="sticky top-0 z-40 border-b border-line bg-ink/95 backdrop-blur-md">
-        <div class="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6 lg:gap-7">
+  return `<div class="flex min-h-screen flex-col bg-ink">
+      <header class="sticky top-0 z-40 border-b border-line-soft bg-ink/90 backdrop-blur-md">
+        <div class="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
           <a href="/" aria-label="Rango ana sayfa" class="shrink-0">${LOGO}</a>
-          <nav aria-label="Ana menü" class="hidden items-center gap-0.5 md:flex">
-            <a href="${CATEGORIES_PATH}" class="${menuPill}">Sektörler${CHEVRON_DOWN}</a>
-            <a href="${FOR_BUSINESS_PATH}" class="${menuPill}">İşletmeler için</a>
-            <a href="${FAQ_PATH}" class="${menuPill}">Yardım</a>
+          <nav aria-label="Ana menü" class="hidden h-full items-stretch gap-1 md:flex">
+            <a href="/" class="${menuLink}">Keşfet</a>
+            <a href="/kategoriler" class="${menuLink}">Kategoriler</a>
+            <a href="${FOR_BUSINESS_PATH}" class="${menuLink}">İşletmeler için</a>
+            <a href="${FAQ_PATH}" class="${menuLink}">Yardım</a>
           </nav>
-          <div class="ml-auto flex items-center gap-0.5 sm:gap-1">
-            <a href="/giris" class="ml-1.5 inline-flex h-10 items-center whitespace-nowrap rounded-full bg-primary px-[18px] text-[15px] font-semibold text-primary-fg transition-colors hover:bg-primary/90">Giriş yap</a>
+          <div class="ml-auto flex items-center gap-1.5">
+            <a href="/giris" class="ml-1 inline-flex h-9 items-center whitespace-nowrap rounded-xl bg-primary px-4 text-[13px] font-semibold text-primary-fg">Giriş yap</a>
           </div>
         </div>
       </header>
       <main class="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 pt-6 sm:px-6">
         ${content}
       </main>
-      <footer class="bg-soft pb-24 md:pb-0">
+      <footer class="border-t border-line-soft pb-24 md:pb-0">
         <div class="mx-auto max-w-6xl px-4 sm:px-6">
-          <div class="grid grid-cols-2 gap-x-8 gap-y-9 pb-10 pt-12 sm:pt-14 md:grid-cols-3 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1.25fr]">
-            <div class="col-span-2 md:col-span-3 lg:col-span-1">
+          <div class="grid gap-x-8 gap-y-10 py-12 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1.2fr]">
+            <div>
               ${LOGO}
-              <p class="mt-3 max-w-[260px] text-sm leading-[1.55] text-mist">İzmir’de kuaför, berber ve güzellik işletmeleri için online randevu.</p>
-              <a href="${e(WHATSAPP_SUPPORT.url)}" target="_blank" rel="noopener noreferrer" class="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-white underline-offset-4 hover:underline">${WHATSAPP_MARK}WhatsApp destek</a>
+              <p class="mt-4 max-w-xs text-[13px] leading-relaxed text-mist">İzmir’de kuaför, berber ve güzellik işletmeleri için online randevu.</p>
             </div>
-            ${column('Site bağlantıları', 'Keşfet', [...siteLinks('tr').filter((l) => l.path !== FOR_BUSINESS_PATH).map((l) => ({ path: l.path, label: l.label })), { path: '/ara', label: 'İşletme ara' }])}
-            ${column('Sektörler', 'Sektörler', SECTORS.map((s) => ({ path: sectorAnchorPath(s.id), label: s.name.tr })))}
-            ${column('İşletme bağlantıları', 'İşletmeler için', [
+            ${column('Site bağlantıları', 'Keşfet', [...siteLinks('tr').map((l) => ({ path: l.path, label: l.label })), { path: '/ara', label: 'İşletme ara' }])}
+            ${column('İşletme bağlantıları', 'İşletmeler', [
               { path: FOR_BUSINESS_PATH, label: 'Rango’ya katılın' },
               { path: BUSINESS_SIGNUP_PATH, label: 'İşletme hesabı oluştur' },
               { path: '/giris', label: 'İşletme girişi' },
             ])}
-            ${column('Yasal bağlantılar', 'Yasal', LEGAL_LINKS.map((l) => ({ path: `/yasal/${l.slug}`, label: l.label })), 'col-span-2 md:col-span-1', 'grid grid-cols-2 gap-x-8 md:block')}
+            ${column('Yasal bağlantılar', 'Yasal', LEGAL_LINKS.map((l) => ({ path: `/yasal/${l.slug}`, label: l.label })))}
           </div>
-          <div class="flex flex-col gap-3 border-t border-line-strong py-6 text-[13px] leading-5 text-mist-2 md:flex-row md:items-start md:justify-between md:gap-10">
-            <p class="shrink-0">© ${new Date().getFullYear()} ${e(COMPANY.legalName)} · İzmir, Türkiye</p>
-            <p lang="tr" class="leading-relaxed md:max-w-2xl md:text-right">${e(PAYMENT_PROVIDER.disclosure)} <a href="${e(PAYMENT_PROVIDER.website)}" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2 transition-colors hover:text-white">${e(
+          <div class="flex flex-col gap-3 border-t border-line-soft py-6 text-xs text-mist-2 md:flex-row md:items-start md:justify-between md:gap-10">
+            <p class="shrink-0 text-mist-3">© ${new Date().getFullYear()} ${e(COMPANY.legalName)}</p>
+            <p class="leading-relaxed md:max-w-2xl md:text-right">${e(PAYMENT_PROVIDER.disclosure)} <a href="${e(PAYMENT_PROVIDER.website)}" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2">${e(
               PAYMENT_PROVIDER.website.replace('https://', ''),
             )}</a></p>
           </div>
@@ -246,66 +222,54 @@ function shell(content: string): string {
 
 const blockPage = (blocks: Block[]) => shell(renderBlocks(blocks));
 
-/** The home page: the opening section of pages/customer/Home.tsx, then the same blocks the app shows. */
-function homeBody(input: HomeExtrasInput): string {
-  const search = 'Hizmet veya işletme ara';
-  const place = input.city.name;
-  const popular = popularCategories(input)
-    .map((link) => `<li><a href="${e(link.path)}" class="${H.popularChip}">${e(link.label)}</a></li>`)
+/** The category chips of the home page (pages/customer/Home.tsx). */
+function categoryChips(categories: SeoCategory[]): string {
+  const items = categories
+    .map((c) => `<a href="${e(categoryPath(c.slug))}" class="flex h-11 shrink-0 items-center gap-2 rounded-full border border-line bg-coal px-4 text-sm text-white transition-colors hover:border-white/40">${e(c.name)}</a>`)
     .join('');
-  return shell(`<div class="${H.page}">
-        <section class="${H.hero}">
-          <div class="min-w-0">
-            <h1 class="${H.title}">Randevunun<br />yeni yolu.</h1>
-            <p class="${H.lead}">${e(homeLead('tr', place, input.businesses, input.categories))}</p>
-            <form action="/ara" method="get" role="search" class="${H.search}">
-              <label class="${H.searchField}">${SEARCH}<input type="search" name="q" aria-label="${search}" placeholder="${search}" enterkeyhint="search" class="${H.searchInput}" /></label>
-              <a href="/konum" aria-label="Konum: ${e(place)}. Değiştir" class="${H.searchPlace}">${PIN(18, 'shrink-0 text-mist-2')}<span class="truncate">${e(place)}</span></a>
-              <button type="submit" class="${H.searchButton}">Ara</button>
+  return `<div class="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">${items}</div>`;
+}
+
+/** The category list of /kategoriler (pages/customer/Categories.tsx). */
+function categoryLinks(categories: SeoCategory[]): string {
+  if (!categories.length) return '';
+  const items = categories
+    .map(
+      (c) => `<li><a href="${e(categoryPath(c.slug))}" class="group flex h-full items-start justify-between gap-4 border-t border-line py-5">
+              <span><span class="block text-base font-semibold text-white">${e(c.name)}</span>${c.description ? `<span class="mt-1 block text-[13px] leading-relaxed text-mist">${e(c.description)}</span>` : ''}</span>
+            </a></li>`,
+    )
+    .join('');
+  return `<ul class="mt-8 grid gap-x-10 sm:grid-cols-2 lg:grid-cols-3">${items}</ul>`;
+}
+
+function homeBody(input: HomeExtrasInput): string {
+  const search = 'İşletme, hizmet veya semt ara';
+  return shell(`<div class="space-y-12 sm:space-y-16">
+        <section class="grid items-center gap-10 pt-4 sm:pt-8 lg:grid-cols-[minmax(0,1fr)_420px] lg:gap-16 lg:pb-6 lg:pt-10">
+          <div>
+            <h1 class="font-display text-[42px] leading-[1.04] tracking-[-0.02em] text-white sm:text-6xl lg:text-[68px]">Randevunun yeni yolu.</h1>
+            <p class="mt-4 max-w-md text-[15px] leading-relaxed text-mist sm:text-base">Kuaför, berber ve güzellik randevunuzu online alın: İzmir’deki işletmeleri keşfedin, size en uygun saati seçin.</p>
+            <form action="/ara" method="get" role="search" class="mt-7 flex max-w-xl items-center gap-1 rounded-2xl border border-line bg-coal p-1.5 shadow-gold">
+              <input name="q" aria-label="${search}" placeholder="${search}" class="h-11 min-w-0 flex-1 bg-transparent px-3 text-[15px] text-white placeholder:text-mist-3 focus:outline-none" />
+              <button type="submit" class="h-11 shrink-0 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-fg">Ara</button>
             </form>
-            <a href="/konum" class="mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm text-mist sm:hidden">${PIN(16, 'shrink-0 text-mist-2')}Yakınınızdaki işletmeler için konum seçin${ARROW(14)}</a>
-            ${popular ? `<ul class="${H.popular}" aria-label="Çok arananlar">${popular}</ul>` : ''}
           </div>
-          <div class="${H.collage}" aria-hidden="true">${heroCollageHtml('tr')}</div>
+          <div class="relative hidden lg:block" aria-hidden="true">
+            <img src="/sector-barber-3.webp" alt="" width="840" height="1050" loading="lazy" decoding="async" class="aspect-[4/5] w-full rounded-3xl object-cover" />
+            <img src="/sector-nails-7.webp" alt="" width="352" height="352" loading="lazy" decoding="async" class="absolute -bottom-8 -left-12 aspect-square w-44 rounded-2xl border-[5px] border-ink object-cover" />
+          </div>
         </section>
-        ${renderBlocks(homeExtraBlocks(input))}
+        ${input.categories.length ? `<section aria-label="Hizmet kategorileri"><h2 class="mb-4 font-display text-[26px] text-white sm:text-3xl">Hizmete göre keşfedin</h2>${categoryChips(input.categories)}</section>` : ''}
+        ${renderBlocks(homeExtraBlocks(input).filter((block) => block.kind !== 'links'))}
       </div>`);
 }
 
-/** /kategoriler: every category under its sector (pages/customer/Categories.tsx draws the same model). */
-function categoriesBody(categories: SeoCategory[], businesses: ListingBusiness[] | null): string {
-  const page = categoriesPageModel('tr', DEFAULT_CITY, categories, businesses);
-  const groups = page.groups
-    .map(({ sector, categories: entries }) => {
-      const items = entries
-        .map(
-          (entry) => `<li><a href="${e(entry.path)}" class="${C.item}">
-                <span class="min-w-0"><span class="${C.itemName}">${e(entry.name)}</span>${entry.description ? `<span class="${C.itemText}">${e(entry.description)}</span>` : ''}<span class="${C.itemDetail}">${
-                  entry.count ? `<span class="${C.itemCount}">${e(entry.count)}</span>${entry.priceFrom ? ` · ${e(entry.priceFrom)}` : ''}` : e(entry.note ?? '')
-                }</span></span>
-                ${icon(16, 2, ARROW_PATHS.map((d) => `<path d="${d}"/>`).join(''), C.itemArrow)}
-              </a></li>`,
-        )
-        .join('');
-      const more = sector.path
-        ? `<a href="${e(sector.path)}" aria-label="${e(`${sector.name}: ${sector.more ?? ''}`)}" class="${C.sectorMore}">${e(sector.more ?? '')}${ARROW()}</a>`
-        : sector.note
-          ? `<span class="${C.sectorNote}">${e(sector.note)}</span>`
-          : '';
-      return `<section id="${e(sector.id)}" data-sector="${e(sector.id)}" class="${C.group}" aria-label="${e(sector.name)}">
-            <div class="${C.sector}">
-              <img src="${e(sector.image.src)}" alt="" width="640" height="427" loading="lazy" decoding="async" class="${C.sectorImage}" />
-              <div class="${C.sectorCopy}"><h2 class="${C.sectorName}">${e(sector.name)}</h2>${sector.text ? `<p class="${C.sectorText}">${e(sector.text)}</p>` : ''}</div>
-              ${more}
-            </div>
-            ${items ? `<ul class="${C.list}">${items}</ul>` : ''}
-          </section>`;
-    })
-    .join('');
-  return shell(`<div class="${C.page}">
-        <h1 class="${C.title}">${e(page.title)}</h1>
-        <p class="${C.lead}">${e(page.lead)}</p>
-        <div class="${C.groups}">${groups}</div>
+function categoriesBody(categories: SeoCategory[]): string {
+  return shell(`<div class="pt-2 sm:pt-6">
+        <h1 class="font-display text-4xl leading-[1.08] tracking-[-0.02em] text-white sm:text-[52px]">Hizmet kategorileri</h1>
+        <p class="mt-4 max-w-xl text-[15px] leading-relaxed text-mist">Kadınlara ve erkeklere hizmet veren işletmeleri kategoriye göre keşfedin.</p>
+        ${categoryLinks(categories)}
       </div>`);
 }
 
@@ -507,7 +471,7 @@ export function seoPrerender(supabase: { url: string; key: string }): Plugin {
         // Categories: the structured list names only the categories whose page may be indexed.
         const facetsNow = data ? buildFacets(city, data.listing, data.categories) : null;
         const indexableCategories = (data?.categories ?? []).filter((c) => isLandingIndexable('cityCategory', facetsNow?.byCategory.get(c.slug) ?? 0));
-        pages.push({ file: 'kategoriler', meta: categoriesMeta('tr', indexableCategories), body: categoriesBody(data?.categories ?? [], data?.listing ?? null), data: shared });
+        pages.push({ file: 'kategoriler', meta: categoriesMeta('tr', indexableCategories), body: categoriesBody(data?.categories ?? []), data: shared });
 
         const signIn: PageMeta = { title: 'Giriş Yap | Rango', description: home.description, path: '/giris', noindex: true };
         const signUp: PageMeta = { title: 'Ücretsiz Hesap Oluştur | Rango', description: home.description, path: '/kayit', noindex: true };
@@ -518,12 +482,10 @@ export function seoPrerender(supabase: { url: string; key: string }): Plugin {
         pages.push(model('isletmeler-icin', forBusinessPage('tr')));
 
         if (data) {
-          // City, sector, district and category pages: only the ones with enough bookable businesses (see INDEX_THRESHOLDS).
+          // City, district and category pages: only the ones with enough bookable businesses (see INDEX_THRESHOLDS).
           const facets = buildFacets(city, data.listing, data.categories);
           const input = { lang: 'tr' as const, city, categories: data.categories, businesses: data.listing, supabaseUrl: supabase.url };
           const landings = [buildLandingPage(input)];
-          // A sector's page is published once it lists something the city page does not repeat (`indexable`, checked below).
-          for (const sector of SECTORS) landings.push(buildLandingPage({ ...input, sector }));
           for (const category of data.categories) {
             if (isLandingIndexable('cityCategory', facets.byCategory.get(category.slug) ?? 0)) landings.push(buildLandingPage({ ...input, category }));
           }

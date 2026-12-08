@@ -43,8 +43,6 @@ function applyFilters(rows, params) {
   for (const [key, raw] of params.entries()) {
     if (['select', 'order', 'limit', 'offset', 'on_conflict', 'columns'].includes(key)) continue;
     if (key === 'or' || key === 'and') continue; // not modelled
-    // A filter on an embedded resource ("services.is_active") narrows the embedded rows, not these.
-    if (key.includes('.')) continue;
     const m = /^(not\.)?(eq|neq|is|in|gt|gte|lt|lte|like|ilike)\.(.*)$/s.exec(raw);
     if (!m) continue;
     const [, neg, op, val] = m;

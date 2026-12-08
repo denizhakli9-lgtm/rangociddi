@@ -15,7 +15,7 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
       aria-label={tx('Karanlık mod', 'Dark mode')}
       title={dark ? tx('Aydınlık moda geç', 'Switch to light mode') : tx('Karanlık moda geç', 'Switch to dark mode')}
       onClick={() => setTheme(dark ? 'light' : 'dark')}
-      className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-soft ${className}`}
+      className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-mist transition-colors hover:bg-white/5 hover:text-white md:h-9 md:w-9 ${className}`}
     >
       <Sun
         aria-hidden="true"

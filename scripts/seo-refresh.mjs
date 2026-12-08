@@ -20,6 +20,18 @@ const ROOT = process.cwd();
 const DIST = resolve(ROOT, 'dist');
 const SNAPSHOT = resolve(ROOT, 'seo/published.json');
 const CHANGED = resolve(ROOT, 'seo-changed.txt');
+const MAINTENANCE = resolve(ROOT, 'src/lib/maintenance.ts');
+
+/**
+ * Bakım modu (src/lib/maintenance.ts) açık mı? seo/prerender.ts aynı satırı aynı desenle okur; ikisi birlikte
+ * değişmeli. Bakımda derleme yalnızca yasal metinleri üretir, öbür adreslerin hepsi bakım ekranını gösterir.
+ * Bu geçici durum "sayfalar kalktı" diye kaydedilmez ve arama motorlarına bildirilmez: snapshot ve ping hiçbir
+ * şey yapmaz, seo/published.json bakımdan önceki haliyle kalır (görevde değişiklik çıkmaz; gönderim ve bildirim
+ * adımları atlanır). Bakım kapanınca görev kendiliğinden kaldığı yerden sürer.
+ */
+function maintenanceOn() {
+  return existsSync(MAINTENANCE) && /MAINTENANCE_ENABLED\s*=\s*true/.test(readFileSync(MAINTENANCE, 'utf8'));
+}
 
 function sitemapPaths(xml) {
   return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1].replace(SITE, '') || '/');
@@ -82,7 +94,10 @@ async function ping() {
 }
 
 const command = process.argv[2];
-if (command === 'snapshot') snapshot();
+if ((command === 'snapshot' || command === 'ping') && maintenanceOn()) {
+  // "::notice" satırı GitHub Actions'ta çalıştırmanın özetinde görünür; başka yerde sıradan bir satırdır.
+  console.log(`::notice title=SEO yenileme atlandı::Bakım modu açık (src/lib/maintenance.ts): "${command}" hiçbir şey yapmadı. Bakım kapanınca görev kendiliğinden sürer.`);
+} else if (command === 'snapshot') snapshot();
 else if (command === 'ping') await ping();
 else {
   console.error('Kullanım: node scripts/seo-refresh.mjs snapshot|ping');

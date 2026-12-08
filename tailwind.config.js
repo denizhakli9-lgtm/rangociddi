@@ -15,17 +15,35 @@ export default {
         white: 'rgb(var(--foreground) / <alpha-value>)',
         ink: 'rgb(var(--ink) / <alpha-value>)',
         coal: { DEFAULT: 'rgb(var(--coal) / <alpha-value>)', 2: 'rgb(var(--coal-2) / <alpha-value>)', 3: 'rgb(var(--coal-3) / <alpha-value>)' },
-        line: { DEFAULT: 'rgb(var(--line) / <alpha-value>)', soft: 'rgb(var(--line-soft) / <alpha-value>)' },
+        line: { DEFAULT: 'rgb(var(--line) / <alpha-value>)', soft: 'rgb(var(--line-soft) / <alpha-value>)', strong: 'rgb(var(--line-strong) / <alpha-value>)' },
         mist: { DEFAULT: 'rgb(var(--mist) / <alpha-value>)', 2: 'rgb(var(--mist-2) / <alpha-value>)', 3: 'rgb(var(--mist-3) / <alpha-value>)' },
         // Ana eylem rengi: açık temada mürekkep siyahı, koyu temada marka altını.
         primary: { DEFAULT: 'rgb(var(--primary) / <alpha-value>)', fg: 'rgb(var(--on-primary) / <alpha-value>)' },
+        // Bölüm zemini: sayfa zemininden bir ton ayrışan sakin şerit (alt bilgi, "nasıl çalışır" vb.).
+        soft: 'rgb(var(--soft) / <alpha-value>)',
+        // Ters panel: açık temada koyu, koyu temada bir ton yükseltilmiş yüzey ("İşletmeler için" bandı).
+        band: {
+          DEFAULT: 'rgb(var(--band) / <alpha-value>)',
+          fg: 'rgb(var(--band-fg) / <alpha-value>)',
+          sub: 'rgb(var(--band-sub) / <alpha-value>)',
+          line: 'rgb(var(--band-line) / <alpha-value>)',
+        },
+        // Sektör rengi: en yakın `data-sector="..."` kapsayıcısından gelir (src/lib/sectors.ts).
+        // text-sector = sektörün koyu tonu, bg-sector-tint = açık zemini, text-sector-sub = o zemindeki ikincil metin.
+        sector: {
+          DEFAULT: 'rgb(var(--sector) / <alpha-value>)',
+          tint: 'rgb(var(--sector-tint) / <alpha-value>)',
+          sub: 'rgb(var(--sector-sub) / <alpha-value>)',
+        },
         gold: {
           50: '#FBF7E9',
           100: '#F5ECC8',
           200: '#EBD992',
-          300: '#E2C766',
-          400: '#DABB4C',
-          500: '#D4AF37',
+          // Vurgu tonları değişkenden okunur (src/index.css): klasik görünümde aynı altın,
+          // yeni görünümde nötr mürekkep (src/skin-v2.css).
+          300: 'rgb(var(--gold-300) / <alpha-value>)',
+          400: 'rgb(var(--gold-400) / <alpha-value>)',
+          500: 'rgb(var(--gold-500) / <alpha-value>)',
           600: '#B8952A',
           700: '#8F7321',
           800: '#665219',
@@ -38,19 +56,23 @@ export default {
         info: { 300: '#93C5FD', 500: '#3B82F6', 700: '#1D4ED8', 900: '#0F1B33' },
       },
       fontFamily: {
-        display: ['"Rango Display"', 'Georgia', '"Times New Roman"', 'serif'],
+        // Başlık ailesi görünüme göre değişir (--font-display): klasikte "Rango Display", yenisinde Figtree.
+        display: ['var(--font-display)'],
         sans: ['Figtree', 'system-ui', '-apple-system', '"Segoe UI"', 'Roboto', 'sans-serif'],
       },
-      // Köşe ölçeği: denetimler 10px, kartlar 14px, büyük yüzeyler 20px.
+      // Köşe ölçeği (--radius-*): klasik görünümde denetimler 10px, kartlar 14px, büyük yüzeyler 20px;
+      // yeni görünümde 12 / 18 / 28px.
       borderRadius: {
-        xl: '0.625rem',
-        '2xl': '0.875rem',
-        '3xl': '1.25rem',
+        xl: 'var(--radius-xl)',
+        '2xl': 'var(--radius-2xl)',
+        '3xl': 'var(--radius-3xl)',
       },
       boxShadow: {
         gold: '0 1px 2px rgb(24 23 20 / 0.05), 0 10px 28px -14px rgb(24 23 20 / 0.22)',
         card: '0 1px 2px rgb(24 23 20 / 0.04), 0 18px 44px -24px rgb(24 23 20 / 0.3)',
         pop: '0 4px 12px -2px rgb(24 23 20 / 0.08), 0 24px 56px -20px rgb(24 23 20 / 0.32)',
+        // Fotoğraf üstünde yüzen kartlar ve arama kutusu; temaya göre değişir.
+        float: 'var(--shadow-float)',
       },
       keyframes: {
         'fade-up': { '0%': { opacity: 0, transform: 'translateY(6px)' }, '100%': { opacity: 1, transform: 'translateY(0)' } },

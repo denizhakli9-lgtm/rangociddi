@@ -17,6 +17,39 @@
     --mist-3: 130 130 125;
     --primary: 212 175 55;
     --on-primary: 10 10 10;
+    /* Bölüm zemini, belirgin çizgi ve ters panel ("band"). */
+    --soft: 20 20 20;
+    --line-strong: 64 64 64;
+    --band: 27 27 27;
+    --band-fg: 245 244 240;
+    --band-sub: 173 173 168;
+    --band-line: 46 46 46;
+    /* Vurgu (gold-300/400/500 sınıfları), başlık ailesi ve köşe ölçeği: görünüme göre değişir (skin-v2.css). */
+    --gold-300: 226 199 102;
+    --gold-400: 218 187 76;
+    --gold-500: 212 175 55;
+    --font-display: 'Rango Display', Georgia, 'Times New Roman', serif;
+    --radius-xl: 0.625rem;
+    --radius-2xl: 0.875rem;
+    --radius-3xl: 1.25rem;
+    --shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 14px 36px rgb(0 0 0 / 0.5);
+    /* Sektör renkleri (src/lib/sectors.ts): koyu ton metin ve nokta, "tint" kart zemini içindir. */
+    --sector-guzellik: 245 141 180;
+    --sector-guzellik-tint: 51 20 31;
+    --sector-saglik: 95 207 201;
+    --sector-saglik-tint: 13 43 42;
+    --sector-spor: 249 165 111;
+    --sector-spor-tint: 51 32 15;
+    --sector-egitim: 146 177 255;
+    --sector-egitim-tint: 19 31 66;
+    --sector-evcil: 127 214 157;
+    --sector-evcil-tint: 17 42 26;
+    /* Sektör zemini üzerindeki ikincil metin. */
+    --on-tint: 198 202 210;
+    /* Bir data-sector kapsayıcısı yokken sektör sınıfları nötr kalır. */
+    --sector: var(--foreground);
+    --sector-tint: var(--soft);
+    --sector-sub: var(--mist);
   }
   :root[data-theme='light'] {
     color-scheme: light;
@@ -32,6 +65,92 @@
     --mist-3: 112 107 98;
     --primary: 24 23 20;
     --on-primary: 255 255 255;
+    --soft: 244 242 237;
+    --line-strong: 200 195 184;
+    --band: 24 23 20;
+    --band-fg: 255 255 255;
+    --band-sub: 190 186 176;
+    --band-line: 58 56 51;
+    --shadow-float: 0 1px 2px rgb(19 21 25 / 0.06), 0 14px 36px rgb(19 21 25 / 0.1);
+    --sector-guzellik: 190 30 90;
+    --sector-guzellik-tint: 252 233 240;
+    --sector-saglik: 11 119 114;
+    --sector-saglik-tint: 220 243 239;
+    --sector-spor: 194 65 12;
+    --sector-spor-tint: 255 234 219;
+    --sector-egitim: 36 80 214;
+    --sector-egitim-tint: 230 237 255;
+    --sector-evcil: 26 127 69;
+    --sector-evcil-tint: 225 244 231;
+    --on-tint: 59 64 73;
+  }
+  /*
+   * Sektör kapsamı: data-sector taşıyan bir öğenin içinde text-sector, bg-sector-tint ve
+   * text-sector-sub sınıfları o sektörün rengini alır (kimlikler: src/lib/sectors.ts).
+   */
+  [data-sector] { --sector-sub: var(--on-tint); }
+  [data-sector='guzellik'] { --sector: var(--sector-guzellik); --sector-tint: var(--sector-guzellik-tint); }
+  [data-sector='saglik'] { --sector: var(--sector-saglik); --sector-tint: var(--sector-saglik-tint); }
+  [data-sector='spor'] { --sector: var(--sector-spor); --sector-tint: var(--sector-spor-tint); }
+  [data-sector='egitim'] { --sector: var(--sector-egitim); --sector-tint: var(--sector-egitim-tint); }
+  [data-sector='evcil'] { --sector: var(--sector-evcil); --sector-tint: var(--sector-evcil-tint); }
+  /*
+   * Yeni görünüm (data-skin='v2'): nötr zemin, sektör renkleri, tek yazı ailesi (Figtree).
+   * Anahtarı public/theme.js tutar (TEMA-REHBERI.md); klasik görünümde bu bloklar devreye girmez.
+   * Var olan değişkenleri yeniden tanımladığı için bileşenlerde sınıf değişmeden arayüz yeni
+   * renklere döner. İki blok aynı değişkenleri taşımalıdır: koyu blok, klasik açık temanın
+   * değerlerini de ezer.
+   */
+  :root[data-skin='v2'] {
+    --foreground: 242 243 245;
+    --ink: 14 16 19;
+    --coal: 26 29 34;
+    --coal-2: 33 37 43;
+    --coal-3: 42 46 54;
+    --line: 38 42 49;
+    --line-soft: 31 34 40;
+    --line-strong: 59 64 73;
+    --mist: 168 173 183;
+    --mist-2: 144 150 161;
+    --mist-3: 134 140 151;
+    --primary: 242 243 245;
+    --on-primary: 14 16 19;
+    --soft: 20 22 26;
+    --band: 26 29 34;
+    --band-fg: 242 243 245;
+    --band-sub: 168 173 183;
+    --band-line: 48 52 60;
+    /* Altın vurgu yerine nötr mürekkep: renk sektörlerden gelir. */
+    --gold-300: var(--foreground);
+    --gold-400: var(--foreground);
+    --gold-500: var(--foreground);
+    --font-display: Figtree, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --radius-xl: 0.75rem;
+    --radius-2xl: 1.125rem;
+    --radius-3xl: 1.75rem;
+  }
+  :root[data-skin='v2'][data-theme='light'] {
+    --foreground: 19 21 25;
+    --ink: 255 255 255;
+    --coal: 255 255 255;
+    --coal-2: 245 245 242;
+    --coal-3: 236 236 232;
+    --line: 232 232 228;
+    --line-soft: 240 240 236;
+    --line-strong: 211 211 206;
+    --mist: 87 92 102;
+    --mist-2: 106 111 121;
+    --mist-3: 106 111 121;
+    --primary: 19 21 25;
+    --on-primary: 255 255 255;
+    --soft: 245 245 242;
+    --band: 19 21 25;
+    --band-fg: 255 255 255;
+    --band-sub: 188 192 200;
+    --band-line: 46 49 56;
+    --gold-300: var(--foreground);
+    --gold-400: var(--foreground);
+    --gold-500: var(--foreground);
   }
   html {
     -webkit-tap-highlight-color: transparent;
@@ -48,6 +167,9 @@
   }
   ::selection {
     background: rgba(212, 175, 55, 0.32);
+  }
+  [data-skin='v2'] ::selection {
+    background: rgb(var(--foreground) / 0.16);
   }
   ::-webkit-scrollbar {
     width: 8px;
@@ -92,6 +214,17 @@
     letter-spacing: -0.012em;
     font-optical-sizing: auto;
   }
+  /* Yeni görünümde başlıklar Figtree ile kalın ve sıkı dizilir; öğenin kendi font-* / tracking-* sınıfı yine geçerlidir. */
+  :where([data-skin='v2']) .font-display {
+    font-weight: 700;
+    letter-spacing: -0.03em;
+  }
+  /* Yeni görünümde logo: mürekkep zemin üzerinde "R", altın çerçeve ve nokta yok (src/components/ui/Brand.tsx). */
+  [data-skin='v2'] .brand-mark-bg { fill: rgb(var(--foreground)); }
+  [data-skin='v2'] .brand-mark-frame { display: none; }
+  [data-skin='v2'] .brand-mark-r { stroke: rgb(var(--ink)); }
+  [data-skin='v2'] .brand-word { font-weight: 800; letter-spacing: -0.035em; }
+  [data-skin='v2'] .brand-word-dot { display: none; }
   .input {
     @apply w-full rounded-xl border border-line bg-coal px-4 py-3 text-sm text-white placeholder:text-mist-3 focus:border-white/60 focus:outline-none focus:ring-2 focus:ring-white/10;
   }
@@ -164,6 +297,21 @@
   :root[data-theme='light'] .text-info-300 { color: #1d4ed8; }
   :root[data-theme='light'] .card { box-shadow: 0 1px 2px rgb(24 23 20 / 0.03); }
   :focus-visible { outline: 2px solid #a38326; outline-offset: 2px; }
+  /*
+   * Yeni görünüm (data-skin='v2'): yukarıdaki sabit altın tonlarının nötr karşılıkları.
+   * Ana eylem zemini üzerindeki metin (text-ink) zemine göre döner; vurgu yazıları metin rengini alır.
+   */
+  :root[data-skin='v2'] .text-ink { color: rgb(var(--on-primary)); }
+  :root[data-skin='v2'] .text-ink\/70 { color: rgb(var(--on-primary) / 0.7); }
+  @media (hover: hover) and (pointer: fine) {
+    :root[data-skin='v2'] .group:hover .group-hover\:text-ink { color: rgb(var(--on-primary)); }
+  }
+  :root[data-skin='v2'] .text-gold-300,
+  :root[data-skin='v2'] .text-gold-400,
+  :root[data-skin='v2'] .text-gold-500 { color: rgb(var(--foreground)); }
+  :root[data-skin='v2'] :focus-visible { outline-color: rgb(var(--foreground)); }
+  :root[data-skin='v2'] input[type='checkbox'],
+  :root[data-skin='v2'] input[type='radio'] { accent-color: rgb(var(--foreground)); }
   /* Soft cross-fade while switching light/dark (added briefly by src/lib/theme.ts). */
   .theme-transition,
   .theme-transition *,

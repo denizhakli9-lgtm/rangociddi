@@ -15,21 +15,24 @@ export function Logo({ size = 'md', withMark = true }: { size?: 'sm' | 'md' | 'l
   );
 }
 
-/** The "R" monogram: the same mark as the app icon and the favicon. */
+/**
+ * The "R" monogram: the same mark as the app icon and the favicon. The brand-* class names carry
+ * no style of their own: the new look recolours the mark through them (src/index.css).
+ */
 export function BrandMark({ className = 'h-8 w-8' }: { className?: string; iconClassName?: string }) {
   return (
     <svg viewBox="0 0 64 64" aria-hidden="true" className={`shrink-0 ${className}`}>
-      <rect width="64" height="64" rx="15" fill="#0a0a0a" />
-      <rect x="4.5" y="4.5" width="55" height="55" rx="11" fill="none" stroke="#D4AF37" strokeOpacity="0.35" strokeWidth="1.5" />
-      <path d="M22 47V17h11.5a8.5 8.5 0 0 1 0 17H22m11 0l10 13" fill="none" stroke="#D4AF37" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
+      <rect className="brand-mark-bg" width="64" height="64" rx="15" fill="#0a0a0a" />
+      <rect className="brand-mark-frame" x="4.5" y="4.5" width="55" height="55" rx="11" fill="none" stroke="#D4AF37" strokeOpacity="0.35" strokeWidth="1.5" />
+      <path className="brand-mark-r" d="M22 47V17h11.5a8.5 8.5 0 0 1 0 17H22m11 0l10 13" fill="none" stroke="#D4AF37" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
 
 export function WordMark({ className = '' }: { className?: string }) {
   return (
-    <span className={`whitespace-nowrap font-display font-semibold leading-none tracking-[-0.01em] text-white ${className}`}>
-      Rango<span className="text-gold-500">.</span>
+    <span className={`brand-word whitespace-nowrap font-display font-semibold leading-none tracking-[-0.01em] text-white ${className}`}>
+      Rango<span className="brand-word-dot text-gold-500">.</span>
     </span>
   );
 }

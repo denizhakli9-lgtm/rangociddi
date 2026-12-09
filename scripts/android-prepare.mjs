@@ -29,7 +29,7 @@ if (!existsSync('android')) run('npx cap add android');
 run('npx cap sync android');
 
 run(
-  "npx --yes @capacitor/assets@3 generate --android --assetPath assets --iconBackgroundColor '#080808' --iconBackgroundColorDark '#080808' --splashBackgroundColor '#f8f7f3' --splashBackgroundColorDark '#080808'",
+  "npx --yes @capacitor/assets@3 generate --android --assetPath assets --iconBackgroundColor '#131519' --iconBackgroundColorDark '#131519' --splashBackgroundColor '#ffffff' --splashBackgroundColorDark '#0e1013'",
 );
 
 const manifestPath = 'android/app/src/main/AndroidManifest.xml';

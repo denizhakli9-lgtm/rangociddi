@@ -504,7 +504,7 @@ const kunye: LegalDocument = {
             ['Telefon', filled(COMPANY.phone) ? COMPANY.phone : WHATSAPP_SUPPORT.display],
             ['WhatsApp', WHATSAPP_SUPPORT.display],
             ['E-posta', COMPANY.email],
-            ['Adres', COMPANY.address],
+            ['Adres', COMPANY.addressShort],
           ],
         ),
       ],

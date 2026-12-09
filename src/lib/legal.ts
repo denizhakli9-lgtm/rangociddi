@@ -17,6 +17,8 @@ export const COMPANY = {
   brand: 'Rango',
   /** Açık adres (mahalle, cadde/sokak, no, ilçe/il). */
   address: 'Limontepe Mahallesi, 9722 Sokak No: 5 Daire: 1, Karabağlar / İzmir',
+  /** İletişim sayfasında gösterilen kısa adres (ilçe / il). Yasal metinler açık adresi kullanır. */
+  addressShort: 'Karabağlar / İzmir',
   /** Vergi kimlik numarası. */
   taxNumber: '2930362722',
   /** MERSİS numarası (16 hane, varsa). Boş bırakılırsa gösterilmez. */

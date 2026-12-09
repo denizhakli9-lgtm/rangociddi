@@ -223,7 +223,7 @@ export default function Maintenance() {
             <span className="deco-sep" aria-hidden="true" />
             <Link to={legalPath('kullanim-kosullari')}>{tx('Kullanım Koşulları', 'Terms of Use')}</Link>
             <span className="deco-sep" aria-hidden="true" />
-            <Link to={legalPath('kunye')}>{tx('Künye ve İletişim', 'Company & Contact')}</Link>
+            <Link to={legalPath('kunye')}>{tx('İletişim', 'Contact')}</Link>
           </nav>
         </footer>
       </div>

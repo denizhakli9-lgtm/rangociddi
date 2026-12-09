@@ -124,7 +124,7 @@ export default function LegalPage() {
               This legal text is published in Turkish, which is the legally binding version.{' '}
               {doc.slug === 'hesap-silme' ? 'An English summary is at the end of this page.' : 'It has not been translated into English.'}
               {' '}For questions, contact us using the details on the{' '}
-              <Link to={legalPath('kunye')} className="text-gold-400 hover:text-gold-300">Company &amp; Contact</Link> page.
+              <Link to={legalPath('kunye')} className="text-gold-400 hover:text-gold-300">Contact</Link> page.
             </span>
           </p>
         )}
@@ -143,9 +143,9 @@ export default function LegalPage() {
           </p>
         )}
 
-        {doc.sections.map((section) => (
-          <section key={section.title} lang="tr" className="space-y-3">
-            <h2 className="font-display text-2xl text-white">{section.title}</h2>
+        {doc.sections.map((section, index) => (
+          <section key={section.title || index} lang="tr" className="space-y-3">
+            {section.title && <h2 className="font-display text-2xl text-white">{section.title}</h2>}
             {section.blocks.map((block, i) => (
               <Block key={i} block={block} />
             ))}

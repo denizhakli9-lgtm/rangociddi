@@ -24,7 +24,7 @@ const config: CapacitorConfig = {
     // env() değerlerini 0 yapar ve içerik durum çubuğunun altına kayar.
     contentInset: 'never',
     // Sayfa yüklenmeden ya da kaydırma esnemesinde görünen zemin: açık temanın --ink rengi.
-    backgroundColor: '#f9f8f5',
+    backgroundColor: '#ffffff',
     // Bağlantılara uzun basınca tarayıcıya özgü önizleme/menü açılmasın.
     allowsLinkPreview: false,
   },
@@ -32,7 +32,7 @@ const config: CapacitorConfig = {
     SplashScreen: {
       launchShowDuration: 3000,
       launchAutoHide: false,
-      backgroundColor: '#f8f7f3',
+      backgroundColor: '#ffffff',
       showSpinner: false,
     },
     // iOS, tam ekran bir pencere (uygulama içi tarayıcı, PayTR, kamera) kapanınca durum çubuğunu bu

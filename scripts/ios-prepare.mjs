@@ -38,7 +38,7 @@ if (!existsSync('ios/App/App.xcodeproj')) run('npx cap add ios');
 run('npx cap sync ios');
 
 run(
-  "npx --yes @capacitor/assets@3 generate --ios --assetPath assets --iconBackgroundColor '#080808' --iconBackgroundColorDark '#080808' --splashBackgroundColor '#f8f7f3' --splashBackgroundColorDark '#080808'",
+  "npx --yes @capacitor/assets@3 generate --ios --assetPath assets --iconBackgroundColor '#131519' --iconBackgroundColorDark '#131519' --splashBackgroundColor '#ffffff' --splashBackgroundColorDark '#0e1013'",
 );
 
 // The Capacitor template's own splash images stay next to the generated ones; Xcode warns about

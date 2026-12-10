@@ -5,7 +5,9 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 ---
 
-## Eğitim ve Dersler sektörü açıldı (10 Aralık 2026)
+## Eğitim ve Dersler sektörü açıldı (10 Aralık 2026) – ✅ YAYINDA
+
+**Canlı yayın kaydı (10 Aralık 2026):** veritabanı değişikliği canlıya uygulandı (Supabase → Database → Migrations: `education_sector`; 25 kategori, 12'si `egitim`, "Pet Kuaför" `evcil`). Site `main`'e birleştirildi (PR 51), Hostinger yayınladı. Canlıda kontrol edildi: ana sayfa kartı ve "Sektörler" menüsü sektör sayfasına götürüyor, sayfa 12 ders kategorisini ve eğitmen çağrısını gösteriyor, kategoriler sayfası 12 dersi "Eğitmen kaydı açık" notuyla listeliyor, güzellik sayfaları ve işletme sayfaları değişmeden çalışıyor.
 
 Özel ders veren eğitmenler Rango'ya kayıt olup profil açabilir. Sektör, ilk eğitmeni gelmeden de açıktır: ana sayfadaki ve "Sektörler" menüsündeki kartı "Yakında" demez, sektörün sayfasına götürür.
 
@@ -48,6 +50,57 @@ Yönetim paneli → Kategoriler → Yeni kategori: ad, kısa ad (ör. `almanca`)
 - Tarayıcı: `tests/e2e/s9_education.cjs`.
 
 ---
+
+## Sepet: tek randevuda birden fazla hizmet (10 Aralık 2026) – ✅ YAYINDA (mobil uygulamalarda bir sonraki sürümle)
+
+**Canlı yayın kaydı (10 Aralık 2026):**
+- **Veritabanı:** uygulandı. Supabase → Database → Migrations listesinde sırasıyla `appointment_cart_part1_lines_slots`, `appointment_cart_part2_booking`, `appointment_cart_part3_payment_reschedule`: `20261211090000_appointment_cart.sql` dosyasının üç parçası; parçaların toplamı dosyanın kendisidir.
+  - Her parça uygulanırken kendini denetledi: fonksiyon gövdelerinin özeti test veritabanındakiyle aynı değilse parça tümüyle geri alınacaktı (önce hata veren bir denemeyle geri almanın çalıştığı görüldü). Üçü de geçti.
+  - Sonrasında canlı ile test veritabanı 12 başlıkta karşılaştırıldı (sütunlar, kısıtlar, dizinler, RLS, politikalar, tablo ve sütun yetkileri, tetikleyiciler, fonksiyon özellikleri ve çalıştırma yetkileri): hepsi aynı.
+  - Gerçek bir işletmede salt okunur deneme: tek hizmette `get_cart_slots` ile `get_available_slots` aynı saatleri verdi (7 günde 88 = 88, fark 0); iki hizmette (toplam 90 dk) 82 saat; yinelenen hizmet ve boş liste 0.
+  - Uygulama anında ödeme bekleyen randevu yoktu.
+- **Site:** `main`'e birleştirildi; Hostinger yayınladı.
+- **Bekleyen:** yeni iOS/Android sürümü (sepet uygulamalara o sürümle gelir).
+
+Müşteri işletme sayfasındaki hizmet listesinde **Ekle** ile birden fazla hizmet seçer; altta (masaüstünde sağdaki kartta) hizmet sayısı, toplam süre ve toplam tutar görünür. **Randevu al** ile uzman ve saat seçilir; hepsi **tek randevu** olur. Randevu adımlarının ilk adımında da aynı çoklu seçim vardır.
+
+**Kurallar:**
+- Hizmetler **aynı uzmanda art arda** yapılır. Uzman listesinde yalnızca seçilen hizmetlerin hepsini veren uzmanlar çıkar. Ortak uzmanı olmayan hizmet sepete eklenemez; satırında nedeni yazar (ayrı randevu alınabilir).
+- Süre ve fiyat toplanır. Kampanya her hizmete ayrı uygulanır (her hizmet kendi en yüksek indirimini alır). Kapora **toplam** tutar üzerinden hesaplanır.
+- Bir sepette en fazla 6 hizmet olur. Tek hizmet seçilirse her şey eskisi gibidir (aynı fonksiyonlar çağrılır).
+- Randevu listelerinde ve bildirimlerde hizmet adı `Ombre + Saç Kesimi` biçiminde görünür.
+- Erteleme toplam süreye göre boş saat arar. İptal, kapora, yorum ve mesajlaşma tek randevudaki gibidir.
+- Komisyon: Rango kampanyasının katkısı yalnızca Rango kampanyalı hizmetlerin indirimi kadardır; işletmenin kendi kampanyası Rango katkısı sayılmaz.
+
+**Sıra:**
+1. Veritabanı: `supabase/migrations/20261211090000_appointment_cart.sql`.
+   - Yeni: `appointment_services` tablosu (sepetle alınan randevunun hizmet satırları; tek hizmetli randevuda satır yoktur), `get_cart_slots`, `create_cart_appointment`, PayTR sipariş kaydına satır indirimlerini ekleyen tetikleyici.
+   - Değişen 4 fonksiyon: `reprice_pending_appointment`, `reschedule_appointment`, `commission_platform_campaign`, `apply_order_price_snapshot`. Hepsi satırı olmayan (tek hizmetli) randevuda eskisiyle aynı çalışır.
+   - `create_appointment` ve `get_available_slots` değişmez: mağazalardaki eski uygulama sürümleri aynen çalışır.
+2. Site kodu: veritabanından **sonra** main'e alınır. Kod önce yayına girerse tek hizmetli randevu çalışır ama birden fazla hizmet seçen müşteri saat adımında hata görür.
+3. Mobil uygulamalar: sepet bir sonraki uygulama sürümüyle gelir. Eski sürüm sepetle alınmış randevuyu listeler, iptal eder ve mesajlaşır; ertelemede yalnızca ilk hizmetin süresine göre saat gösterir, sunucu toplam süreye sığmayan saati reddeder.
+
+**Denetim:** `supabase/tests/run.sh` (41 yeni kontrol: saatler, uzman kuralı, fiyat ve kapora, kimin gördüğü, ödeme sırasında kampanya değişimi, PayTR anlık görüntüsü, komisyon, erteleme) ve `tests/e2e/s8_cart.cjs`.
+
+**İlk sürümün sınırları:**
+- Sepetteki hizmetler farklı uzmanlara bölünemez.
+- İşletme panelindeki hizmet bazlı sayımlarda sepet randevusu birleşik adıyla tek satır görünür.
+- Geçmiş randevudaki "Tekrar al" yalnızca ilk hizmeti seçili açar; diğerleri ilk adımdan eklenir.
+
+## Çalışmalarımız: işletmelerin iş fotoğrafları (10 Aralık 2026) – ✅ YAYINDA (mobil uygulamalarda bir sonraki sürümle)
+
+**Canlı yayın kaydı (10 Aralık 2026):** veritabanı değişikliği uygulandı (Supabase → Database → Migrations: `business_works`; uygulama anı denetimi geçti, tablo/politika/yetki yapısı test veritabanıyla aynı). `business-media` deposunun var olan kuralları yeterli: işletme sahibi kendi klasörüne yükler (JPEG/PNG/WebP, en fazla 5 MB). Site `main`'e birleştirildi; Hostinger yayınladı.
+
+İşletme sahibi panelindeki **Çalışmalarımız** sayfasından yaptığı işlerin fotoğraflarını ekler (en fazla 30, her birine isteğe bağlı 80 karakterlik açıklama). Fotoğraflar onaylı işletmenin sayfasında **Çalışmalar** sekmesinde görünür; fotoğrafı olmayan işletmede sekme çıkmaz. Yöneticiler işletme düzenleme ekranındaki **Çalışmalar** sekmesinden uygunsuz fotoğrafı kaldırabilir. Genel galeri (İşletme profili, 8 görsel) aynen duruyor.
+
+**Sıra:**
+1. Veritabanı: `supabase/migrations/20261210090000_business_works.sql` (yeni tablo `business_works`, RLS ve yetkiler). Var olan tablo ve verilere dokunmaz.
+2. Site kodu: main'e alınınca Hostinger kendisi yayınlar. Kod veritabanından önce yayına girerse sorun çıkmaz: işletme sayfası sekmesiz açılır, panel sayfası "yüklenemedi" der.
+3. Mobil uygulamalar: özellik bir sonraki uygulama sürümüyle gelir (web kodu uygulamanın içinde paketli).
+
+**Denetim:** `supabase/tests/run.sh` (17 yeni kontrol: kim ekler, kim görür, dış adres ve başka işletmenin dosyası reddedilir, 30 sınırı) ve `tests/e2e/s6_works.cjs`.
+
+**Not:** Müşterinin tanınabildiği fotoğraflar için izin almak işletmenin sorumluluğundadır; panelde bu hatırlatma yazıyor. Kullanım Koşulları'na ayrı bir madde eklenmedi.
 
 ## Kampanyalar, hizmet kategorileri, ödeme sonrası mesajlaşma, Google/Apple ile giriş (7 Aralık 2026) – ✅ YAYINDA (Google/Apple panel ayarları ve yeni mobil sürüm bekliyor)
 

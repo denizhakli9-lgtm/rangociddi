@@ -1,7 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Clock, Search, Tag, X } from 'lucide-react';
+import { Check, Clock, Plus, Search, Tag, X } from 'lucide-react';
 import type { Business, Service, ServiceCategory, ServicePrice } from '@/lib/types';
 import { depositFor, formatDuration, formatTRY } from '@/lib/format';
+import { CART_MAX } from '@/lib/cart';
 import { discountLabel } from '@/lib/pricing';
 import { foldSearch, groupServices } from '@/lib/serviceCategories';
 import { Button } from '@/components/ui/Button';
@@ -21,7 +22,12 @@ interface Props {
   /** Sample business: the buttons are disabled. */
   disabled?: boolean;
   disabledTitle?: string;
-  onSelect: (serviceId: string) => void;
+  /** Ids of the services the customer has put in the cart. */
+  cart: string[];
+  /** Adds the service to the cart, or takes it out again. */
+  onToggle: (serviceId: string) => void;
+  /** Why a service cannot join the current cart (cartBlock), or null when it can. */
+  blocked?: (serviceId: string) => 'full' | 'staff' | null;
 }
 
 const headingId = (category: ServiceCategory | null) => `hizmetler-${category?.id ?? 'diger'}`;
@@ -30,9 +36,10 @@ const otherLabel = () => tx('Diğer hizmetler', 'Other services');
 /**
  * The service list of a business profile. Without categories it is the flat list it always was;
  * with categories the services sit under their headings (uncategorised last under "Diğer hizmetler"),
- * with a chip row to jump to a heading and a search across all of them.
+ * with a chip row to jump to a heading and a search across all of them. Every row has an add button:
+ * the services added make up the cart the page books in one appointment.
  */
-export function ServiceMenu({ services, categories, prices, business, disabled, disabledTitle, onSelect }: Props) {
+export function ServiceMenu({ services, categories, prices, business, disabled, disabledTitle, cart, onToggle, blocked }: Props) {
   const [query, setQuery] = useState('');
   const groups = useMemo(() => groupServices(services, categories), [services, categories]);
   // Only real headings count: a business whose categories are all empty still gets the flat list.
@@ -58,7 +65,7 @@ export function ServiceMenu({ services, categories, prices, business, disabled, 
   };
 
   const row = (s: Service, label?: string | null) => (
-    <ServiceRow key={s.id} service={s} price={prices.get(s.id)} label={label} business={business} disabled={disabled} disabledTitle={disabledTitle} onSelect={onSelect} />
+    <ServiceRow key={s.id} service={s} price={prices.get(s.id)} label={label} business={business} disabled={disabled} disabledTitle={disabledTitle} cart={cart} onToggle={onToggle} blocked={blocked} />
   );
   const list = (children: ReactNode) => <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-coal">{children}</div>;
 
@@ -141,14 +148,21 @@ export function ServiceMenu({ services, categories, prices, business, disabled, 
   );
 }
 
-function ServiceRow({ service: s, price, label, business, disabled, disabledTitle, onSelect }: { service: Service; price?: ServicePrice; label?: string | null } & Pick<Props, 'business' | 'disabled' | 'disabledTitle' | 'onSelect'>) {
+function ServiceRow({ service: s, price, label, business, disabled, disabledTitle, cart, onToggle, blocked }: { service: Service; price?: ServicePrice; label?: string | null } & Pick<Props, 'business' | 'disabled' | 'disabledTitle' | 'cart' | 'onToggle' | 'blocked'>) {
+  const added = cart.includes(s.id);
+  const block = added ? null : blocked?.(s.id) ?? null;
+  const blockText = block === 'full'
+    ? tx(`Bir randevuda en fazla ${CART_MAX} hizmet seçebilirsiniz.`, `One booking can hold up to ${CART_MAX} services.`)
+    : block === 'staff'
+      ? tx('Seçtiğiniz hizmetlerle aynı uzmanda yapılamıyor; ayrı randevu alabilirsiniz.', 'No specialist offers this together with your selection; you can book it separately.')
+      : '';
   const discounted = !!price && price.discount_amount > 0 && price.final_price < price.list_price;
   const listPrice = discounted ? price.list_price : Number(s.price);
   const finalPrice = discounted ? price.final_price : Number(s.price);
   const offer = discounted ? discountLabel(price.discount_type, price.discount_value) : '';
   const badge = discounted ? [price.campaign_name, offer && tx(`${offer} indirim`, `${offer} off`)].filter(Boolean).join(' · ') || tx('Kampanya', 'Offer') : '';
   return (
-    <div className="flex items-center gap-4 px-5 py-4 transition hover:bg-white/[0.02]">
+    <div className={`flex items-center gap-4 px-5 py-4 transition ${added ? 'bg-gold-500/[0.06]' : 'hover:bg-white/[0.02]'}`}>
       <div className="min-w-0 flex-1">
         {label && <p className="mb-0.5 text-[11px] font-medium text-mist-2">{label}</p>}
         <p className="text-[15px] font-medium text-white">{s.name}</p>
@@ -160,6 +174,7 @@ function ServiceRow({ service: s, price, label, business, disabled, disabledTitl
             <span className="truncate">{badge}</span>
           </span>
         )}
+        {blockText && <p className="mt-1.5 text-[11px] leading-snug text-mist-2">{blockText}</p>}
       </div>
       <div className="text-right">
         {discounted && (
@@ -174,7 +189,19 @@ function ServiceRow({ service: s, price, label, business, disabled, disabledTitl
         </p>
         <p className="text-[11px] text-mist-2">{tx('Kapora', 'Deposit')} {formatTRY(depositFor(finalPrice, business.deposit_type, Number(business.deposit_value)))}</p>
       </div>
-      <Button size="sm" variant="outline" disabled={disabled} title={disabled ? disabledTitle : undefined} onClick={() => onSelect(s.id)}>{tx('Seç', 'Select')}</Button>
+      <Button
+        size="sm"
+        variant={added ? 'gold' : 'outline'}
+        className="shrink-0"
+        aria-pressed={added}
+        aria-label={added ? tx(`${s.name}: eklendi, çıkarmak için dokunun`, `${s.name}: added, tap to remove`) : tx(`${s.name}: ekle`, `Add ${s.name}`)}
+        disabled={disabled || !!block}
+        title={disabled ? disabledTitle : blockText || undefined}
+        icon={added ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+        onClick={() => onToggle(s.id)}
+      >
+        {added ? tx('Eklendi', 'Added') : tx('Ekle', 'Add')}
+      </Button>
     </div>
   );
 }

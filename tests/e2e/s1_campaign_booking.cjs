@@ -83,6 +83,7 @@ async function main() {
       working_hours: F.hours(),
       service_categories: [F.category(F.IDS.catHair, 'Saç Boyama', 0), F.category(F.IDS.catNails, 'Manikür', 1)],
       reviews: [],
+      business_works: [],
       categories: [],
       favorites: [],
       notifications: [],
@@ -151,7 +152,8 @@ async function main() {
   log('1a profile prices PASS');
 
   // ---------- 1b. booking wizard → summary
-  await hairRow.getByRole('button', { name: 'Seç' }).click();
+  await hairRow.getByRole('button', { name: /: ekle$/ }).click();
+  await page.getByRole('button', { name: 'Randevu al' }).click();
   await page.waitForURL(/\/randevu\?hizmet=/);
   await page.getByText('Fark etmez').click();
   await page.getByRole('button', { name: '18:00' }).first().click();

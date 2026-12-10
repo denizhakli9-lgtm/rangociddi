@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase';
 import { friendlyError } from '@/lib/errors';
 import { dateKey, formatDateTime, formatTRY } from '@/lib/format';
 import { isTestPayment } from '@/lib/demo';
+import { commonStaff } from '@/lib/cart';
 import { useToast } from '@/contexts/ToastContext';
 import { SlotPicker } from '@/components/SlotPicker';
 import { Modal } from '@/components/ui/Modal';
@@ -90,7 +91,7 @@ export function CancelModal({ appt, onClose, onDone, settings }: ModalProps & { 
 
 export function RescheduleModal({ appt, onClose, onDone }: ModalProps) {
   const { toast } = useToast();
-  const [ctx, setCtx] = useState<{ hours: WorkingHours[]; staff: Employee[] } | null>(null);
+  const [ctx, setCtx] = useState<{ hours: WorkingHours[]; staff: Employee[]; services: string[] } | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [employeeId, setEmployeeId] = useState('');
@@ -105,18 +106,25 @@ export function RescheduleModal({ appt, onClose, onDone }: ModalProps) {
     setLoadError(false);
     setSlot(null);
     setEmployeeId(appt.employee_id);
+    const single = appt.service_id;
     Promise.all([
       supabase.from('working_hours').select('*').eq('business_id', appt.business_id),
-      supabase.from('employees').select('*, employee_services!inner(service_id)').eq('business_id', appt.business_id).eq('is_active', true).eq('employee_services.service_id', appt.service_id),
+      supabase.from('employees').select('*, employee_services(service_id)').eq('business_id', appt.business_id).eq('is_active', true).order('sort_order'),
+      // A booking made with a cart has its services here; a single-service booking has no rows.
+      supabase.from('appointment_services').select('service_id').eq('appointment_id', appt.id).order('sort_order'),
     ])
-      .then(([h, e]) => {
+      .then(([h, e, l]) => {
         if (!active) return;
         if (h.error || e.error) {
           console.error(h.error ?? e.error);
           setLoadError(true);
           return;
         }
-        setCtx({ hours: (h.data ?? []) as WorkingHours[], staff: (e.data ?? []) as Employee[] });
+        // No rows, or a backend without carts yet: the booking's own service. A cart with a deleted service
+        // cannot be moved; the server says so when the new time is confirmed.
+        const lines = l.error ? [] : ((l.data ?? []) as { service_id: string | null }[]).map((x) => x.service_id);
+        const services = lines.length > 1 && lines.every((id): id is string => !!id) ? lines : [single];
+        setCtx({ hours: (h.data ?? []) as WorkingHours[], staff: commonStaff((e.data ?? []) as Employee[], services), services });
       })
       .catch((err) => {
         console.error(err);
@@ -159,7 +167,7 @@ export function RescheduleModal({ appt, onClose, onDone }: ModalProps) {
               {ctx.staff.map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}
             </Select>
           )}
-          <SlotPicker serviceId={appt.service_id} employeeId={employeeId || null} hours={ctx.hours} excludeAppointment={appt.id} value={slot} onChange={setSlot} />
+          <SlotPicker serviceId={ctx.services} employeeId={employeeId || null} hours={ctx.hours} excludeAppointment={appt.id} value={slot} onChange={setSlot} />
           {slot && dateKey(new Date(slot.slot_start)) === dateKey() && (
             <p role="status" className="rounded-xl border border-warning-500/30 bg-warning-500/10 px-4 py-3 text-xs text-warning-300">{tx('Aynı gün randevuları işletme onayına tabidir.', 'Same-day bookings need the business’s approval.')}</p>
           )}

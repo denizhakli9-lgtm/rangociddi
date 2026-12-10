@@ -176,7 +176,7 @@ export default function Register() {
 
   const types: { value: AccountType; title: string; text: string; icon: typeof User }[] = [
     { value: 'customer', title: tx('Müşteri', 'Customer'), text: tx('Randevu almak istiyorum', 'I want to book appointments'), icon: User },
-    { value: 'business', title: tx('İşletme', 'Business'), text: tx('Salonumu listelemek istiyorum', 'I want to list my salon'), icon: Store },
+    { value: 'business', title: tx('İşletme', 'Business'), text: tx('İşletmemi ya da verdiğim dersleri listelemek istiyorum', 'I want to list my business or my lessons'), icon: Store },
   ];
 
   const businessSteps = [

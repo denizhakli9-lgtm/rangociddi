@@ -254,7 +254,7 @@ export default function Payment() {
       setPriceUpdated(true);
     }
     const [{ data: appt, error: err }, settings] = await Promise.all([
-      supabase.from('appointments').select('*, businesses(id, name, slug, cover_url, address, district, city, latitude, longitude, cancellation_hours, auto_confirm, categories(name, slug))').eq('id', id).maybeSingle(),
+      supabase.from('appointments').select('*, businesses(id, name, slug, cover_url, address, district, city, latitude, longitude, cancellation_hours, auto_confirm, categories(name, slug, sector))').eq('id', id).maybeSingle(),
       fetchSettings(),
     ]);
     if (err) throw err;

@@ -48,7 +48,7 @@ function hash(text: string): number {
   return h >>> 0;
 }
 
-export type CategoryRef = { slug?: string | null; name?: string | null } | null | undefined;
+export type CategoryRef = { slug?: string | null; name?: string | null; sector?: string | null } | null | undefined;
 
 /**
  * Ready-made cover photographs shipped in /public per sector (`sector-<name><suffix>.webp`): what

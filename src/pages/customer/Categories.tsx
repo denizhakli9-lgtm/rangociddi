@@ -20,7 +20,7 @@ export default function Categories() {
   const { data, loading, error, reload } = useCategories();
   const listingQ = useCityListing(DEFAULT_CITY.name);
   const lang = locale();
-  const categories = useMemo(() => (data ?? []).map((c) => ({ id: c.id, slug: c.slug, name: categoryName(c), description: categoryDescription(c) })), [data]);
+  const categories = useMemo(() => (data ?? []).map((c) => ({ id: c.id, slug: c.slug, name: categoryName(c), description: categoryDescription(c), sector: c.sector })), [data]);
   const page = useMemo(() => categoriesPageModel(lang, DEFAULT_CITY, categories, listingQ.data), [lang, categories, listingQ.data]);
   const meta = useMemo(() => {
     if (!data) return null;

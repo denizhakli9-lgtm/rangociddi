@@ -12,6 +12,7 @@ import type { SeoLang } from '../meta';
 import { locativeTr } from '../places';
 import { PAYMENTS_IN_TEST_MODE } from '../config';
 import { whatsAppUrl } from '../../contact';
+import type { Sector } from '../../sectors';
 
 const pick = (lang: SeoLang, tr: string, en: string) => (lang === 'en' ? en : tr);
 
@@ -124,8 +125,23 @@ export function bookingFaqItems(lang: SeoLang): FaqItem[] {
  * "Karşıyaka’da işletmeniz mi var?"); on the home page it is the full panel, with what the
  * owner gets (the same facts as on /isletmeler-icin) and a sample day from the calendar.
  */
-export function ownerCtaBlock(lang: SeoLang, placeName?: string): Block {
+export function ownerCtaBlock(lang: SeoLang, placeName?: string, sector?: Sector): Block {
   const signup = { label: pick(lang, 'İşletme hesabı oluştur', 'Create a business account'), path: BUSINESS_SIGNUP_PATH };
+  if (placeName && sector?.id === 'egitim') {
+    return {
+      kind: 'cta',
+      title: pick(lang, `${locativeTr(placeName)} özel ders mi veriyorsunuz?`, `Do you give private lessons in ${placeName}?`),
+      text: pick(
+        lang,
+        'Eğitmen profilinizi Rango’da açın: verdiğiniz dersleri, ücretlerinizi ve uygun saatlerinizi tanımlayın, öğrencileriniz sizden online randevu alsın. Kayıtta kategori olarak verdiğiniz dersi seçersiniz.',
+        'Open your tutor profile on Rango: set up your lessons, fees and available hours, and let students book you online. You choose the subject you teach as your category when signing up.',
+      ),
+      actions: [
+        { label: pick(lang, 'Eğitmen hesabı oluştur', 'Create a tutor account'), path: BUSINESS_SIGNUP_PATH, primary: true },
+        { label: pick(lang, 'İşletmeler için Rango', 'Rango for businesses'), path: FOR_BUSINESS_PATH },
+      ],
+    };
+  }
   if (placeName) {
     return {
       kind: 'cta',

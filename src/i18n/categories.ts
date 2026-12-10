@@ -16,6 +16,19 @@ const EN: Record<string, { name: string; description: string }> = {
   pedikur: { name: 'Pedicure', description: 'Foot care and spa pedicures' },
   'lazer-epilasyon': { name: 'Laser hair removal', description: 'Latest-generation laser treatments' },
   'sac-bakimi': { name: 'Hair care', description: 'Keratin, hair botox and repair treatments' },
+  // Eğitim ve Dersler
+  'ozel-ders': { name: 'Private tutoring', description: 'School support, homework help and one-to-one lessons' },
+  matematik: { name: 'Mathematics', description: 'Maths and geometry from primary school to university' },
+  'fen-bilimleri': { name: 'Science', description: 'Physics, chemistry, biology and general science' },
+  'turkce-edebiyat': { name: 'Turkish & Literature', description: 'Turkish, literature, reading comprehension and essay writing' },
+  'sosyal-bilimler': { name: 'Social studies', description: 'History, geography, philosophy and social studies' },
+  ingilizce: { name: 'English', description: 'School support, speaking practice and exam English' },
+  'yabanci-dil': { name: 'Languages', description: 'German, French, Spanish and other languages' },
+  'sinav-hazirlik': { name: 'Exam preparation', description: 'Preparation for LGS, YKS, KPSS and language exams' },
+  'ilkokul-dersleri': { name: 'Primary school lessons', description: 'Reading and writing, homework help and primary school subjects' },
+  'muzik-dersi': { name: 'Music lessons', description: 'Piano, guitar, violin, singing and other instruments' },
+  'yazilim-kodlama': { name: 'Coding', description: 'Programming, robotics and computer lessons' },
+  'resim-sanat': { name: 'Art & drawing', description: 'Painting, drawing, ceramics and crafts' },
 };
 
 const BY_TR_NAME: Record<string, string> = {
@@ -29,6 +42,18 @@ const BY_TR_NAME: Record<string, string> = {
   'Pedikür': 'pedikur',
   'Lazer Epilasyon': 'lazer-epilasyon',
   'Saç Bakımı': 'sac-bakimi',
+  'Özel Ders': 'ozel-ders',
+  'Matematik': 'matematik',
+  'Fen Bilimleri': 'fen-bilimleri',
+  'Türkçe ve Edebiyat': 'turkce-edebiyat',
+  'Sosyal Bilimler': 'sosyal-bilimler',
+  'İngilizce': 'ingilizce',
+  'Yabancı Dil': 'yabanci-dil',
+  'Sınav Hazırlık': 'sinav-hazirlik',
+  'İlkokul Dersleri': 'ilkokul-dersleri',
+  'Müzik Dersi': 'muzik-dersi',
+  'Yazılım ve Kodlama': 'yazilim-kodlama',
+  'Resim ve Sanat': 'resim-sanat',
 };
 
 type CategoryLike = { slug?: string | null; name?: string | null; description?: string | null } | null | undefined;
@@ -67,9 +92,15 @@ const EN_KEYWORDS: [RegExp, string][] = [
   [/\b(manicure|nails?|nail art|gel polish)\b/i, 'manikur'],
   [/\b(pedicure|foot care)\b/i, 'pedikur'],
   [/\b(laser|hair removal|epilation)\b/i, 'lazer-epilasyon'],
+  // Lessons: the subject first, so "maths tutor" finds the subject and "tutor" alone finds tutoring.
+  [/\b(maths?|mathematics|geometry)\b/i, 'matematik'],
+  [/\b(english)\b/i, 'ingilizce'],
+  [/\b(music|piano|guitar|violin|singing)\b/i, 'muzik-dersi'],
+  [/\b(coding|programming)\b/i, 'yazilim-kodlama'],
+  [/\b(tutor|tutors|tutoring|private lessons?)\b/i, 'ozel-ders'],
 ];
 
-const FILLER = /\b(near ?me|nearby|in|izmir|the|a|an|best|good|cheap|salon|salons|shop|shops|studio|place|places|for|women|men|ladies|gents)\b/gi;
+const FILLER = /\b(near ?me|nearby|in|izmir|the|a|an|best|good|cheap|salon|salons|shop|shops|studio|place|places|for|women|men|ladies|gents|lessons?|class|classes|course|courses|tutors?|teachers?)\b/gi;
 
 export function englishQueryToCategory(query: string): string | null {
   if (locale() !== 'en') return null;

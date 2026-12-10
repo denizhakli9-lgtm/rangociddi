@@ -7,7 +7,7 @@ import type { SeoCategory, SeoLang } from '../meta';
 import { fromPriceLabel } from '../format';
 import { inCategory, isBookable, lowestPrice, type ListingBusiness } from '../listing';
 import { cityCategoryPath, locativeTr, type PlaceCity } from '../places';
-import { categoriesOfSector } from '../../sectors';
+import { categoriesOfSector, categorySector, sectorById } from '../../sectors';
 import { sectorItems } from './sectorBlocks';
 
 const pick = (lang: SeoLang, tr: string, en: string) => (lang === 'en' ? en : tr);
@@ -49,7 +49,8 @@ export function categoriesPageModel(lang: SeoLang, city: PlaceCity, categories: 
       path: cityCategoryPath(city, c.slug),
       count: listed?.length ? pick(lang, `${listed.length} işletme`, listed.length === 1 ? '1 business' : `${listed.length} businesses`) : undefined,
       priceFrom: listed?.length && min ? fromPriceLabel(min, lang) : undefined,
-      note: listed && !listed.length ? pick(lang, 'Yakında', 'Coming soon') : undefined,
+      // No bookable business yet: "Yakında", or what the sector says of itself ("Eğitmen kaydı açık").
+      note: listed && !listed.length ? (sectorById(categorySector(c)).emptyNote?.[lang] ?? pick(lang, 'Yakında', 'Coming soon')) : undefined,
     };
   };
   return {

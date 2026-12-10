@@ -386,4 +386,25 @@ INSERT INTO services (id, business_id, name, price, duration_minutes) VALUES
 SELECT t.ok((SELECT price = 400 FROM private.campaign_price_basis WHERE campaign_id = :'camp_half' AND service_id = '00000000-0000-0000-0000-00000000d0f2'),
   'kampanya sürerken eklenen hizmetin fiyatı da kayda geçer');
 
+\echo '=== Eğitim sektörü: kategorinin sektörü ve ders kategorileri ==='
+RESET ROLE; SELECT t.login(NULL);
+SELECT t.ok((SELECT sector FROM categories WHERE slug = 'kuafor') = 'guzellik', 'var olan kategoriler Güzellik ve Bakım sektöründe kalır');
+SELECT t.ok((SELECT count(*) FROM categories WHERE sector = 'egitim' AND is_active) = 12, '12 ders kategorisi açık');
+SELECT t.ok((SELECT count(*) FROM categories WHERE sector = 'egitim' AND (name = '' OR description = '' OR icon = '')) = 0, 'ders kategorilerinin adı, açıklaması ve simgesi dolu');
+SELECT t.ok((SELECT count(DISTINCT sort_order) FROM categories WHERE sector = 'egitim') = 12
+  AND (SELECT min(sort_order) FROM categories WHERE sector = 'egitim') > (SELECT max(sort_order) FROM categories WHERE sector = 'guzellik'),
+  'ders kategorileri kendi sırasıyla, güzellik kategorilerinden sonra gelir');
+SELECT t.err($$UPDATE categories SET sector = 'otomotiv' WHERE slug = 'kuafor'$$, 'categories_sector_check', 'bilinmeyen sektör kabul edilmez');
+INSERT INTO categories (slug, name, description, icon, sort_order) VALUES ('test-sektorsuz', 'Test', '', 'sparkles', 99);
+SELECT t.ok((SELECT sector FROM categories WHERE slug = 'test-sektorsuz') = 'guzellik', 'sektörü verilmeyen kategori Güzellik ve Bakım olur (eski uygulama sürümleri)');
+DELETE FROM categories WHERE slug = 'test-sektorsuz';
+SET ROLE anon;
+SELECT t.ok((SELECT count(*) FROM categories WHERE sector = 'egitim') = 12, 'ziyaretçi ders kategorilerini okur');
+RESET ROLE;
+SELECT t.login('00000000-0000-0000-0000-0000000000c1'); SET ROLE authenticated;
+DO $$ BEGIN UPDATE categories SET sector = 'saglik' WHERE slug = 'matematik';
+EXCEPTION WHEN insufficient_privilege THEN NULL; END $$;
+RESET ROLE; SELECT t.login(NULL);
+SELECT t.ok((SELECT sector FROM categories WHERE slug = 'matematik') = 'egitim', 'müşteri bir kategorinin sektörünü değiştiremez');
+
 \echo 'TÜM TESTLER GEÇTİ'

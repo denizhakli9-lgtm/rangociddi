@@ -11,7 +11,7 @@ import { fetchServiceCategories } from '@/lib/serviceCategories';
  * can later be revoked from customers (supabase/bekleyen/hide_business_phone_from_customers.sql).
  */
 export const BUSINESS_LIST_COLUMNS =
-  'id, owner_id, category_id, extra_category_ids, name, slug, description, address, district, city, latitude, longitude, logo_url, cover_url, gallery, gender_focus, deposit_type, deposit_value, cancellation_hours, auto_confirm, status, is_verified, is_featured, rating_avg, review_count, booking_count, min_price, created_at, categories(name, slug, icon)';
+  'id, owner_id, category_id, extra_category_ids, name, slug, description, address, district, city, latitude, longitude, logo_url, cover_url, gallery, gender_focus, deposit_type, deposit_value, cancellation_hours, auto_confirm, status, is_verified, is_featured, rating_avg, review_count, booking_count, min_price, created_at, categories(name, slug, icon, sector)';
 
 /** A business's registered phone and e-mail, for its owner, admins and its field agent only. */
 export async function fetchBusinessContact(businessId: string): Promise<{ phone: string | null; email: string | null }> {

@@ -59,7 +59,7 @@ function SectorsPanel({ id }: { id: string }) {
   const categoriesQ = useCategories();
   const listingQ = useCityListing(DEFAULT_CITY.name);
   const lang = locale();
-  const categories = (categoriesQ.data ?? []).map((c) => ({ id: c.id, slug: c.slug, name: categoryName(c) }));
+  const categories = (categoriesQ.data ?? []).map((c) => ({ id: c.id, slug: c.slug, name: categoryName(c), sector: c.sector }));
   const items = sectorItems(lang, DEFAULT_CITY, listingQ.data, categories);
   return (
     <div id={id} className="absolute left-0 top-full z-50 mt-2 w-[344px] rounded-2xl bg-coal p-2 shadow-float ring-1 ring-line">

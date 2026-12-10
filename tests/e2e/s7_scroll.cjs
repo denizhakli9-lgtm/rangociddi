@@ -124,14 +124,35 @@ async function run(browser, name, options) {
   assert.equal((await where(page)).y, 0);
   log(name, '7 back/forward and the logo PASS');
 
-  // 8. A hash that cannot be read does not break the page.
+  // 8. The header's "Sektörler" menu (desktop): "Tüm kategoriler" on the categories page itself goes
+  //    to the top and closes the menu; from far down another page the categories page opens at its top.
+  const menuButton = page.getByRole('button', { name: 'Sektörler' });
+  if (await menuButton.isVisible()) {
+    const viaMenu = async () => {
+      await menuButton.click();
+      await page.getByRole('link', { name: /Tüm kategoriler/ }).click();
+      await page.waitForTimeout(700);
+      return where(page);
+    };
+    await toFoot();
+    at = await viaMenu();
+    assert.deepEqual({ path: at.path, y: at.y }, { path: '/kategoriler', y: 0 });
+    await toFoot();
+    at = await viaMenu();
+    assert.equal(at.y, 0, 'the same page again: back to its top');
+    assert.equal(await menuButton.getAttribute('aria-expanded'), 'false', 'the menu closes after a choice');
+    assert.equal(await page.getByRole('link', { name: /Tüm kategoriler/ }).count(), 0);
+    log(name, '8 header menu to the categories page PASS');
+  }
+
+  // 9. A hash that cannot be read does not break the page.
   await page.goto(`${BASE}/kategoriler#%E0%A4%A`);
   await page.getByRole('heading', { level: 1 }).first().waitFor({ timeout: 20000 });
   assert.equal((await where(page)).y, 0);
 
   assert.deepEqual(errors, [], 'no page errors');
   assert.deepEqual(state.unknown ?? [], [], 'no unknown requests');
-  log(name, '8 unreadable hash, no page errors PASS');
+  log(name, '9 unreadable hash, no page errors PASS');
   await context.close();
 }
 

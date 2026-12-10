@@ -14,13 +14,15 @@ import { locale, tx } from '@/i18n/locale';
  */
 export function SectorsMenu({ className }: { className: (active: boolean) => string }) {
   const [open, setOpen] = useState(false);
-  const { pathname } = useLocation();
+  const { pathname, key } = useLocation();
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const id = useId();
   const active = pathname === '/kategoriler' || pathname === `/${DEFAULT_CITY.slug}` || pathname.startsWith(`/${DEFAULT_CITY.slug}/`);
 
-  useEffect(() => setOpen(false), [pathname]);
+  // Any navigation closes the menu, also one to the page that is already open ("Tüm kategoriler"
+  // on the categories page), where the address stays the same.
+  useEffect(() => setOpen(false), [key]);
   useEffect(() => {
     if (!open) return;
     const onPointer = (event: PointerEvent) => {

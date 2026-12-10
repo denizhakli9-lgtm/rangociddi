@@ -8,7 +8,8 @@ import type { Slot, WorkingHours } from '@/lib/types';
 import { tx } from '@/i18n/locale';
 
 interface Props {
-  serviceId: string;
+  /** One service, or the services of a cart (the times then fit all of them, back to back). */
+  serviceId: string | string[];
   employeeId: string | null;
   hours: WorkingHours[];
   days?: number;
@@ -18,6 +19,8 @@ interface Props {
 }
 
 export function SlotPicker({ serviceId, employeeId, hours, days = 30, excludeAppointment, value, onChange }: Props) {
+  // A cart is a new array on every render: the effect follows its content, not its identity.
+  const servicesKey = Array.isArray(serviceId) ? serviceId.join(',') : serviceId;
   const today = dateKey();
   const dates = useMemo(() => Array.from({ length: days }, (_, i) => addDays(today, i)), [today, days]);
   const isClosed = (key: string) => {
@@ -34,7 +37,7 @@ export function SlotPicker({ serviceId, employeeId, hours, days = 30, excludeApp
     setLoading(true);
     setError('');
     onChange(null);
-    fetchSlots(serviceId, employeeId, date, excludeAppointment)
+    fetchSlots(servicesKey.split(','), employeeId, date, excludeAppointment)
       .then((rows) => {
         if (!active) return;
         const seen = new Set<string>();
@@ -46,7 +49,7 @@ export function SlotPicker({ serviceId, employeeId, hours, days = 30, excludeApp
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [serviceId, employeeId, date, excludeAppointment]);
+  }, [servicesKey, employeeId, date, excludeAppointment]);
 
   const groups = useMemo(() => {
     const morning: Slot[] = [];

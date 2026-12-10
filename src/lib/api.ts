@@ -169,13 +169,15 @@ export async function fetchBusinessReviews(businessId: string, limit = 20): Prom
   return (data ?? []) as unknown as Review[];
 }
 
-export async function fetchSlots(serviceId: string, employeeId: string | null, date: string, excludeAppointment?: string): Promise<Slot[]> {
-  const { data, error } = await supabase.rpc('get_available_slots', {
-    p_service: serviceId,
-    p_employee: employeeId,
-    p_date: date,
-    p_exclude: excludeAppointment ?? null,
-  });
+/**
+ * Free start times for a service. With several services it is a cart: the times are for all of them done
+ * back to back by one specialist (get_cart_slots). One service keeps the call every app version knows.
+ */
+export async function fetchSlots(services: string | string[], employeeId: string | null, date: string, excludeAppointment?: string): Promise<Slot[]> {
+  const ids = Array.isArray(services) ? services : [services];
+  const { data, error } = ids.length > 1
+    ? await supabase.rpc('get_cart_slots', { p_services: ids, p_employee: employeeId, p_date: date, p_exclude: excludeAppointment ?? null })
+    : await supabase.rpc('get_available_slots', { p_service: ids[0], p_employee: employeeId, p_date: date, p_exclude: excludeAppointment ?? null });
   if (error) throw error;
   return (data ?? []) as Slot[];
 }

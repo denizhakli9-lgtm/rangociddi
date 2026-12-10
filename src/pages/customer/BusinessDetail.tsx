@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, BadgeCheck, CalendarClock, ChevronLeft, ChevronRight, Clock, Heart, MapPin, MessageSquare, Navigation, Share2, ShieldCheck, Star, Store } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, CalendarClock, ChevronLeft, ChevronRight, Clock, Heart, MapPin, MessageSquare, Navigation, Share2, ShieldCheck, Star, Store, X } from 'lucide-react';
 import { fetchBusinessDetail, fetchBusinessReviews } from '@/lib/api';
 import { fetchServicePrices } from '@/lib/pricing';
 import { fetchBusinessWorks, type BusinessWork } from '@/lib/works';
@@ -10,7 +10,8 @@ import { useCategories } from '@/lib/landingApi';
 import type { Category } from '@/lib/types';
 import { prerendered } from '@/lib/prerenderData';
 import { useFavorites } from '@/lib/useFavorites';
-import { formatRelative, formatTRY, isoWeekday, dateKey, shortTime } from '@/lib/format';
+import { formatDuration, formatRelative, formatTRY, isoWeekday, dateKey, shortTime } from '@/lib/format';
+import { cartBlock, cartParam, cartTotals } from '@/lib/cart';
 import { isOpenNow } from '@/lib/hours';
 import { distanceKm, formatDistance } from '@/lib/geo';
 import { fullAddress, hasExactPin } from '@/lib/maps';
@@ -59,6 +60,8 @@ export default function BusinessDetail() {
   /** Index of the work photo opened large; null while closed. */
   const [openWork, setOpenWork] = useState<number | null>(null);
   const [photo, setPhoto] = useState(0);
+  /** The cart: ids of the services added on this page, booked together in one appointment. */
+  const [cart, setCart] = useState<string[]>([]);
   // Resolves the business's extra categories (stored as ids) to names and slugs.
   const categoriesQ = useCategories();
 
@@ -139,9 +142,16 @@ export default function BusinessDetail() {
   const todayWd = isoWeekday(dateKey());
   const open = isOpenNow(hours.find((h) => h.weekday === todayWd));
   const fav = ids.has(b.id);
-  const book = (serviceId?: string) => {
+  // Only services that are still on the page count (the list can change on a reload).
+  const cartServices = cart.flatMap((id) => services.find((s) => s.id === id) ?? []);
+  const cartIds = cartServices.map((s) => s.id);
+  const totals = cartTotals(cartServices, prices);
+  const toggleCart = (id: string) => setCart((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
+  const cartLabel = tx(`${totals.count} hizmet · ${formatDuration(totals.duration)}`, `${totals.count} ${totals.count === 1 ? 'service' : 'services'} · ${formatDuration(totals.duration)}`);
+  /** Opens the booking steps: with the cart if there is one, otherwise at the service list. */
+  const book = () => {
     if (demo) return;
-    navigate(`/i/${b.slug}/randevu${serviceId ? `?hizmet=${serviceId}` : ''}`);
+    navigate(`/i/${b.slug}/randevu${cartIds.length ? `?hizmet=${cartParam(cartIds)}` : ''}`);
   };
   const goBack = () => ((window.history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate('/kesfet', { replace: true }));
   const depositLabel = b.deposit_type === 'percentage' ? `%${Number(b.deposit_value)}` : formatTRY(b.deposit_value);
@@ -261,7 +271,7 @@ export default function BusinessDetail() {
             <section hidden={tab !== 'services'}>
               <h2 className="sr-only">{tx('Hizmetler ve fiyatlar', 'Services and prices')}</h2>
               {services.length ? (
-                <ServiceMenu services={services} categories={categories} prices={prices} business={b} disabled={demo} disabledTitle={t.demo.notBookable} onSelect={(id) => book(id)} />
+                <ServiceMenu services={services} categories={categories} prices={prices} business={b} disabled={demo} disabledTitle={t.demo.notBookable} cart={cartIds} onToggle={toggleCart} blocked={(id) => cartBlock(id, cartIds, employees)} />
               ) : (
                 <EmptyState icon={<CalendarClock className="h-6 w-6" />} title={tx('Henüz hizmet yok', 'No services yet')} text={tx('Bu işletme yakında hizmetlerini ekleyecek.', 'This business will add its services soon.')} />
               )}
@@ -389,7 +399,22 @@ export default function BusinessDetail() {
 
         <aside className="hidden lg:block">
           <div className="card sticky top-24 p-6">
-            {bookable ? (
+            {cartServices.length ? (
+              <div data-cart-summary>
+                <p className="text-[13px] text-mist-2">{tx('Sepetiniz', 'Your cart')} · {cartLabel}</p>
+                <p className="mt-1 text-[28px] font-semibold leading-none tracking-tight text-white">{formatTRY(totals.final)}</p>
+                <ul className="mt-4 space-y-1.5">
+                  {cartServices.map((s) => (
+                    <li key={s.id} className="flex items-center justify-between gap-2 text-sm text-white">
+                      <span className="min-w-0 truncate">{s.name}</span>
+                      <button type="button" onClick={() => toggleCart(s.id)} aria-label={tx(`${s.name}: sepetten çıkar`, `Remove ${s.name} from the cart`)} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-mist-2 transition-colors hover:bg-white/5 hover:text-white">
+                        <X className="h-4 w-4" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : bookable ? (
               <>
                 <p className="text-[13px] text-mist-2">{tx('Başlangıç fiyatı', 'Prices from')}</p>
                 <p className="mt-1 text-[28px] font-semibold leading-none tracking-tight text-white">{formatTRY(b.min_price)}</p>
@@ -420,6 +445,11 @@ export default function BusinessDetail() {
                 <p className="text-xs font-medium text-white">{t.demo.badge}</p>
                 <p className="text-xs text-mist">{t.demo.notBookable}</p>
               </>
+            ) : cartServices.length ? (
+              <div data-cart-summary>
+                <p className="truncate text-xs text-mist-2">{cartLabel}</p>
+                <p className="font-semibold text-white">{formatTRY(totals.final)}</p>
+              </div>
             ) : (
               <>
                 <p className="text-xs text-mist-2">{bookable ? tx('Başlangıç fiyatı', 'Prices from') : tx('Hizmetler yakında', 'Services coming soon')}</p>

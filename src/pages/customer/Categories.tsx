@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useLayoutEffect, useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { useCategories, useCityListing } from '@/lib/landingApi';
@@ -10,6 +10,7 @@ import { CATEGORIES_STYLES as C } from '@/lib/seo/homeStyles';
 import { inCategory, isBookable, isLandingIndexable } from '@/lib/seo/listing';
 import { categoriesPageModel } from '@/lib/seo/pages/categories';
 import { useSeo } from '@/lib/seo/useSeo';
+import { scrollToHash } from '@/lib/scroll';
 import { DEFAULT_CITY } from '@/lib/seo/places';
 
 /** Every category under its sector. The static page (seo/prerender.ts) draws the same model. */
@@ -31,10 +32,11 @@ export default function Categories() {
   useSeo(meta);
 
   // "/kategoriler#saglik" opens at that sector, also when the list is drawn after the page has loaded.
+  // Before the browser paints, so the page is not shown at another place first (ScrollToTop).
   const { hash } = useLocation();
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!hash || loading) return;
-    document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
+    scrollToHash(hash);
   }, [hash, loading]);
 
   return (

@@ -1,9 +1,8 @@
 import { Fragment, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, BadgeCheck, CalendarClock, ChevronLeft, ChevronRight, Clock, Heart, MapPin, MessageSquare, Navigation, Share2, ShieldCheck, Star, Store } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, CalendarClock, Clock, Heart, MapPin, MessageSquare, Navigation, Share2, ShieldCheck, Star, Store } from 'lucide-react';
 import { fetchBusinessDetail, fetchBusinessReviews } from '@/lib/api';
 import { fetchServicePrices } from '@/lib/pricing';
-import { fetchBusinessWorks, type BusinessWork } from '@/lib/works';
 import type { ServicePrice } from '@/lib/types';
 import { useCached } from '@/lib/useCached';
 import { useCategories } from '@/lib/landingApi';
@@ -29,7 +28,6 @@ import { ServiceMenu } from '@/components/ServiceMenu';
 import { Avatar, Segmented, Stars } from '@/components/ui/Brand';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Modal } from '@/components/ui/Modal';
 import { EmptyState, ErrorState, PageLoader } from '@/components/ui/Feedback';
 import { locale, tx } from '@/i18n/locale';
 import { businessMeta } from '@/lib/seo/meta';
@@ -39,7 +37,7 @@ import { ReportButton } from '@/components/ReportContent';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSeo } from '@/lib/seo/useSeo';
 
-type Tab = 'services' | 'works' | 'staff' | 'reviews' | 'info';
+type Tab = 'services' | 'staff' | 'reviews' | 'info';
 
 /** The business's own first photo (never a ready-made sector cover), for share previews and structured data. */
 function ownPhoto(b: Parameters<typeof leadPhoto>[0]): string | undefined {
@@ -56,8 +54,6 @@ export default function BusinessDetail() {
   const { location, hasChosen } = useUserLocation();
   const { ids, toggle } = useFavorites();
   const [tab, setTab] = useState<Tab>('services');
-  /** Index of the work photo opened large; null while closed. */
-  const [openWork, setOpenWork] = useState<number | null>(null);
   const [photo, setPhoto] = useState(0);
   // Resolves the business's extra categories (stored as ids) to names and slugs.
   const categoriesQ = useCategories();
@@ -71,13 +67,8 @@ export default function BusinessDetail() {
       const detail = await fetchBusinessDetail(slug);
       if (!detail) return null;
       // Campaign prices fall back to the normal prices (empty map) when they cannot be loaded.
-      // Work photos are optional: the page is shown without them when they cannot be loaded.
-      const [reviews, prices, works] = await Promise.all([
-        fetchBusinessReviews(detail.business.id),
-        fetchServicePrices(detail.business.id),
-        fetchBusinessWorks(detail.business.id).catch(() => [] as BusinessWork[]),
-      ]);
-      return { ...detail, reviews, prices, works };
+      const [reviews, prices] = await Promise.all([fetchBusinessReviews(detail.business.id), fetchServicePrices(detail.business.id)]);
+      return { ...detail, reviews, prices };
     },
     {
       ttl: 0,
@@ -85,7 +76,7 @@ export default function BusinessDetail() {
         const embedded = prerendered('business');
         if (!embedded || embedded.slug !== slug || !embedded.business) return undefined;
         // The embedded data has no service headings or campaign prices: the flat list shows until the refresh.
-        return { business: embedded.business, services: embedded.services ?? [], employees: embedded.employees ?? [], hours: embedded.hours ?? [], categories: [], reviews: embedded.reviews ?? [], prices: new Map<string, ServicePrice>(), works: [] as BusinessWork[] };
+        return { business: embedded.business, services: embedded.services ?? [], employees: embedded.employees ?? [], hours: embedded.hours ?? [], categories: [], reviews: embedded.reviews ?? [], prices: new Map<string, ServicePrice>() };
       },
     },
   );
@@ -107,12 +98,6 @@ export default function BusinessDetail() {
   }
 
   const { business: b, services, employees, hours, reviews, categories, prices } = data;
-  // Only pictures stored in this project's own bucket are shown.
-  const works = data.works.flatMap((w) => {
-    const src = safeImageUrl(w.image_url);
-    return src ? [{ id: w.id, caption: w.caption, src }] : [];
-  });
-  const shownWork = openWork === null ? undefined : works[openWork];
   const demo = isDemoBusiness(b);
   // The owner viewing their own page: no "Report" on their own business or replies.
   const ownBusiness = !!profile && !!b.owner_id && profile.id === b.owner_id;
@@ -248,7 +233,6 @@ export default function BusinessDetail() {
               onChange={setTab}
               options={[
                 { value: 'services', label: tx('Hizmetler', 'Services'), count: services.length },
-                ...(works.length ? [{ value: 'works' as const, label: tx('Çalışmalar', 'Our work'), count: works.length }] : []),
                 { value: 'staff', label: tx('Uzmanlar', 'Specialists'), count: employees.length },
                 { value: 'reviews', label: tx('Yorumlar', 'Reviews'), count: reviews.length },
                 { value: 'info', label: tx('Bilgi', 'Info') },
@@ -265,29 +249,6 @@ export default function BusinessDetail() {
               ) : (
                 <EmptyState icon={<CalendarClock className="h-6 w-6" />} title={tx('Henüz hizmet yok', 'No services yet')} text={tx('Bu işletme yakında hizmetlerini ekleyecek.', 'This business will add its services soon.')} />
               )}
-            </section>
-
-            <section hidden={tab !== 'works'}>
-              <h2 className="sr-only">{tx('Çalışmalar', 'Our work')}</h2>
-              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {works.map((w, i) => (
-                  <li key={w.id}>
-                    {/* Every tile is the same square; the caption lies over the photo (literal white: it sits on the picture, not on the page). */}
-                    <button type="button" onClick={() => setOpenWork(i)} className="group relative block aspect-square w-full overflow-hidden rounded-2xl border border-line bg-coal-3 text-left">
-                      <img
-                        src={w.src}
-                        alt={w.caption || tx(`${b.name} çalışması ${i + 1}`, `Work by ${b.name} ${i + 1}`)}
-                        loading="lazy"
-                        decoding="async"
-                        className="h-full w-full object-cover transition-transform duration-300 can-hover:group-hover:scale-[1.03]"
-                      />
-                      {w.caption && (
-                        <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-[#000]/75 to-transparent px-3 pb-2.5 pt-8 text-xs font-medium text-[#fff]">{w.caption}</span>
-                      )}
-                    </button>
-                  </li>
-                ))}
-              </ul>
             </section>
 
             <section hidden={tab !== 'staff'}>
@@ -435,33 +396,6 @@ export default function BusinessDetail() {
           </div>
         </div>
       </div>
-
-      <Modal
-        open={!!shownWork}
-        onClose={() => setOpenWork(null)}
-        title={tx('Çalışmalar', 'Our work')}
-        subtitle={works.length > 1 && openWork !== null ? `${openWork + 1} / ${works.length}` : undefined}
-        wide
-        footer={
-          works.length > 1 ? (
-            <div className="flex justify-between gap-2">
-              <Button variant="outline" icon={<ChevronLeft className="h-4 w-4" />} onClick={() => setOpenWork((i) => (i === null ? i : (i + works.length - 1) % works.length))}>
-                {tx('Önceki', 'Previous')}
-              </Button>
-              <Button variant="outline" onClick={() => setOpenWork((i) => (i === null ? i : (i + 1) % works.length))}>
-                {tx('Sonraki', 'Next')} <ChevronRight className="h-4 w-4" />
-              </Button>
-            </div>
-          ) : undefined
-        }
-      >
-        {shownWork && (
-          <figure>
-            <img src={shownWork.src} alt={shownWork.caption || tx(`${b.name} çalışması`, `Work by ${b.name}`)} className="mx-auto max-h-[65vh] w-auto max-w-full rounded-xl object-contain" />
-            {shownWork.caption && <figcaption className="mt-3 text-center text-sm text-mist">{shownWork.caption}</figcaption>}
-          </figure>
-        )}
-      </Modal>
     </div>
   );
 }

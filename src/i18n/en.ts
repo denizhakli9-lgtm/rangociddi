@@ -116,7 +116,6 @@ export const en: Dictionary = {
     VEYRA_BOOKING_CLOSED: 'This business is not taking bookings right now.',
     VEYRA_LIMIT: 'You have reached the limit of bookings you can hold at once. Complete your pending payments, cancel one of your bookings, or try again later.',
     VEYRA_INVALID_IMAGE: 'The image could not be read. Please choose a JPG, PNG or WebP photo.',
-    VEYRA_WORKS_LIMIT: 'You can add up to 30 work photos. Delete one to add another.',
     VEYRA_ACTIVE_APPOINTMENTS: 'You have upcoming bookings or bookings awaiting payment/approval. Cancel them or wait until they are completed before deleting your account.',
     VEYRA_OPEN_REFUND: 'You have an open refund request. You can delete your account once the refund is settled.',
     VEYRA_CHAT_CLOSED: 'Messaging is closed for this booking.',

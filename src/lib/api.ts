@@ -197,7 +197,7 @@ export function checkImage(file: File): UploadCheck {
   return 'ok';
 }
 
-export async function uploadBusinessImage(businessId: string, file: File, kind: 'logo' | 'cover' | 'gallery' | 'staff' | 'work'): Promise<string> {
+export async function uploadBusinessImage(businessId: string, file: File, kind: 'logo' | 'cover' | 'gallery' | 'staff'): Promise<string> {
   const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
   const path = `${businessId}/${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
   const { error } = await supabase.storage.from(MEDIA_BUCKET).upload(path, file, { contentType: file.type, upsert: false });

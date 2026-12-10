@@ -83,7 +83,6 @@ async function main() {
       working_hours: F.hours(),
       service_categories: [F.category(F.IDS.catHair, 'Saç Boyama', 0), F.category(F.IDS.catNails, 'Manikür', 1)],
       reviews: [],
-      business_works: [],
       categories: [],
       favorites: [],
       notifications: [],

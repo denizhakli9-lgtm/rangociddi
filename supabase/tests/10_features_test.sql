@@ -386,41 +386,4 @@ INSERT INTO services (id, business_id, name, price, duration_minutes) VALUES
 SELECT t.ok((SELECT price = 400 FROM private.campaign_price_basis WHERE campaign_id = :'camp_half' AND service_id = '00000000-0000-0000-0000-00000000d0f2'),
   'kampanya sürerken eklenen hizmetin fiyatı da kayda geçer');
 
-\echo '=== Çalışmalarımız: işletmelerin iş fotoğrafları'
-SELECT t.login('00000000-0000-0000-0000-0000000000a1'); SET ROLE authenticated;
-INSERT INTO business_works (business_id, image_url, caption) VALUES ('00000000-0000-0000-0000-0000000000b1', 'https://proj.supabase.co/storage/v1/object/public/business-media/00000000-0000-0000-0000-0000000000b1/work-1-abc123.jpg', 'Ombre');
-SELECT t.ok((SELECT count(*) = 1 FROM business_works WHERE business_id = '00000000-0000-0000-0000-0000000000b1'), 'sahip kendi işletmesine iş fotoğrafı ekler');
-SELECT t.err($q$INSERT INTO business_works (business_id, image_url) VALUES ('00000000-0000-0000-0000-0000000000b2', 'https://proj.supabase.co/storage/v1/object/public/business-media/00000000-0000-0000-0000-0000000000b2/work-1-abc123.jpg')$q$, 'row-level security', 'başka işletmeye iş fotoğrafı eklenemez');
-SELECT t.err($q$INSERT INTO business_works (business_id, image_url) VALUES ('00000000-0000-0000-0000-0000000000b1', 'https://evil.example/work-1-abc123.jpg')$q$, 'business_works_image_in_own_folder', 'dış adresteki görsel kabul edilmez');
-SELECT t.err($q$INSERT INTO business_works (business_id, image_url) VALUES ('00000000-0000-0000-0000-0000000000b1', 'https://proj.supabase.co/storage/v1/object/public/business-media/00000000-0000-0000-0000-0000000000b2/work-1-abc123.jpg')$q$, 'business_works_image_in_own_folder', 'başka işletmenin dosyası kabul edilmez');
-SELECT t.err($q$INSERT INTO business_works (business_id, image_url) VALUES ('00000000-0000-0000-0000-0000000000b1', 'https://proj.supabase.co/storage/v1/object/public/business-media/00000000-0000-0000-0000-0000000000b1/cover-1-abc123.jpg')$q$, 'business_works_image_in_own_folder', 'iş fotoğrafı olmayan dosya kabul edilmez');
-SELECT t.err($q$INSERT INTO business_works (business_id, image_url, caption) VALUES ('00000000-0000-0000-0000-0000000000b1', 'https://proj.supabase.co/storage/v1/object/public/business-media/00000000-0000-0000-0000-0000000000b1/work-2-abc123.jpg', repeat('a', 81))$q$, 'business_works_caption_length', 'açıklama en fazla 80 karakter');
-SELECT t.err($q$UPDATE business_works SET image_url = 'https://proj.supabase.co/storage/v1/object/public/business-media/00000000-0000-0000-0000-0000000000b1/work-9-zzz999.jpg' WHERE business_id = '00000000-0000-0000-0000-0000000000b1'$q$, 'permission denied', 'eklenen görsel sonradan değiştirilemez');
-UPDATE business_works SET caption = 'Ombre ve fön' WHERE business_id = '00000000-0000-0000-0000-0000000000b1';
-SELECT t.ok((SELECT caption = 'Ombre ve fön' FROM business_works WHERE business_id = '00000000-0000-0000-0000-0000000000b1'), 'sahip açıklamayı düzenler');
-SELECT t.login('00000000-0000-0000-0000-0000000000a2');
-WITH u AS (UPDATE business_works SET caption = 'x' WHERE business_id = '00000000-0000-0000-0000-0000000000b1' RETURNING 1) SELECT t.ok((SELECT count(*) = 0 FROM u), 'başka işletme sahibi açıklamayı değiştiremez');
-WITH d AS (DELETE FROM business_works WHERE business_id = '00000000-0000-0000-0000-0000000000b1' RETURNING 1) SELECT t.ok((SELECT count(*) = 0 FROM d), 'başka işletme sahibi silemez');
-RESET ROLE; SELECT t.login(NULL); SET ROLE anon;
-SELECT t.ok((SELECT count(*) = 1 FROM business_works WHERE business_id = '00000000-0000-0000-0000-0000000000b1'), 'onaylı işletmenin iş fotoğraflarını herkes görür');
-SELECT t.err($q$INSERT INTO business_works (business_id, image_url) VALUES ('00000000-0000-0000-0000-0000000000b1', 'https://proj.supabase.co/storage/v1/object/public/business-media/00000000-0000-0000-0000-0000000000b1/work-3-abc123.jpg')$q$, 'permission denied', 'giriş yapmayan ekleyemez');
-RESET ROLE;
-ALTER TABLE businesses DISABLE TRIGGER USER;
-UPDATE businesses SET status = 'pending' WHERE id = '00000000-0000-0000-0000-0000000000b1';
-SELECT t.login(NULL); SET ROLE anon;
-SELECT t.ok((SELECT count(*) = 0 FROM business_works WHERE business_id = '00000000-0000-0000-0000-0000000000b1'), 'onaylanmamış işletmenin iş fotoğrafları herkese kapalı');
-RESET ROLE; SELECT t.login('00000000-0000-0000-0000-0000000000a1'); SET ROLE authenticated;
-SELECT t.ok((SELECT count(*) = 1 FROM business_works WHERE business_id = '00000000-0000-0000-0000-0000000000b1'), 'sahip onay beklerken de kendi fotoğraflarını görür');
-RESET ROLE;
-UPDATE businesses SET status = 'approved' WHERE id = '00000000-0000-0000-0000-0000000000b1';
-ALTER TABLE businesses ENABLE TRIGGER USER;
-INSERT INTO business_works (business_id, image_url)
-SELECT '00000000-0000-0000-0000-0000000000b1', 'https://proj.supabase.co/storage/v1/object/public/business-media/00000000-0000-0000-0000-0000000000b1/work-' || (100 + n) || '-abc123.jpg' FROM generate_series(1, 29) n;
-SELECT t.login('00000000-0000-0000-0000-0000000000a1'); SET ROLE authenticated;
-SELECT t.err($q$INSERT INTO business_works (business_id, image_url) VALUES ('00000000-0000-0000-0000-0000000000b1', 'https://proj.supabase.co/storage/v1/object/public/business-media/00000000-0000-0000-0000-0000000000b1/work-999-abc123.jpg')$q$, 'VEYRA_WORKS_LIMIT', 'işletme başına en fazla 30 iş fotoğrafı');
-WITH d AS (DELETE FROM business_works WHERE business_id = '00000000-0000-0000-0000-0000000000b1' AND image_url LIKE '%work-101-%' RETURNING 1) SELECT t.ok((SELECT count(*) = 1 FROM d), 'sahip kendi iş fotoğrafını siler');
-SELECT t.login('00000000-0000-0000-0000-0000000000ad');
-WITH d AS (DELETE FROM business_works WHERE business_id = '00000000-0000-0000-0000-0000000000b1' AND image_url LIKE '%work-102-%' RETURNING 1) SELECT t.ok((SELECT count(*) = 1 FROM d), 'yönetici uygunsuz iş fotoğrafını kaldırabilir');
-RESET ROLE; SELECT t.login(NULL);
-
 \echo 'TÜM TESTLER GEÇTİ'

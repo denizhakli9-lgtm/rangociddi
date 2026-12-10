@@ -169,15 +169,13 @@ export async function fetchBusinessReviews(businessId: string, limit = 20): Prom
   return (data ?? []) as unknown as Review[];
 }
 
-/**
- * Free start times for a service. With several services it is a cart: the times are for all of them done
- * back to back by one specialist (get_cart_slots). One service keeps the call every app version knows.
- */
-export async function fetchSlots(services: string | string[], employeeId: string | null, date: string, excludeAppointment?: string): Promise<Slot[]> {
-  const ids = Array.isArray(services) ? services : [services];
-  const { data, error } = ids.length > 1
-    ? await supabase.rpc('get_cart_slots', { p_services: ids, p_employee: employeeId, p_date: date, p_exclude: excludeAppointment ?? null })
-    : await supabase.rpc('get_available_slots', { p_service: ids[0], p_employee: employeeId, p_date: date, p_exclude: excludeAppointment ?? null });
+export async function fetchSlots(serviceId: string, employeeId: string | null, date: string, excludeAppointment?: string): Promise<Slot[]> {
+  const { data, error } = await supabase.rpc('get_available_slots', {
+    p_service: serviceId,
+    p_employee: employeeId,
+    p_date: date,
+    p_exclude: excludeAppointment ?? null,
+  });
   if (error) throw error;
   return (data ?? []) as Slot[];
 }
@@ -199,7 +197,7 @@ export function checkImage(file: File): UploadCheck {
   return 'ok';
 }
 
-export async function uploadBusinessImage(businessId: string, file: File, kind: 'logo' | 'cover' | 'gallery' | 'staff' | 'work'): Promise<string> {
+export async function uploadBusinessImage(businessId: string, file: File, kind: 'logo' | 'cover' | 'gallery' | 'staff'): Promise<string> {
   const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
   const path = `${businessId}/${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
   const { error } = await supabase.storage.from(MEDIA_BUCKET).upload(path, file, { contentType: file.type, upsert: false });

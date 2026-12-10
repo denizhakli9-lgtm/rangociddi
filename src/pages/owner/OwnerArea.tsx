@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { BadgePercent, CalendarDays, Clock, Images, LayoutDashboard, ListChecks, MessageSquare, Scissors, Store, UserCog, Users, UserSquare2, Wallet } from 'lucide-react';
+import { BadgePercent, CalendarDays, Clock, LayoutDashboard, ListChecks, MessageSquare, Scissors, Store, UserCog, Users, UserSquare2, Wallet } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAsync } from '@/lib/useAsync';
 import { BUSINESS_LIST_COLUMNS } from '@/lib/api';
@@ -23,7 +23,6 @@ import Customers from './Customers';
 import OwnerReviews from './OwnerReviews';
 import Earnings from './Earnings';
 import OwnerCampaigns from './OwnerCampaigns';
-import Works from './Works';
 
 const ITEMS: DashNavItem[] = [
   { to: '/isletme', label: 'Panel', icon: LayoutDashboard, end: true, primary: true },
@@ -31,7 +30,6 @@ const ITEMS: DashNavItem[] = [
   { to: '/isletme/takvim', label: 'Takvim', icon: CalendarDays, primary: true },
   { to: '/isletme/hizmetler', label: 'Hizmetler', icon: Scissors },
   { to: '/isletme/kampanyalar', label: 'Kampanyalar', icon: BadgePercent },
-  { to: '/isletme/calismalar', label: 'Çalışmalarımız', icon: Images },
   { to: '/isletme/calisanlar', label: 'Çalışanlar', icon: Users },
   { to: '/isletme/saatler', label: 'Çalışma saatleri', icon: Clock },
   { to: '/isletme/musteriler', label: 'Müşteriler', icon: UserSquare2 },
@@ -79,7 +77,6 @@ export default function OwnerArea() {
           <Route path="takvim" element={<OwnerCalendar />} />
           <Route path="hizmetler" element={<Services />} />
           <Route path="kampanyalar" element={<OwnerCampaigns />} />
-          <Route path="calismalar" element={<Works />} />
           <Route path="calisanlar" element={<Employees />} />
           <Route path="saatler" element={<Hours />} />
           <Route path="musteriler" element={<Customers />} />

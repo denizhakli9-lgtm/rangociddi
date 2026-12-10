@@ -4,7 +4,6 @@ import { AlertTriangle, ArrowLeft, Check, Clock, Hourglass, LogIn, Shuffle, Stor
 import { supabase } from '@/lib/supabase';
 import { fetchBusinessDetail, fetchSettings, fetchSlots } from '@/lib/api';
 import { fetchServicePrices, isPriceChanged } from '@/lib/pricing';
-import { cartBlock, cartParam, cartTotals, CART_MAX, commonStaff, parseCart, priceOf } from '@/lib/cart';
 import { useAsync } from '@/lib/useAsync';
 import { friendlyError } from '@/lib/errors';
 import { dateKey, depositFor, formatDate, formatDuration, formatTime, formatTRY, toKurus } from '@/lib/format';
@@ -21,7 +20,7 @@ import { Avatar } from '@/components/ui/Brand';
 import { Button } from '@/components/ui/Button';
 import { Textarea } from '@/components/ui/Field';
 import { EmptyState, ErrorState, PageLoader, Spinner } from '@/components/ui/Feedback';
-import type { PlatformSettings, ServicePrice, Slot } from '@/lib/types';
+import type { PlatformSettings, Service, ServicePrice, Slot } from '@/lib/types';
 import { tx } from '@/i18n/locale';
 
 const STEPS: [string, string][] = [['Hizmet', 'Service'], ['Uzman', 'Specialist'], ['Tarih & Saat', 'Date & time'], ['Özet', 'Summary']];
@@ -38,11 +37,19 @@ async function fetchBookingSettings(): Promise<BookingSettings> {
 
 /**
  * Wizard state lives in the URL so it survives a sign-in (the login page returns to `?sonra=`):
- * ?hizmet=<service>[,<service>…]&personel=<employee | farketmez>&saat=<slot ISO>&adim=<0..3>. Several
- * services are a cart: one appointment, one specialist, back to back. `hizmet` alone is the deep link
- * from the business page (opens the specialist step).
+ * ?hizmet=<service>&personel=<employee | farketmez>&saat=<slot ISO>&adim=<0..3>. `hizmet` alone is the
+ * old deep link from the business page (opens the specialist step).
  */
 const ANY_EMPLOYEE = 'farketmez';
+
+/** What the customer sees and approves for a service: the server's campaign price, or the list price if none. */
+function priceOf(service: Service, prices: Map<string, ServicePrice>) {
+  const p = prices.get(service.id);
+  const list = p ? p.list_price : Number(service.price);
+  const final = p ? p.final_price : Number(service.price);
+  const discount = p ? p.discount_amount : 0;
+  return { list, final, discount, campaignName: discount > 0 ? p?.campaign_name ?? null : null };
+}
 
 export default function BookingWizard() {
   const t = useT();
@@ -59,19 +66,18 @@ export default function BookingWizard() {
     return { ...detail, settings, prices };
   }, [slug]);
 
-  const hizmet = params.get('hizmet');
-  const cartIds = useMemo(() => parseCart(hizmet), [hizmet]);
+  const serviceId = params.get('hizmet');
   const employeeParam = params.get('personel');
   const saat = params.get('saat');
   const adim = Number(params.get('adim'));
-  const step = params.has('adim') && Number.isInteger(adim) && adim >= 0 && adim <= 3 ? adim : cartIds.length ? 1 : 0;
+  const step = params.has('adim') && Number.isInteger(adim) && adim >= 0 && adim <= 3 ? adim : serviceId ? 1 : 0;
   const employeeId: string | null | undefined = employeeParam === ANY_EMPLOYEE ? null : employeeParam || undefined;
 
   const [slot, setSlot] = useState<Slot | null>(null);
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [slotGone, setSlotGone] = useState(false);
-  /** Set when the server said the price changed while booking: the customer must confirm the new price. */
+  /** Set when create_appointment said the price changed: the customer must confirm the new price. */
   const [priceChange, setPriceChange] = useState<{ before: number; after: number } | null>(null);
 
   /** Merges wizard state into the URL without adding history entries. */
@@ -89,26 +95,23 @@ export default function BookingWizard() {
     [setParams],
   );
 
-  // The chosen services that are still offered, in the order they were chosen.
-  const chosen = useMemo(() => (data ? cartIds.flatMap((id) => data.services.find((s) => s.id === id) ?? []) : []), [data, cartIds]);
-  const chosenKey = chosen.map((s) => s.id).join(',');
-  const chosenIds = useMemo(() => (chosenKey ? chosenKey.split(',') : []), [chosenKey]);
-  // Specialists who offer every chosen service.
-  const staff = useMemo(() => (data ? commonStaff(data.employees, chosenIds) : []), [data, chosenIds]);
+  const service = data?.services.find((s) => s.id === serviceId) ?? null;
+  const staff = useMemo(
+    () => (data && serviceId ? data.employees.filter((e) => e.employee_services?.some((es) => es.service_id === serviceId)) : []),
+    [data, serviceId],
+  );
   const employeeValid = employeeId === null || (employeeId !== undefined && staff.some((e) => e.id === employeeId));
-  /** Several services that no single specialist offers together: the customer has to change the selection. */
-  const noCommonStaff = chosen.length > 1 && !staff.length;
 
-  // A preselected service that is no longer active is dropped from the selection: back to the service step. Same
-  // for a specialist who no longer offers the services, and for a summary step without a time.
-  const activeStep = !chosen.length || chosen.length !== cartIds.length || noCommonStaff ? 0 : step >= 2 && !employeeValid ? 1 : step >= 3 && !saat ? 2 : step;
+  // A preselected service that is no longer active leaves service null: fall back to the service step; same for a
+  // specialist who no longer offers it, and for a summary step without a time.
+  const activeStep = !service ? 0 : step >= 2 && !employeeValid ? 1 : step >= 3 && !saat ? 2 : step;
   const saatTime = saat ? new Date(saat).getTime() : NaN;
   const slotMatches = !!slot && new Date(slot.slot_start).getTime() === saatTime;
   // Back from the sign-in page (or after a reload) on the summary step: the time in the URL must still be free.
   const restoring = activeStep === 3 && !!saat && !slotMatches;
 
   useEffect(() => {
-    if (!restoring || !chosenKey || employeeId === undefined) return;
+    if (!restoring || !service || employeeId === undefined) return;
     let active = true;
     const gone = () => {
       setSlotGone(true);
@@ -118,7 +121,7 @@ export default function BookingWizard() {
       gone();
       return;
     }
-    fetchSlots(chosenKey.split(','), employeeId, dateKey(new Date(saatTime)))
+    fetchSlots(service.id, employeeId, dateKey(new Date(saatTime)))
       .then((rows) => {
         if (!active) return;
         const match = rows.find((r) => new Date(r.slot_start).getTime() === saatTime && (employeeId === null || r.slot_employee_id === employeeId));
@@ -133,13 +136,13 @@ export default function BookingWizard() {
     return () => {
       active = false;
     };
-  }, [restoring, chosenKey, employeeId, saatTime, update, toast]);
+  }, [restoring, service, employeeId, saatTime, update, toast]);
 
   if (loading) return <PageLoader />;
   if (error) return <ErrorState onRetry={reload} />;
   if (!data) return <EmptyState icon={<Store className="h-6 w-6" />} title={tx('İşletme bulunamadı', 'Business not found')} action={<Button onClick={() => navigate('/ara')}>{tx('Keşfet', 'Discover')}</Button>} />;
 
-  const { business: b, services, employees, hours, settings, prices } = data;
+  const { business: b, services, hours, settings, prices } = data;
   if (isDemoBusiness(b)) {
     return (
       <EmptyState
@@ -154,25 +157,15 @@ export default function BookingWizard() {
   const guest = !session;
   const notCustomer = !!profile && profile.role !== 'customer';
   const chosenEmployee = staff.find((e) => e.id === (employeeId ?? slot?.slot_employee_id));
-  const totals = cartTotals(chosen, prices);
-  const finalPrice = totals.final;
-  // Same deposit rule as the server (create_appointment / create_cart_appointment), on the discounted total.
-  const deposit = chosen.length ? depositFor(finalPrice, b.deposit_type, Number(b.deposit_value)) : 0;
-  const cartLabel = tx(`${totals.count} hizmet · ${formatDuration(totals.duration)}`, `${totals.count} ${totals.count === 1 ? 'service' : 'services'} · ${formatDuration(totals.duration)}`);
+  const price = service ? priceOf(service, prices) : null;
+  const finalPrice = price?.final ?? 0;
+  // Same deposit rule as the server (create_appointment), on the discounted price.
+  const deposit = service ? depositFor(finalPrice, b.deposit_type, Number(b.deposit_value)) : 0;
   const testMode = settings.payment_mode === 'test';
   const sameDay = !!slot && dateKey(new Date(slot.slot_start)) === dateKey();
   const returnTo = encodeURIComponent(location.pathname + location.search);
 
   const goBack = () => (activeStep === 0 ? navigate(`/i/${b.slug}`) : update({ adim: String(activeStep - 1) }));
-
-  /** Service step: puts the service in the cart, or takes it out again. */
-  const toggleService = (id: string) => {
-    const next = chosenIds.includes(id) ? chosenIds.filter((x) => x !== id) : [...chosenIds, id];
-    setSlot(null);
-    setSlotGone(false);
-    setPriceChange(null);
-    update({ hizmet: next.length ? cartParam(next) : null, personel: null, saat: null, adim: '0' });
-  };
 
   const onSlotChange = (s: Slot | null) => {
     setSlot(s);
@@ -187,24 +180,21 @@ export default function BookingWizard() {
   };
 
   const submit = async () => {
-    if (!chosen.length || !slot || submitting) return;
+    if (!service || !slot || submitting) return;
     setSubmitting(true);
-    const common = {
+    const { data: id, error: err } = await supabase.rpc('create_appointment', {
+      p_service: service.id,
       p_employee: slot.slot_employee_id,
       p_starts_at: slot.slot_start,
       p_note: note.trim(),
       // The server refuses (and creates nothing) unless this is still the price: the customer then approves the new one.
       p_expected_total: finalPrice,
-    };
-    // One service is the call every app version knows; a cart is one appointment for all of its services.
-    const { data: id, error: err } = chosen.length > 1
-      ? await supabase.rpc('create_cart_appointment', { p_services: chosenIds, ...common })
-      : await supabase.rpc('create_appointment', { p_service: chosen[0].id, ...common });
+    });
     if (err || !id) {
       if (isPriceChanged(err)) {
         const next = await refreshPrices();
         setSubmitting(false);
-        setPriceChange({ before: finalPrice, after: cartTotals(chosen, next).final });
+        setPriceChange({ before: finalPrice, after: priceOf(service, next).final });
         toast(friendlyError(err), 'info');
         return;
       }
@@ -225,9 +215,9 @@ export default function BookingWizard() {
     total_price: finalPrice,
     deposit_amount: deposit,
     remaining_amount: (toKurus(finalPrice) - toKurus(deposit)) / 100,
-    list_price: totals.list,
-    discount_amount: totals.discount,
-    campaign_name: totals.campaignName,
+    list_price: price?.list ?? finalPrice,
+    discount_amount: price?.discount ?? 0,
+    campaign_name: price?.campaignName ?? null,
     service_fee: 0,
   };
 
@@ -248,84 +238,43 @@ export default function BookingWizard() {
         ))}
       </ol>
 
-      {(activeStep === 1 || activeStep === 2) && chosen.length > 1 && (
-        <p data-cart-line className="mb-5 rounded-xl border border-line bg-coal px-4 py-3 text-sm text-white">
-          {chosen.map((s) => s.name).join(' + ')} <span className="whitespace-nowrap text-xs text-mist-2">· {cartLabel} · {formatTRY(finalPrice)}</span>
-        </p>
-      )}
-
       <div key={activeStep} className="animate-fade-up">
         {activeStep === 0 && (
-          <>
-            <p className="mb-4 text-sm text-mist-2">
-              {tx('Bir veya birden fazla hizmet seçin. Seçtikleriniz tek randevuda, aynı uzmanda art arda yapılır.', 'Choose one or more services. They are done in one appointment, back to back, by the same specialist.')}
-            </p>
-            {noCommonStaff && (
-              <p role="alert" className="mb-4 flex items-start gap-2 rounded-xl border border-warning-500/30 bg-warning-500/10 px-4 py-3 text-sm leading-relaxed text-warning-300">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                {tx('Seçtiğiniz hizmetlerin hepsini yapan tek bir uzman yok. Bir hizmeti çıkarın ya da ayrı randevu alın.', 'No single specialist offers all the services you chose. Remove one, or book it separately.')}
-              </p>
-            )}
-            <div className="space-y-2">
-              {services.map((s) => {
-                const active = chosenIds.includes(s.id);
-                const block = active ? null : cartBlock(s.id, chosenIds, employees);
-                const sp = priceOf(s, prices);
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    aria-pressed={active}
-                    disabled={!!block}
-                    onClick={() => toggleService(s.id)}
-                    className={`flex w-full items-center gap-4 rounded-2xl border px-5 py-4 text-left transition disabled:cursor-not-allowed disabled:opacity-60 ${active ? 'border-gold-500/70 bg-gold-500/10' : 'border-line bg-coal hover:border-white/30'}`}
-                  >
-                    <span aria-hidden className={`grid h-6 w-6 shrink-0 place-items-center rounded-md border transition-colors ${active ? 'border-primary bg-primary text-primary-fg' : 'border-line'}`}>
-                      {active && <Check className="h-4 w-4" />}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-medium text-white">{s.name}</p>
-                      <p className="mt-1 flex items-center gap-1 text-xs text-mist-2"><Clock className="h-3 w-3" />{formatDuration(s.duration_minutes)}</p>
-                      {sp.campaignName && (
-                        <p className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-success-500/40 bg-success-500/10 px-2 py-0.5 text-[11px] text-success-300">
-                          <Tag className="h-3 w-3 shrink-0" />{sp.campaignName}
-                        </p>
-                      )}
-                      {block && (
-                        <p className="mt-1.5 text-[11px] leading-snug text-mist-2">
-                          {block === 'full'
-                            ? tx(`Bir randevuda en fazla ${CART_MAX} hizmet seçebilirsiniz.`, `One booking can hold up to ${CART_MAX} services.`)
-                            : tx('Seçtiğiniz hizmetlerle aynı uzmanda yapılamıyor; ayrı randevu alabilirsiniz.', 'No specialist offers this together with your selection; you can book it separately.')}
-                        </p>
-                      )}
-                    </div>
-                    <div className="shrink-0 text-right">
-                      {sp.discount > 0 && <p className="text-xs text-mist-2 line-through">{formatTRY(sp.list)}</p>}
-                      <p className="font-semibold text-white">{formatTRY(sp.final)}</p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-            <div data-booking-bar className="sticky bottom-[calc(60px+env(safe-area-inset-bottom))] z-20 -mx-4 mt-6 border-t border-line bg-ink/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 md:bottom-0">
-              <div className="flex items-center justify-between gap-4">
-                <div className="min-w-0" aria-live="polite">
-                  {chosen.length ? (
-                    <>
-                      <p className="truncate text-xs text-mist-2">{cartLabel}</p>
-                      <p className="font-semibold text-white">{formatTRY(finalPrice)}</p>
-                    </>
-                  ) : (
-                    <p className="text-sm text-mist-2">{tx('Devam etmek için hizmet seçin', 'Choose a service to continue')}</p>
-                  )}
-                </div>
-                <Button size="lg" disabled={!chosen.length || noCommonStaff} onClick={() => update({ hizmet: cartParam(chosenIds), adim: '1' })}>{t.common.next}</Button>
-              </div>
-            </div>
-          </>
+          <div className="space-y-2">
+            {services.map((s) => {
+              const active = s.id === serviceId;
+              const sp = priceOf(s, prices);
+              return (
+                <button
+                  key={s.id}
+                  onClick={() => {
+                    setSlot(null);
+                    setSlotGone(false);
+                    setPriceChange(null);
+                    update({ hizmet: s.id, personel: null, saat: null, adim: '1' });
+                  }}
+                  className={`flex w-full items-center gap-4 rounded-2xl border px-5 py-4 text-left transition ${active ? 'border-gold-500/70 bg-gold-500/10' : 'border-line bg-coal hover:border-white/30'}`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-white">{s.name}</p>
+                    <p className="mt-1 flex items-center gap-1 text-xs text-mist-2"><Clock className="h-3 w-3" />{formatDuration(s.duration_minutes)}</p>
+                    {sp.campaignName && (
+                      <p className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-success-500/40 bg-success-500/10 px-2 py-0.5 text-[11px] text-success-300">
+                        <Tag className="h-3 w-3 shrink-0" />{sp.campaignName}
+                      </p>
+                    )}
+                  </div>
+                  <div className="shrink-0 text-right">
+                    {sp.discount > 0 && <p className="text-xs text-mist-2 line-through">{formatTRY(sp.list)}</p>}
+                    <p className="font-semibold text-white">{formatTRY(sp.final)}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         )}
 
-        {activeStep === 1 && chosen.length > 0 && (
+        {activeStep === 1 && service && (
           <div className="grid gap-3 sm:grid-cols-2">
             <StaffOption
               active={employeeId === null}
@@ -347,7 +296,7 @@ export default function BookingWizard() {
           </div>
         )}
 
-        {activeStep === 2 && chosen.length > 0 && employeeId !== undefined && (
+        {activeStep === 2 && service && employeeId !== undefined && (
           <>
             {slotGone && (
               <p role="alert" className="mb-5 flex items-start gap-2 rounded-xl border border-warning-500/30 bg-warning-500/10 px-4 py-3 text-sm leading-relaxed text-warning-300">
@@ -355,41 +304,27 @@ export default function BookingWizard() {
                 {tx('Seçtiğiniz saat artık müsait değil. Lütfen yeni bir saat seçin.', 'The time you chose is no longer available. Please choose another time.')}
               </p>
             )}
-            <SlotPicker serviceId={chosenIds} employeeId={employeeId} hours={hours} days={settings.max_booking_days} value={slot} onChange={onSlotChange} />
+            <SlotPicker serviceId={service.id} employeeId={employeeId} hours={hours} days={settings.max_booking_days} value={slot} onChange={onSlotChange} />
             <div className="mt-8 flex justify-end">
               <Button size="lg" disabled={!slot} onClick={() => update({ adim: '3' })}>{t.common.next}</Button>
             </div>
           </>
         )}
 
-        {activeStep === 3 && chosen.length > 0 && restoring && (
+        {activeStep === 3 && service && restoring && (
           <div className="flex flex-col items-center gap-3 py-16 text-sm text-mist">
             <Spinner />
             {tx('Seçtiğiniz saat kontrol ediliyor…', 'Checking the time you chose…')}
           </div>
         )}
 
-        {activeStep === 3 && chosen.length > 0 && slot && !restoring && (
+        {activeStep === 3 && service && slot && !restoring && (
           <div className="space-y-5">
             <div className="card-gold divide-y divide-line">
               <SummaryRow label={tx('İşletme', 'Business')} value={b.name} sub={fullAddress(b)} />
-              {chosen.length === 1 ? (
-                <SummaryRow label={tx('Hizmet', 'Service')} value={chosen[0].name} sub={formatDuration(chosen[0].duration_minutes)} />
-              ) : (
-                <div className="flex items-start justify-between gap-4 px-5 py-4">
-                  <span className="text-xs uppercase tracking-[0.18em] text-mist-2">{tx('Hizmetler', 'Services')}</span>
-                  <span className="min-w-0 text-right">
-                    {chosen.map((s) => (
-                      <span key={s.id} className="block text-sm text-white">
-                        {s.name} <span className="whitespace-nowrap text-xs text-mist-2">· {formatDuration(s.duration_minutes)} · {formatTRY(priceOf(s, prices).final)}</span>
-                      </span>
-                    ))}
-                    <span className="mt-1 block text-xs text-mist-2">{tx(`Toplam süre ${formatDuration(totals.duration)}, aynı uzmanda art arda`, `${formatDuration(totals.duration)} in total, back to back with one specialist`)}</span>
-                  </span>
-                </div>
-              )}
+              <SummaryRow label={tx('Hizmet', 'Service')} value={service.name} sub={formatDuration(service.duration_minutes)} />
               <SummaryRow label={tx('Uzman', 'Specialist')} value={chosenEmployee?.full_name ?? tx('Atanacak', 'To be assigned')} sub={chosenEmployee?.title} />
-              <SummaryRow label={tx('Tarih', 'Date')} value={formatDate(slot.slot_start, { day: 'numeric', month: 'long', weekday: 'long' })} sub={chosen.length > 1 ? `${formatTime(slot.slot_start)} – ${formatTime(new Date(new Date(slot.slot_start).getTime() + totals.duration * 60000).toISOString())}` : formatTime(slot.slot_start)} />
+              <SummaryRow label={tx('Tarih', 'Date')} value={formatDate(slot.slot_start, { day: 'numeric', month: 'long', weekday: 'long' })} sub={formatTime(slot.slot_start)} />
             </div>
             {sameDay && (
               <p role="status" className="flex items-start gap-2 rounded-xl border border-warning-500/30 bg-warning-500/10 px-4 py-3 text-xs leading-relaxed text-warning-300">

@@ -66,7 +66,7 @@ async function customerSearch(browser) {
   const search = page.getByRole('textbox', { name: 'Hizmet ara' });
   await search.waitFor({ timeout: 20000 });
   // All 120 rendered under headings before searching.
-  assert.equal(await page.getByRole('button', { name: /: ekle$/ }).count(), 120, '120 service rows');
+  assert.equal(await page.getByRole('button', { name: 'Seç' }).count(), 120, '120 service rows');
   await search.fill('ombre');
   await page.getByText(/hizmet bulundu/).waitFor();
   const found = nbsp(await page.getByText(/hizmet bulundu/).innerText());
@@ -99,8 +99,7 @@ async function customerSearch(browser) {
   await page.getByText('Hizmet bulunamadı').waitFor();
 
   await search.fill('ombre');
-  await hit.getByRole('button', { name: /: ekle$/ }).click();
-  await page.getByRole('button', { name: 'Randevu al' }).click();
+  await hit.getByRole('button', { name: 'Seç' }).click();
   await page.waitForURL(/\/randevu\?hizmet=/);
   assert.ok(page.url().includes(`hizmet=${ombre.id}`), 'continues with the found service');
   await page.getByText('Fark etmez').waitFor({ timeout: 10000 });

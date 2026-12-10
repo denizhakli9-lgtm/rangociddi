@@ -76,9 +76,30 @@ export function landingPath(city: PlaceCity, district?: PlaceDistrict, categoryS
   return categorySlug ? cityCategoryPath(city, categorySlug) : cityPath(city);
 }
 
-function countLabel(lang: SeoLang, count: number): string {
-  return pick(lang, `${count} işletme`, count === 1 ? '1 business' : `${count} businesses`);
+/**
+ * What the listed businesses are called in the page's sentences: "işletme", or the sector's own
+ * word ("eğitmen"). The Turkish suffixes added to these words below ("-ler", "-den", "-nden")
+ * fit both; a new word with back vowels would need its own forms.
+ */
+interface Provider {
+  tr: string;
+  /** After a noun: "matematik eğitmeni", "berber işletmesi". */
+  trOf: string;
+  en: string;
+  enPlural: string;
+  /** The sector has a word of its own. */
+  own: boolean;
 }
+
+function providerOf(sector: Sector | undefined): Provider {
+  return sector?.provider ? { ...sector.provider, own: true } : { tr: 'işletme', trOf: 'işletmesi', en: 'business', enPlural: 'businesses', own: false };
+}
+
+function countLabel(lang: SeoLang, count: number, who: Provider = providerOf(undefined)): string {
+  return pick(lang, `${count} ${who.tr}`, count === 1 ? `1 ${who.en}` : `${count} ${who.enPlural}`);
+}
+
+const thereAre = (n: number, who: Provider) => (n === 1 ? `There is 1 ${who.en}` : `There are ${n} ${who.enPlural}`);
 
 /** "Berber (2), Kuaför (1)": what the listed businesses offer, most common first. */
 function categoryMix(input: LandingInput, listed: ListingBusiness[]): { slug: string; name: string; count: number }[] {
@@ -119,16 +140,17 @@ function copyFor(input: LandingInput, kind: LandingKind, listed: ListingBusiness
   if (category) {
     const name = category.name;
     const nameLower = lang === 'en' ? name.toLowerCase() : lowerTr(name);
+    const who = providerOf(sectorById(categorySector(category)));
     const lead = n
       ? pick(
           lang,
-          `${placeLoc} online randevu alabileceğiniz ${n} ${nameLower} işletmesi var.${minText ? ` En düşük hizmet fiyatı ${minText}.` : ''} Hizmeti ve saati seçin, randevunuzu online oluşturun.`,
-          `${n === 1 ? 'There is 1 business' : `There are ${n} businesses`} offering ${nameLower} services in ${placeEn} that you can book online.${minText ? ` Prices start at ${minText}.` : ''} Pick a service and a time, and book online.`,
+          `${placeLoc} online randevu alabileceğiniz ${n} ${nameLower} ${who.trOf} var.${minText ? ` En düşük hizmet fiyatı ${minText}.` : ''} Hizmeti ve saati seçin, randevunuzu online oluşturun.`,
+          `${thereAre(n, who)} ${who.own ? `for ${nameLower}` : `offering ${nameLower} services`} in ${placeEn} that you can book online.${minText ? ` Prices start at ${minText}.` : ''} Pick a service and a time, and book online.`,
         )
       : pick(
           lang,
-          `${placeLoc} ${nameLower} için Rango’da henüz online randevu alınabilen bir işletme yok. Yeni işletmeler eklendikçe burada listelenir.`,
-          `There is no business for ${nameLower} in ${placeEn} that can be booked on Rango yet. New businesses appear here as they join.`,
+          `${placeLoc} ${nameLower} için Rango’da henüz online randevu alınabilen bir ${who.tr} yok. Yeni ${who.tr}ler eklendikçe burada listelenir.`,
+          `There is no ${who.en} for ${nameLower} in ${placeEn} that can be booked on Rango yet. New ${who.enPlural} appear here as they join.`,
         );
     return {
       eyebrow,
@@ -139,12 +161,12 @@ function copyFor(input: LandingInput, kind: LandingKind, listed: ListingBusiness
         n
           ? pick(
               lang,
-              `${placeLoc} ${n} ${nameLower} işletmesinden online randevu alın.${minText ? ` En düşük hizmet fiyatı ${minText}.` : ''} Hizmetleri ve fiyatları inceleyin, saati seçin.`,
-              `Book ${nameLower} services in ${placeEn} online: ${countLabel(lang, n)}${minText ? `, prices from ${minText}` : ''}. Compare services and prices and pick a time.`,
+              `${placeLoc} ${n} ${nameLower} ${who.trOf}nden online randevu alın.${minText ? ` En düşük hizmet fiyatı ${minText}.` : ''} Hizmetleri ve fiyatları inceleyin, saati seçin.`,
+              `Book ${nameLower} services in ${placeEn} online: ${countLabel(lang, n, who)}${minText ? `, prices from ${minText}` : ''}. Compare services and prices and pick a time.`,
             )
           : lead,
       ),
-      listTitle: pick(lang, `${placeLoc}ki ${nameLower} işletmeleri`, `${name} businesses in ${placeEn}`),
+      listTitle: pick(lang, `${placeLoc}ki ${nameLower} ${who.tr}leri`, `${name} ${who.enPlural} in ${placeEn}`),
     };
   }
 
@@ -156,17 +178,25 @@ function copyFor(input: LandingInput, kind: LandingKind, listed: ListingBusiness
       lang,
       mix.slice(0, 4).map((m) => (lang === 'en' ? m.name.toLowerCase() : lowerTr(m.name))),
     );
+    const who = providerOf(input.sector);
     const lead = n
       ? pick(
           lang,
-          `${placeLoc} ${nameLower} alanında online randevu alabileceğiniz ${n} işletme var${offers ? `: ${offers}` : ''}. Hizmetleri ve fiyatları karşılaştırın, size uyan saati seçin.`,
-          `${n === 1 ? 'There is 1 business' : `There are ${n} businesses`} for ${nameLower} in ${placeEn} that you can book online${offers ? `: ${offers}` : ''}. Compare services and prices and pick a time that suits you.`,
+          `${placeLoc} ${nameLower} alanında online randevu alabileceğiniz ${n} ${who.tr} var${offers ? `: ${offers}` : ''}. Hizmetleri ve fiyatları karşılaştırın, size uyan saati seçin.`,
+          `${thereAre(n, who)} for ${nameLower} in ${placeEn} that you can book online${offers ? `: ${offers}` : ''}. Compare services and prices and pick a time that suits you.`,
         )
-      : pick(
-          lang,
-          `${placeLoc} ${nameLower} alanında Rango’da henüz online randevu alınabilen bir işletme yok. Yeni işletmeler eklendikçe burada listelenir.`,
-          `There is no business for ${nameLower} in ${placeEn} that can be booked on Rango yet. New businesses appear here as they join.`,
-        );
+      : input.sector.status === 'open'
+        ? // An open sector whose first businesses have not joined yet: said as it is, with the door open.
+          pick(
+            lang,
+            `${placeLoc} ${nameLower} alanı Rango’da açıldı; henüz online randevu alınabilen bir ${who.tr} yok. Yeni ${who.tr}ler eklendikçe burada listelenir.`,
+            `${name} is now open on Rango in ${placeEn}; there is no ${who.en} that can be booked yet. New ${who.enPlural} appear here as they join.`,
+          )
+        : pick(
+            lang,
+            `${placeLoc} ${nameLower} alanında Rango’da henüz online randevu alınabilen bir ${who.tr} yok. Yeni ${who.tr}ler eklendikçe burada listelenir.`,
+            `There is no ${who.en} for ${nameLower} in ${placeEn} that can be booked on Rango yet. New ${who.enPlural} appear here as they join.`,
+          );
     return {
       eyebrow,
       h1: pick(lang, `${placeLoc} ${name}`, `${name} in ${placeEn}`),
@@ -176,12 +206,14 @@ function copyFor(input: LandingInput, kind: LandingKind, listed: ListingBusiness
         n
           ? pick(
               lang,
-              `${placeLoc} ${nameLower} alanında ${n} işletmeden online randevu alın${offers ? `: ${offers}` : ''}. Hizmetleri ve fiyatları inceleyin, saati seçin.`,
-              `Book ${countLabel(lang, n)} for ${nameLower} in ${placeEn} online${offers ? `: ${offers}` : ''}. Compare services and prices and pick a time.`,
+              `${placeLoc} ${nameLower} alanında ${n} ${who.tr}den online randevu alın${offers ? `: ${offers}` : ''}. Hizmetleri ve fiyatları inceleyin, saati seçin.`,
+              `Book ${countLabel(lang, n, who)} for ${nameLower} in ${placeEn} online${offers ? `: ${offers}` : ''}. Compare services and prices and pick a time.`,
             )
           : lead,
       ),
-      listTitle: pick(lang, `${placeLoc}ki ${nameLower} işletmeleri`, `${name} businesses in ${placeEn}`),
+      listTitle: who.own
+        ? pick(lang, `${placeLoc}ki ${who.tr}ler`, `${who.enPlural.charAt(0).toUpperCase()}${who.enPlural.slice(1)} in ${placeEn}`)
+        : pick(lang, `${placeLoc}ki ${nameLower} işletmeleri`, `${name} businesses in ${placeEn}`),
     };
   }
   // Category names in display order (stable across builds); as many as fit a search result title.
@@ -318,6 +350,8 @@ function ownFaqItems(input: LandingInput, listed: ListingBusiness[]): FaqItem[] 
   const placeLoc = locativeTr(place);
   const n = listed.length;
   if (!category || !n) return items;
+  // The questions below speak of businesses and their opening hours; they do not fit a tutor.
+  if (providerOf(sectorById(categorySector(category))).own) return items;
 
   const nameLower = lang === 'en' ? category.name.toLowerCase() : lowerTr(category.name);
   const prices = listed.flatMap((b) => b.services.map((s) => Number(s.price))).filter((p) => Number.isFinite(p) && p > 0);
@@ -372,9 +406,12 @@ function categoryChips(input: LandingInput, facets: Facets, sectorOpen: (sector:
   if (district) return null;
   const sector = input.sector ?? (category ? sectorById(categorySector(category)) : undefined);
   if (!sector) return null;
-  const items = categoriesOfSector(categories, sector.id)
-    .map((c) => ({ c, count: facets.byCategory.get(c.slug) ?? 0 }))
-    .filter(({ c, count }) => c.slug === category?.slug || isLandingIndexable('cityCategory', count))
+  const inSectorNow = categoriesOfSector(categories, sector.id).map((c) => ({ c, count: facets.byCategory.get(c.slug) ?? 0 }));
+  // A sector that has just opened has nothing to count yet: its categories are all shown, so
+  // that visitors and the businesses about to join see what it covers.
+  const fresh = sector.status === 'open' && inSectorNow.every(({ count }) => count === 0);
+  const items = inSectorNow
+    .filter(({ c, count }) => fresh || c.slug === category?.slug || isLandingIndexable('cityCategory', count))
     .map(({ c, count }) => ({ label: c.name, path: cityCategoryPath(city, c.slug), detail: count ? String(count) : undefined, current: c.slug === category?.slug }));
   // The pill that leads up: the sector's own page, or the city's while the sector has no page worth visiting.
   const all = input.sector || sectorOpen(sector) ? { label: pick(lang, 'Tümü', 'All'), path: citySectorPath(city, sector.slug), current: !!input.sector } : null;
@@ -435,6 +472,12 @@ export function buildLandingPage(input: LandingInput): LandingModel {
   ];
   const chips = categoryChips({ ...input, sector }, facets, sectorOpen);
   if (chips) blocks.push(chips);
+  // The invitation to join speaks the language of the page's sector ("özel ders mi veriyorsunuz?").
+  const ownerSector = sector ?? (category ? sectorById(categorySector(category)) : undefined);
+  const ownerCta = ownerCtaBlock(lang, place, ownerSector);
+  // With nobody listed yet, the invitation is what the page has to offer: it comes first.
+  const inviteFirst = !!ownerSector?.provider && !listed.length;
+  if (inviteFirst) blocks.push(ownerCta);
 
   if (listed.length) {
     blocks.push({
@@ -472,7 +515,7 @@ export function buildLandingPage(input: LandingInput): LandingModel {
   // the page's own questions are marked up as FAQPage; the common ones are marked up once, on /sss.
   const ownQuestions = ownFaqItems(input, listed);
   blocks.push({ kind: 'faq', title: pick(lang, 'Sık sorulan sorular', 'Frequently asked questions'), items: [...ownQuestions, ...bookingFaqItems(lang)] });
-  blocks.push(ownerCtaBlock(lang, place));
+  if (!inviteFirst) blocks.push(ownerCta);
 
   const meta: PageMeta = {
     title: copy.title,

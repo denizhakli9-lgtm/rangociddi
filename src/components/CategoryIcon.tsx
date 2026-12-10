@@ -1,4 +1,28 @@
-import { Brush, Droplets, Flower2, Footprints, Hand, Scissors, Sparkles, Waves, Wind, Zap, type LucideIcon } from 'lucide-react';
+import {
+  BookOpen,
+  Brush,
+  Calculator,
+  Code,
+  Droplets,
+  FlaskConical,
+  Flower2,
+  Footprints,
+  Globe,
+  GraduationCap,
+  Hand,
+  Languages,
+  MessagesSquare,
+  Music,
+  Palette,
+  Pencil,
+  Scissors,
+  Sparkles,
+  Target,
+  Waves,
+  Wind,
+  Zap,
+  type LucideIcon,
+} from 'lucide-react';
 
 const icons: Record<string, LucideIcon> = {
   scissors: Scissors,
@@ -11,6 +35,19 @@ const icons: Record<string, LucideIcon> = {
   footprints: Footprints,
   zap: Zap,
   wind: Wind,
+  // Eğitim ve Dersler
+  graduation: GraduationCap,
+  calculator: Calculator,
+  flask: FlaskConical,
+  book: BookOpen,
+  globe: Globe,
+  languages: Languages,
+  messages: MessagesSquare,
+  target: Target,
+  pencil: Pencil,
+  music: Music,
+  code: Code,
+  palette: Palette,
 };
 
 export const CATEGORY_ICON_OPTIONS = Object.keys(icons);

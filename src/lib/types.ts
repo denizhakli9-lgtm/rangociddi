@@ -42,6 +42,8 @@ export interface Category {
   image_url: string | null;
   sort_order: number;
   is_active: boolean;
+  /** One of the sector ids in src/lib/sectors.ts. Absent in rows read before the column existed. */
+  sector?: string;
 }
 
 export interface Business {
@@ -81,7 +83,7 @@ export interface Business {
   booking_count: number;
   min_price: number;
   created_at: string;
-  categories?: Pick<Category, 'name' | 'slug' | 'icon'> | null;
+  categories?: Pick<Category, 'name' | 'slug' | 'icon' | 'sector'> | null;
 }
 
 export interface Service {

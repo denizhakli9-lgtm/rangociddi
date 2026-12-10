@@ -18,7 +18,7 @@ import { Input, Select, Textarea } from '@/components/ui/Field';
 import type { Business, GenderFocus } from '@/lib/types';
 import { isInCity, type Coords } from '@/lib/maps';
 import { CitySelect, districtCoords } from './BusinessFields';
-import { ExtraCategoriesField } from './ExtraCategoriesField';
+import { CategoryOptions, ExtraCategoriesField } from './ExtraCategoriesField';
 import { LocationField } from './LocationField';
 import { SectorCoverPicker } from './SectorCoverPicker';
 
@@ -317,19 +317,15 @@ export default function CreateBusiness({ onCreated }: { onCreated: (b: Business)
               name="name"
               value={form.name}
               error={errors.name}
-              hint="Tabelanızda yazan ad. Müşteriler sizi bu adla arayacak."
+              hint="Tabelanızda yazan ad; özel ders veriyorsanız adınız ve dersiniz (ör. Ayşe Yılmaz · Matematik). Müşteriler sizi bu adla arayacak."
               maxLength={80}
               onChange={(e) => set('name', e.target.value)}
               onBlur={blur('name')}
               placeholder="ör. Atelier Nova Kuaför"
             />
-            <Select label="Ana kategori" name="category_id" value={form.category_id} error={errors.category_id} hint="Yaptığınız işe en yakın olanı seçin." onChange={(e) => set('category_id', e.target.value)}>
+            <Select label="Ana kategori" name="category_id" value={form.category_id} error={errors.category_id} hint="Yaptığınız işe ya da verdiğiniz derse en yakın olanı seçin." onChange={(e) => set('category_id', e.target.value)}>
               <option value="">Seçin</option>
-              {(categories ?? []).map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
+              <CategoryOptions categories={categories ?? []} />
             </Select>
             {form.category_id && <ExtraCategoriesField categories={categories ?? []} primaryId={form.category_id} value={extras} onChange={setExtras} />}
             <Select label="Hizmet verilen müşteri" name="gender_focus" value={form.gender_focus} onChange={(e) => set('gender_focus', e.target.value as GenderFocus)}>

@@ -35,6 +35,8 @@ export interface SeoCategory {
   slug: string;
   name: string;
   description?: string | null;
+  /** The category's sector as the database has it (src/lib/sectors.ts). */
+  sector?: string | null;
 }
 
 export interface SeoBusiness {
@@ -51,7 +53,7 @@ export interface SeoBusiness {
   rating_avg?: number | string | null;
   review_count?: number | null;
   min_price?: number | string | null;
-  categories?: { name?: string | null; slug?: string | null } | null;
+  categories?: { name?: string | null; slug?: string | null; sector?: string | null } | null;
   /** Categories besides the primary one (`categories`); see categorySlugsOf() in listing.ts. */
   extra_category_ids?: string[] | null;
 }

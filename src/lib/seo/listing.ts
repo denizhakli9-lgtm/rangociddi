@@ -25,6 +25,8 @@ export interface ListingBusiness extends SeoBusiness {
 export interface CategoryRef {
   id?: string;
   slug: string;
+  /** The category's sector as the database has it; without it the slug decides (src/lib/sectors.ts). */
+  sector?: string | null;
 }
 
 /**

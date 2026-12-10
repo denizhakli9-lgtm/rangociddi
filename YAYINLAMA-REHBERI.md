@@ -5,6 +5,50 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 ---
 
+## Eğitim ve Dersler sektörü açıldı (10 Aralık 2026)
+
+Özel ders veren eğitmenler Rango'ya kayıt olup profil açabilir. Sektör, ilk eğitmeni gelmeden de açıktır: ana sayfadaki ve "Sektörler" menüsündeki kartı "Yakında" demez, sektörün sayfasına götürür.
+
+### Ne değişti
+
+- **Kategorinin sektörü veritabanında:** `categories.sector` sütunu (`guzellik`, `saglik`, `spor`, `egitim`, `evcil`; varsayılan `guzellik`). Site sektörü önce bu sütundan, sütun yoksa eskisi gibi kategorinin kısa adından (slug) bulur. "Pet Kuaför" (`gromming`) kategorisi `evcil` olarak işaretlendi.
+- **12 ders kategorisi:** Özel Ders, Matematik, Fen Bilimleri, Türkçe ve Edebiyat, Sosyal Bilimler, İngilizce, Yabancı Dil, Sınav Hazırlık, İlkokul Dersleri, Müzik Dersi, Yazılım ve Kodlama, Resim ve Sanat. Hepsi aktif; sıra numaraları 20-31.
+- **Sektör sayfası (`/izmir/egitim-ve-dersler`):** eğitmen gelene kadar "alan açıldı, henüz eğitmen yok" der, bütün ders kategorilerini gösterir ve en başta eğitmenleri kayda çağırır ("İzmir'de özel ders mi veriyorsunuz?" → "Eğitmen hesabı oluştur"). İlk eğitmen onaylanıp randevu alınabilir olduğunda liste kendiliğinden görünür.
+- **Ders kategorisi sayfaları (`/izmir/matematik` gibi):** "işletme" yerine "eğitmen" der.
+- **Kategoriler sayfası:** eğitmeni olmayan ders kategorisinde "Yakında" yerine "Eğitmen kaydı açık" yazar.
+- **Kayıt ve işletme oluşturma:** hesap türü metni eğitmenleri de kapsar; "Ana kategori" listesi sektörlere göre gruplanır; ek kategorilerde önce aynı sektörün kategorileri gelir ("Diğer sektörlerin kategorilerini göster" ile hepsi açılır).
+- **Yönetim paneli → Kategoriler:** kategori eklerken/düzenlerken "Sektör" seçilir.
+
+Eğitmen, panelde bir işletme gibi çalışır: kendini uzman olarak ekler, derslerini hizmet olarak (ad, süre, ücret) tanımlar, çalışma saatlerini girer. Onay, kapora, iptal ve ödeme kuralları diğer işletmelerle aynıdır.
+
+### Yayın sırası
+
+1. **Önce veritabanı:** `supabase/migrations/20261211100000_education_sector.sql`. Yalnızca ekleme yapar (bir sütun, 12 satır). Site kodu kategorilerle birlikte `sector` sütununu da ister; sütun olmadan yeni site işletme listelerini yükleyemez.
+2. **Sonra site:** `main`'e birleştirme (Hostinger yayınlar).
+
+Eski site ve eski mağaza sürümleri yeni sütunu görmezden gelir, çalışmaya devam eder.
+
+### Yeni ders kategorisi eklemek
+
+Yönetim paneli → Kategoriler → Yeni kategori: ad, kısa ad (ör. `almanca`), açıklama, simge ve **Sektör: Eğitim ve Dersler**. Kod değişikliği gerekmez; kategori sitede hemen sektörünün altında görünür. İngilizce adı için `src/i18n/categories.ts` dosyasına satır eklenebilir (eklenmezse Türkçe adı gösterilir).
+
+### Başka bir sektörü açmak
+
+`src/lib/sectors.ts` içinde sektörün `status` değerini `open` yapın ve kategorilerini `sector` değeriyle `categories` tablosuna ekleyin. Sektörde "işletme" sözcüğü uymuyorsa `provider` ve `emptyNote` alanlarını doldurun (Eğitim ve Dersler örnek alınabilir).
+
+### Bilinen sınırlar
+
+- Mağazadaki eski uygulama sürümleri sektörü kısa addan bulur: yeni ders kategorilerinden yalnızca Özel Ders, Yabancı Dil ve Müzik Dersi'ni eğitim altında gösterir, diğerlerini Güzellik ve Bakım altında listeler. Yeni uygulama sürümüyle düzelir.
+- Ders kategorisi sayfalarında kategoriye özel sık sorulan sorular (fiyat aralığı, pazar günü açık olanlar) yoktur; o sorular işletmelere göre yazılmıştır.
+- Sektör sayfası, listelenecek eğitmen olana kadar arama motorlarına kapalıdır (boş liste sayfaları dizine eklenmez).
+
+### Testler
+
+- Veritabanı: `supabase/tests/10_features_test.sql` içinde "Eğitim sektörü" bölümü.
+- Tarayıcı: `tests/e2e/s9_education.cjs`.
+
+---
+
 ## Kampanyalar, hizmet kategorileri, ödeme sonrası mesajlaşma, Google/Apple ile giriş (7 Aralık 2026) – ✅ YAYINDA (Google/Apple panel ayarları ve yeni mobil sürüm bekliyor)
 
 **Canlı yayın kaydı (7 Aralık 2026):**

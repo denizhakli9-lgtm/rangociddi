@@ -6,20 +6,21 @@ import { fetchCategories } from '@/lib/api';
 import { friendlyError } from '@/lib/errors';
 import { useToast } from '@/contexts/ToastContext';
 import { Button } from '@/components/ui/Button';
-import { Input, Textarea, Toggle } from '@/components/ui/Field';
+import { Input, Select, Textarea, Toggle } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ui/Feedback';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { CategoryIcon, CATEGORY_ICON_OPTIONS } from '@/components/CategoryIcon';
+import { SECTORS, categorySector, sectorById } from '@/lib/sectors';
 import type { Category } from '@/lib/types';
 
 type Form = Omit<Category, 'id'>;
-const EMPTY: Form = { slug: '', name: '', description: '', icon: 'sparkles', image_url: null, sort_order: 0, is_active: true };
+const EMPTY: Form = { slug: '', name: '', description: '', icon: 'sparkles', image_url: null, sort_order: 0, is_active: true, sector: 'guzellik' };
 
 function CategoryModal({ initial, onClose, onSaved }: { initial: Category | null; onClose: () => void; onSaved: () => void }) {
   const { toast } = useToast();
-  const [form, setForm] = useState<Form>(initial ? { ...initial } : EMPTY);
+  const [form, setForm] = useState<Form>(initial ? { ...initial, sector: categorySector(initial) } : EMPTY);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
@@ -64,6 +65,13 @@ function CategoryModal({ initial, onClose, onSaved }: { initial: Category | null
           <Input label="Ad" value={form.name} error={errors.name} onChange={(e) => set('name', e.target.value)} />
           <Input label="Kısa ad (URL)" value={form.slug} error={errors.slug} onChange={(e) => set('slug', e.target.value)} placeholder="ornek-kategori" />
         </div>
+        <Select label="Sektör" name="sector" value={form.sector} hint="Kategori sitede bu sektörün altında listelenir." onChange={(e) => set('sector', e.target.value)}>
+          {SECTORS.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name.tr}
+            </option>
+          ))}
+        </Select>
         <Textarea label="Açıklama" value={form.description} maxLength={300} onChange={(e) => set('description', e.target.value)} />
         <div>
           <p className="mb-2 text-sm text-mist">Simge</p>
@@ -139,7 +147,7 @@ export default function AdminCategories() {
                   {c.name} {!c.is_active && <Badge tone="neutral">Pasif</Badge>}
                 </p>
                 <p className="truncate text-xs text-mist-2">
-                  /{c.slug} · sıra {c.sort_order}
+                  {sectorById(categorySector(c)).short.tr} · /{c.slug} · sıra {c.sort_order}
                 </p>
               </div>
               <button onClick={() => setEditing(c)} className="rounded-lg p-2 text-mist transition hover:bg-white/5 hover:text-gold-300" aria-label="Düzenle">

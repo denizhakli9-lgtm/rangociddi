@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { Check } from 'lucide-react';
 import { CategoryIcon } from '@/components/CategoryIcon';
+import { SECTORS, categoriesOfSector, categorySector } from '@/lib/sectors';
 import type { Category } from '@/lib/types';
 
 /** Extra categories besides the primary one (the database allows up to 4, see businesses.extra_category_ids). */
@@ -14,13 +16,46 @@ interface Props {
 }
 
 /**
+ * The options of a category select under their sectors ("Güzellik ve Bakım", "Eğitim ve Dersler"),
+ * so that a tutor finds the lessons and a salon its own trade without reading the whole list.
+ */
+export function CategoryOptions({ categories }: { categories: Category[] }) {
+  const groups = SECTORS.map((sector) => ({ sector, items: categoriesOfSector(categories, sector.id) })).filter((g) => g.items.length > 0);
+  const options = (items: Category[]) =>
+    items.map((c) => (
+      <option key={c.id} value={c.id}>
+        {c.name}
+      </option>
+    ));
+  if (groups.length < 2) return <>{options(categories)}</>;
+  return (
+    <>
+      {groups.map(({ sector, items }) => (
+        <optgroup key={sector.id} label={sector.name.tr}>
+          {options(items)}
+        </optgroup>
+      ))}
+    </>
+  );
+}
+
+/**
  * "Diğer hizmet kategorileri": a beauty centre that also does nails and laser epilation is then
- * listed on those category pages too. Chips in the owner's order of choice.
+ * listed on those category pages too. Chips in the owner's order of choice. The categories of the
+ * primary category's sector are offered first; those of the other sectors on request.
  */
 export function ExtraCategoriesField({ categories, primaryId, value, onChange }: Props) {
-  const options = categories.filter((c) => c.id !== primaryId);
   const selected = value.filter((id) => id !== primaryId);
   const full = selected.length >= MAX_EXTRA_CATEGORIES;
+  const primary = categories.find((c) => c.id === primaryId);
+  const ownSector = categorySector(primary);
+  const others = categories.filter((c) => c.id !== primaryId);
+  const own = primary ? categoriesOfSector(others, ownSector) : others;
+  const rest = others.filter((c) => !own.includes(c));
+  // Categories of another sector stay in sight once one of them is chosen.
+  const [showAll, setShowAll] = useState(false);
+  const options = showAll || rest.some((c) => selected.includes(c.id)) ? [...own, ...rest] : own;
+  const hidden = options.length < others.length;
   const toggle = (id: string) => {
     if (selected.includes(id)) onChange(selected.filter((x) => x !== id));
     else if (!full) onChange([...selected, id]);
@@ -54,6 +89,11 @@ export function ExtraCategoriesField({ categories, primaryId, value, onChange }:
           );
         })}
       </div>
+      {hidden && (
+        <button type="button" onClick={() => setShowAll(true)} className="min-h-11 text-sm text-mist underline underline-offset-4 hover:text-white">
+          Diğer sektörlerin kategorilerini göster
+        </button>
+      )}
       {full && <p className="text-xs text-mist-2">En fazla {MAX_EXTRA_CATEGORIES} ek kategori seçebilirsiniz. Değiştirmek için birini kaldırın.</p>}
     </fieldset>
   );

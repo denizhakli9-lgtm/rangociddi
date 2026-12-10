@@ -1,4 +1,4 @@
-import { ExtraCategoriesField, MAX_EXTRA_CATEGORIES } from './ExtraCategoriesField';
+import { CategoryOptions, ExtraCategoriesField, MAX_EXTRA_CATEGORIES } from './ExtraCategoriesField';
 import { Input, Select, Textarea } from '@/components/ui/Field';
 import { REGISTRATION_CITIES, cityByName, cityOrDefault, findCityDistrict } from '@/lib/cities';
 import { useOpenCities } from '@/lib/useOpenCities';
@@ -72,11 +72,7 @@ export function BasicsFields({ form, errors, categories, onChange, contactNote }
         }}
       >
         <option value="">Seçin</option>
-        {categories.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
-        ))}
+        <CategoryOptions categories={categories} />
       </Select>
       <Select label="Hizmet verilen müşteri" name="gender_focus" value={form.gender_focus} onChange={(e) => onChange('gender_focus', e.target.value as GenderFocus)}>
         <option value="unisex">Kadın & Erkek</option>

@@ -13,6 +13,7 @@ veritabanına, PayTR'ye, Google'a veya Apple'a bağlanılmaz.
 | `s4_social.cjs` | Google/Apple ile kayıt, çıkış ve aynı hesaba tekrar giriş, Apple gizli e-posta, randevuya dönüş, e-posta koduyla hesap bağlama |
 | `s7_scroll.cjs` | Sayfanın açıldığı yer: yeni adres en üstten açılır ve eski kaydırma konumunda hiç çizilmez; alt bilgideki sektör bağlantısı kategoriler sayfasını o sektörde açar; açık olan sayfaya giden bağlantı (aynı sektöre tekrar basmak, kategoriler sayfasında “Kategoriler”, ana sayfada logo) boşa gitmez, yerine götürür |
 | `s5_skin.cjs` | Görünüm ve tema: her ziyaret yeni görünümle ve aydınlık başlar, eski `?skin=` anahtarı etkisizdir, karanlık mod seçimi hatırlanır ve sektör renkleri temaya uyar (TEMA-REHBERI.md) |
+| `s9_education.cjs` | Eğitim ve Dersler sektörü ilk eğitmeni gelmeden açık: ana sayfa ve menü sektör sayfasına götürür; sayfa bütün ders kategorilerini gösterir ve önce eğitmenleri kayda çağırır; ders kategorisi sayfaları "eğitmen" der; kategoriler sayfası yönetim panelinden eklenen kategoriyi de veritabanındaki sektörüyle gösterir; eğitmen işletme oluştururken dersleri sektörünün altında bulur; telefon görünümü |
 
 Çalıştırma (proje klasöründe):
 

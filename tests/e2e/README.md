@@ -12,6 +12,7 @@ veritabanına, PayTR'ye, Google'a veya Apple'a bağlanılmaz.
 | `s3_chat.cjs` | Ödeme sonrası sohbet, işletme telefonunun sayfada görünmemesi, başka müşterinin erişememesi |
 | `s4_social.cjs` | Google/Apple ile kayıt, çıkış ve aynı hesaba tekrar giriş, Apple gizli e-posta, randevuya dönüş, e-posta koduyla hesap bağlama |
 | `s6_works.cjs` | Çalışmalarımız: işletme sahibi iş fotoğrafı ekler, açıklama yazar ve siler; müşteri işletme sayfasındaki “Çalışmalar” sekmesinde görür ve büyütür; tablo okunamazsa sayfa sekmesiz çalışır |
+| `s7_scroll.cjs` | Sayfanın açıldığı yer: yeni adres en üstten açılır ve eski kaydırma konumunda hiç çizilmez; alt bilgideki sektör bağlantısı kategoriler sayfasını o sektörde açar; açık olan sayfaya giden bağlantı (aynı sektöre tekrar basmak, kategoriler sayfasında “Kategoriler”, ana sayfada logo) boşa gitmez, yerine götürür |
 | `s5_skin.cjs` | Görünüm ve tema: her ziyaret yeni görünümle ve aydınlık başlar, eski `?skin=` anahtarı etkisizdir, karanlık mod seçimi hatırlanır ve sektör renkleri temaya uyar (TEMA-REHBERI.md) |
 
 Çalıştırma (proje klasöründe):

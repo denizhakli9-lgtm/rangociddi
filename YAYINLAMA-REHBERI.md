@@ -51,7 +51,16 @@ Yönetim paneli → Kategoriler → Yeni kategori: ad, kısa ad (ör. `almanca`)
 
 ---
 
-## Sepet: tek randevuda birden fazla hizmet (10 Aralık 2026) – veritabanı değişikliği uygulanınca yayında
+## Sepet: tek randevuda birden fazla hizmet (10 Aralık 2026) – ✅ YAYINDA (mobil uygulamalarda bir sonraki sürümle)
+
+**Canlı yayın kaydı (10 Aralık 2026):**
+- **Veritabanı:** uygulandı. Supabase → Database → Migrations listesinde sırasıyla `appointment_cart_part1_lines_slots`, `appointment_cart_part2_booking`, `appointment_cart_part3_payment_reschedule`: `20261211090000_appointment_cart.sql` dosyasının üç parçası; parçaların toplamı dosyanın kendisidir.
+  - Her parça uygulanırken kendini denetledi: fonksiyon gövdelerinin özeti test veritabanındakiyle aynı değilse parça tümüyle geri alınacaktı (önce hata veren bir denemeyle geri almanın çalıştığı görüldü). Üçü de geçti.
+  - Sonrasında canlı ile test veritabanı 12 başlıkta karşılaştırıldı (sütunlar, kısıtlar, dizinler, RLS, politikalar, tablo ve sütun yetkileri, tetikleyiciler, fonksiyon özellikleri ve çalıştırma yetkileri): hepsi aynı.
+  - Gerçek bir işletmede salt okunur deneme: tek hizmette `get_cart_slots` ile `get_available_slots` aynı saatleri verdi (7 günde 88 = 88, fark 0); iki hizmette (toplam 90 dk) 82 saat; yinelenen hizmet ve boş liste 0.
+  - Uygulama anında ödeme bekleyen randevu yoktu.
+- **Site:** `main`'e birleştirildi; Hostinger yayınladı.
+- **Bekleyen:** yeni iOS/Android sürümü (sepet uygulamalara o sürümle gelir).
 
 Müşteri işletme sayfasındaki hizmet listesinde **Ekle** ile birden fazla hizmet seçer; altta (masaüstünde sağdaki kartta) hizmet sayısı, toplam süre ve toplam tutar görünür. **Randevu al** ile uzman ve saat seçilir; hepsi **tek randevu** olur. Randevu adımlarının ilk adımında da aynı çoklu seçim vardır.
 
@@ -78,7 +87,9 @@ Müşteri işletme sayfasındaki hizmet listesinde **Ekle** ile birden fazla hiz
 - İşletme panelindeki hizmet bazlı sayımlarda sepet randevusu birleşik adıyla tek satır görünür.
 - Geçmiş randevudaki "Tekrar al" yalnızca ilk hizmeti seçili açar; diğerleri ilk adımdan eklenir.
 
-## Çalışmalarımız: işletmelerin iş fotoğrafları (10 Aralık 2026) – veritabanı değişikliği uygulanınca yayında
+## Çalışmalarımız: işletmelerin iş fotoğrafları (10 Aralık 2026) – ✅ YAYINDA (mobil uygulamalarda bir sonraki sürümle)
+
+**Canlı yayın kaydı (10 Aralık 2026):** veritabanı değişikliği uygulandı (Supabase → Database → Migrations: `business_works`; uygulama anı denetimi geçti, tablo/politika/yetki yapısı test veritabanıyla aynı). `business-media` deposunun var olan kuralları yeterli: işletme sahibi kendi klasörüne yükler (JPEG/PNG/WebP, en fazla 5 MB). Site `main`'e birleştirildi; Hostinger yayınladı.
 
 İşletme sahibi panelindeki **Çalışmalarımız** sayfasından yaptığı işlerin fotoğraflarını ekler (en fazla 30, her birine isteğe bağlı 80 karakterlik açıklama). Fotoğraflar onaylı işletmenin sayfasında **Çalışmalar** sekmesinde görünür; fotoğrafı olmayan işletmede sekme çıkmaz. Yöneticiler işletme düzenleme ekranındaki **Çalışmalar** sekmesinden uygunsuz fotoğrafı kaldırabilir. Genel galeri (İşletme profili, 8 görsel) aynen duruyor.
 

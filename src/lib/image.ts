@@ -1,4 +1,4 @@
-const MAX_EDGE = { logo: 512, staff: 640, cover: 1920, gallery: 1600 } as const;
+const MAX_EDGE = { logo: 512, staff: 640, cover: 1920, gallery: 1600, work: 1600 } as const;
 const QUALITY = 0.82;
 const MAX_BYTES = 5 * 1024 * 1024;
 

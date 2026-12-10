@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, CheckCircle2, Clock, ExternalLink, Info, Scissors, Store, Users } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, Clock, ExternalLink, Images, Info, Scissors, Store, Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { BUSINESS_LIST_COLUMNS } from '@/lib/api';
 import { useAsync } from '@/lib/useAsync';
@@ -12,11 +12,13 @@ import { OwnerContext } from '@/pages/owner/OwnerContext';
 import Services from '@/pages/owner/Services';
 import Employees from '@/pages/owner/Employees';
 import Hours from '@/pages/owner/Hours';
+import Works from '@/pages/owner/Works';
 
 const TABS = [
   { to: '', label: 'Hizmetler ve fiyatlar', icon: Scissors, end: true },
   { to: 'calisanlar', label: 'Çalışanlar', icon: Users },
   { to: 'saatler', label: 'Çalışma saatleri', icon: Clock },
+  { to: 'calismalar', label: 'Çalışmalar', icon: Images },
 ];
 
 interface Readiness {
@@ -147,6 +149,7 @@ export default function AdminBusinessEdit() {
           <Route index element={<Services />} />
           <Route path="calisanlar" element={<Employees />} />
           <Route path="saatler" element={<Hours />} />
+          <Route path="calismalar" element={<Works />} />
           <Route path="*" element={<Navigate to={base} replace />} />
         </Routes>
       </OwnerContext.Provider>

@@ -114,6 +114,7 @@ export const tr = {
     VEYRA_BOOKING_CLOSED: 'Bu işletme şu anda randevu kabul etmiyor.',
     VEYRA_LIMIT: 'Aynı anda oluşturabileceğiniz randevu sınırına ulaştınız. Bekleyen ödemelerinizi tamamlayın, mevcut randevularınızdan birini iptal edin veya daha sonra tekrar deneyin.',
     VEYRA_INVALID_IMAGE: 'Görsel okunamadı. Lütfen JPG, PNG veya WebP bir fotoğraf seçin.',
+    VEYRA_WORKS_LIMIT: 'En fazla 30 çalışma fotoğrafı ekleyebilirsiniz. Yenisini eklemek için birini silin.',
     VEYRA_ACTIVE_APPOINTMENTS: 'Yaklaşan veya ödeme/onay bekleyen randevunuz var. Hesabınızı silmeden önce bu randevuları iptal edin ya da tamamlanmasını bekleyin.',
     VEYRA_OPEN_REFUND: 'Sonuçlanmamış bir iade talebiniz var. İade süreci tamamlandıktan sonra hesabınızı silebilirsiniz.',
     VEYRA_CHAT_CLOSED: 'Bu randevu için mesajlaşma kapalı.',

@@ -5,6 +5,19 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 ---
 
+## Çalışmalarımız: işletmelerin iş fotoğrafları (10 Aralık 2026) – veritabanı değişikliği uygulanınca yayında
+
+İşletme sahibi panelindeki **Çalışmalarımız** sayfasından yaptığı işlerin fotoğraflarını ekler (en fazla 30, her birine isteğe bağlı 80 karakterlik açıklama). Fotoğraflar onaylı işletmenin sayfasında **Çalışmalar** sekmesinde görünür; fotoğrafı olmayan işletmede sekme çıkmaz. Yöneticiler işletme düzenleme ekranındaki **Çalışmalar** sekmesinden uygunsuz fotoğrafı kaldırabilir. Genel galeri (İşletme profili, 8 görsel) aynen duruyor.
+
+**Sıra:**
+1. Veritabanı: `supabase/migrations/20261210090000_business_works.sql` (yeni tablo `business_works`, RLS ve yetkiler). Var olan tablo ve verilere dokunmaz.
+2. Site kodu: main'e alınınca Hostinger kendisi yayınlar. Kod veritabanından önce yayına girerse sorun çıkmaz: işletme sayfası sekmesiz açılır, panel sayfası "yüklenemedi" der.
+3. Mobil uygulamalar: özellik bir sonraki uygulama sürümüyle gelir (web kodu uygulamanın içinde paketli).
+
+**Denetim:** `supabase/tests/run.sh` (17 yeni kontrol: kim ekler, kim görür, dış adres ve başka işletmenin dosyası reddedilir, 30 sınırı) ve `tests/e2e/s6_works.cjs`.
+
+**Not:** Müşterinin tanınabildiği fotoğraflar için izin almak işletmenin sorumluluğundadır; panelde bu hatırlatma yazıyor. Kullanım Koşulları'na ayrı bir madde eklenmedi.
+
 ## Kampanyalar, hizmet kategorileri, ödeme sonrası mesajlaşma, Google/Apple ile giriş (7 Aralık 2026) – ✅ YAYINDA (Google/Apple panel ayarları ve yeni mobil sürüm bekliyor)
 
 **Canlı yayın kaydı (7 Aralık 2026):**

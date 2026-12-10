@@ -386,6 +386,208 @@ INSERT INTO services (id, business_id, name, price, duration_minutes) VALUES
 SELECT t.ok((SELECT price = 400 FROM private.campaign_price_basis WHERE campaign_id = :'camp_half' AND service_id = '00000000-0000-0000-0000-00000000d0f2'),
   'kampanya sürerken eklenen hizmetin fiyatı da kayda geçer');
 
+\echo '=== Çalışmalarımız: işletmelerin iş fotoğrafları'
+SELECT t.login('00000000-0000-0000-0000-0000000000a1'); SET ROLE authenticated;
+INSERT INTO business_works (business_id, image_url, caption) VALUES ('00000000-0000-0000-0000-0000000000b1', 'https://proj.supabase.co/storage/v1/object/public/business-media/00000000-0000-0000-0000-0000000000b1/work-1-abc123.jpg', 'Ombre');
+SELECT t.ok((SELECT count(*) = 1 FROM business_works WHERE business_id = '00000000-0000-0000-0000-0000000000b1'), 'sahip kendi işletmesine iş fotoğrafı ekler');
+SELECT t.err($q$INSERT INTO business_works (business_id, image_url) VALUES ('00000000-0000-0000-0000-0000000000b2', 'https://proj.supabase.co/storage/v1/object/public/business-media/00000000-0000-0000-0000-0000000000b2/work-1-abc123.jpg')$q$, 'row-level security', 'başka işletmeye iş fotoğrafı eklenemez');
+SELECT t.err($q$INSERT INTO business_works (business_id, image_url) VALUES ('00000000-0000-0000-0000-0000000000b1', 'https://evil.example/work-1-abc123.jpg')$q$, 'business_works_image_in_own_folder', 'dış adresteki görsel kabul edilmez');
+SELECT t.err($q$INSERT INTO business_works (business_id, image_url) VALUES ('00000000-0000-0000-0000-0000000000b1', 'https://proj.supabase.co/storage/v1/object/public/business-media/00000000-0000-0000-0000-0000000000b2/work-1-abc123.jpg')$q$, 'business_works_image_in_own_folder', 'başka işletmenin dosyası kabul edilmez');
+SELECT t.err($q$INSERT INTO business_works (business_id, image_url) VALUES ('00000000-0000-0000-0000-0000000000b1', 'https://proj.supabase.co/storage/v1/object/public/business-media/00000000-0000-0000-0000-0000000000b1/cover-1-abc123.jpg')$q$, 'business_works_image_in_own_folder', 'iş fotoğrafı olmayan dosya kabul edilmez');
+SELECT t.err($q$INSERT INTO business_works (business_id, image_url, caption) VALUES ('00000000-0000-0000-0000-0000000000b1', 'https://proj.supabase.co/storage/v1/object/public/business-media/00000000-0000-0000-0000-0000000000b1/work-2-abc123.jpg', repeat('a', 81))$q$, 'business_works_caption_length', 'açıklama en fazla 80 karakter');
+SELECT t.err($q$UPDATE business_works SET image_url = 'https://proj.supabase.co/storage/v1/object/public/business-media/00000000-0000-0000-0000-0000000000b1/work-9-zzz999.jpg' WHERE business_id = '00000000-0000-0000-0000-0000000000b1'$q$, 'permission denied', 'eklenen görsel sonradan değiştirilemez');
+UPDATE business_works SET caption = 'Ombre ve fön' WHERE business_id = '00000000-0000-0000-0000-0000000000b1';
+SELECT t.ok((SELECT caption = 'Ombre ve fön' FROM business_works WHERE business_id = '00000000-0000-0000-0000-0000000000b1'), 'sahip açıklamayı düzenler');
+SELECT t.login('00000000-0000-0000-0000-0000000000a2');
+WITH u AS (UPDATE business_works SET caption = 'x' WHERE business_id = '00000000-0000-0000-0000-0000000000b1' RETURNING 1) SELECT t.ok((SELECT count(*) = 0 FROM u), 'başka işletme sahibi açıklamayı değiştiremez');
+WITH d AS (DELETE FROM business_works WHERE business_id = '00000000-0000-0000-0000-0000000000b1' RETURNING 1) SELECT t.ok((SELECT count(*) = 0 FROM d), 'başka işletme sahibi silemez');
+RESET ROLE; SELECT t.login(NULL); SET ROLE anon;
+SELECT t.ok((SELECT count(*) = 1 FROM business_works WHERE business_id = '00000000-0000-0000-0000-0000000000b1'), 'onaylı işletmenin iş fotoğraflarını herkes görür');
+SELECT t.err($q$INSERT INTO business_works (business_id, image_url) VALUES ('00000000-0000-0000-0000-0000000000b1', 'https://proj.supabase.co/storage/v1/object/public/business-media/00000000-0000-0000-0000-0000000000b1/work-3-abc123.jpg')$q$, 'permission denied', 'giriş yapmayan ekleyemez');
+RESET ROLE;
+ALTER TABLE businesses DISABLE TRIGGER USER;
+UPDATE businesses SET status = 'pending' WHERE id = '00000000-0000-0000-0000-0000000000b1';
+SELECT t.login(NULL); SET ROLE anon;
+SELECT t.ok((SELECT count(*) = 0 FROM business_works WHERE business_id = '00000000-0000-0000-0000-0000000000b1'), 'onaylanmamış işletmenin iş fotoğrafları herkese kapalı');
+RESET ROLE; SELECT t.login('00000000-0000-0000-0000-0000000000a1'); SET ROLE authenticated;
+SELECT t.ok((SELECT count(*) = 1 FROM business_works WHERE business_id = '00000000-0000-0000-0000-0000000000b1'), 'sahip onay beklerken de kendi fotoğraflarını görür');
+RESET ROLE;
+UPDATE businesses SET status = 'approved' WHERE id = '00000000-0000-0000-0000-0000000000b1';
+ALTER TABLE businesses ENABLE TRIGGER USER;
+INSERT INTO business_works (business_id, image_url)
+SELECT '00000000-0000-0000-0000-0000000000b1', 'https://proj.supabase.co/storage/v1/object/public/business-media/00000000-0000-0000-0000-0000000000b1/work-' || (100 + n) || '-abc123.jpg' FROM generate_series(1, 29) n;
+SELECT t.login('00000000-0000-0000-0000-0000000000a1'); SET ROLE authenticated;
+SELECT t.err($q$INSERT INTO business_works (business_id, image_url) VALUES ('00000000-0000-0000-0000-0000000000b1', 'https://proj.supabase.co/storage/v1/object/public/business-media/00000000-0000-0000-0000-0000000000b1/work-999-abc123.jpg')$q$, 'VEYRA_WORKS_LIMIT', 'işletme başına en fazla 30 iş fotoğrafı');
+WITH d AS (DELETE FROM business_works WHERE business_id = '00000000-0000-0000-0000-0000000000b1' AND image_url LIKE '%work-101-%' RETURNING 1) SELECT t.ok((SELECT count(*) = 1 FROM d), 'sahip kendi iş fotoğrafını siler');
+SELECT t.login('00000000-0000-0000-0000-0000000000ad');
+WITH d AS (DELETE FROM business_works WHERE business_id = '00000000-0000-0000-0000-0000000000b1' AND image_url LIKE '%work-102-%' RETURNING 1) SELECT t.ok((SELECT count(*) = 1 FROM d), 'yönetici uygunsuz iş fotoğrafını kaldırabilir');
+RESET ROLE; SELECT t.login(NULL);
+
+\echo '=== Sepet: tek randevuda birden fazla hizmet'
+\set b1 '00000000-0000-0000-0000-0000000000b1'
+\set e1 '00000000-0000-0000-0000-0000000000e1'
+\set e3 '00000000-0000-0000-0000-0000000000e3'
+\set c3 '00000000-0000-0000-0000-0000000000c3'
+\set d1 '00000000-0000-0000-0000-00000000d001'
+\set d2 '00000000-0000-0000-0000-00000000d002'
+\set d3 '00000000-0000-0000-0000-00000000d003'
+\set d4 '00000000-0000-0000-0000-00000000d004'
+INSERT INTO auth.users (id, email, raw_user_meta_data, raw_app_meta_data, email_confirmed_at) VALUES
+ (:'c3', 'cust3@example.com', '{"account_type":"customer","full_name":"Sepet Müşteri","phone":"05329998855"}', '{"provider":"email"}', now());
+-- A second specialist who offers only the haircut.
+INSERT INTO employees (id, business_id, full_name) VALUES (:'e3', :'b1', 'Ece Usta');
+INSERT INTO employee_services VALUES (:'e3', :'d3');
+UPDATE campaigns SET status = 'stopped' WHERE status = 'active';
+UPDATE platform_settings SET payment_mode = 'live', payment_provider = 'paytr', paytr_test_mode = true WHERE id = 1;
+SELECT (ts AT TIME ZONE 'Europe/Istanbul')::date AS cart_day FROM t.slot WHERE n = 7 \gset
+
+SELECT t.login(NULL); SET ROLE anon;
+SELECT t.ok((SELECT count(*) > 0 FROM public.get_cart_slots(ARRAY[:'d1']::uuid[], :'e1', :'cart_day'))
+  AND NOT EXISTS (
+    (SELECT * FROM public.get_cart_slots(ARRAY[:'d1']::uuid[], :'e1', :'cart_day')
+     EXCEPT SELECT * FROM public.get_available_slots(:'d1', :'e1', :'cart_day'))
+    UNION ALL
+    (SELECT * FROM public.get_available_slots(:'d1', :'e1', :'cart_day')
+     EXCEPT SELECT * FROM public.get_cart_slots(ARRAY[:'d1']::uuid[], :'e1', :'cart_day'))),
+  'tek hizmetle sepet saatleri get_available_slots ile birebir aynı');
+SELECT t.ok((SELECT count(*) > 0 AND count(*) FILTER (WHERE slot_employee_id <> :'e1') = 0
+             FROM public.get_cart_slots(ARRAY[:'d1', :'d3']::uuid[], NULL, :'cart_day')),
+  'Ombre + Saç Kesimi: yalnızca ikisini de veren uzman listelenir');
+SELECT t.ok((SELECT count(*) FILTER (WHERE slot_employee_id = :'e3') > 0 FROM public.get_cart_slots(ARRAY[:'d3']::uuid[], NULL, :'cart_day')),
+  'yalnız Saç Kesimi: ikinci uzman da listelenir');
+SELECT t.ok((SELECT count(*) = 0 FROM public.get_cart_slots(ARRAY[:'d1', :'d3']::uuid[], :'e3', :'cart_day')),
+  'hizmetlerin hepsini vermeyen uzman için saat yok');
+SELECT t.ok((SELECT count(*) = 0 FROM public.get_cart_slots(ARRAY[:'d1', :'d1']::uuid[], NULL, :'cart_day')), 'aynı hizmet iki kez: saat yok');
+SELECT t.ok((SELECT count(*) = 0 FROM public.get_cart_slots(ARRAY[:'d1', :'d4']::uuid[], NULL, :'cart_day')), 'farklı işletmelerin hizmetleri: saat yok');
+SELECT t.ok((SELECT max(slot_start) = (:'cart_day'::date + time '22:00') AT TIME ZONE 'Europe/Istanbul'
+             FROM public.get_cart_slots(ARRAY[:'d1', :'d3']::uuid[], :'e1', :'cart_day')),
+  '90 dakikalık sepetin son saati 22:00 (kapanış 23:59)');
+SELECT t.err($$SELECT public.create_cart_appointment(ARRAY['00000000-0000-0000-0000-00000000d001', '00000000-0000-0000-0000-00000000d003']::uuid[], '00000000-0000-0000-0000-0000000000e1', now() + interval '8 days', '', 1500)$$,
+  'permission denied for function', 'giriş yapmayan sepetle randevu alamaz');
+SELECT t.err($$SELECT count(*) FROM appointment_services$$, 'permission denied', 'giriş yapmayan hizmet satırlarını okuyamaz');
+RESET ROLE;
+
+SELECT t.login(:'c3'); SET ROLE authenticated;
+SELECT t.err($$SELECT public.create_cart_appointment(ARRAY['00000000-0000-0000-0000-00000000d001', '00000000-0000-0000-0000-00000000d001']::uuid[], '00000000-0000-0000-0000-0000000000e1', (SELECT ts FROM t.slot WHERE n=7), '', NULL)$$,
+  'VEYRA_INVALID_INPUT', 'aynı hizmet sepete iki kez girmez');
+SELECT t.err($$SELECT public.create_cart_appointment(ARRAY['00000000-0000-0000-0000-00000000d001', '00000000-0000-0000-0000-00000000d004']::uuid[], '00000000-0000-0000-0000-0000000000e1', (SELECT ts FROM t.slot WHERE n=7), '', NULL)$$,
+  'VEYRA_INVALID_INPUT', 'farklı işletmelerin hizmetleri tek sepette olmaz');
+SELECT t.err($$SELECT public.create_cart_appointment(ARRAY(SELECT gen_random_uuid() FROM generate_series(1, 7)), '00000000-0000-0000-0000-0000000000e1', (SELECT ts FROM t.slot WHERE n=7), '', NULL)$$,
+  'VEYRA_INVALID_INPUT', 'sepette en fazla 6 hizmet olur');
+SELECT t.err($$SELECT public.create_cart_appointment(ARRAY['00000000-0000-0000-0000-00000000d001', gen_random_uuid()]::uuid[], '00000000-0000-0000-0000-0000000000e1', (SELECT ts FROM t.slot WHERE n=7), '', NULL)$$,
+  'VEYRA_NOT_FOUND', 'olmayan hizmetle sepet oluşmaz');
+SELECT t.err($$SELECT public.create_cart_appointment(ARRAY['00000000-0000-0000-0000-00000000d001', '00000000-0000-0000-0000-00000000d003']::uuid[], '00000000-0000-0000-0000-0000000000e3', (SELECT ts FROM t.slot WHERE n=7), '', 1500)$$,
+  'VEYRA_SLOT_TAKEN', 'hizmetlerin hepsini vermeyen uzmanla sepet randevusu alınmaz');
+SELECT t.err($$SELECT public.create_cart_appointment(ARRAY['00000000-0000-0000-0000-00000000d001', '00000000-0000-0000-0000-00000000d003']::uuid[], '00000000-0000-0000-0000-0000000000e1', (SELECT ts FROM t.slot WHERE n=7), '', 1400)$$,
+  'VEYRA_INVALID_STATE_PRICE_CHANGED', 'gösterilen toplam sunucudakiyle tutmazsa sepet randevusu oluşmaz');
+SELECT public.create_cart_appointment(ARRAY[:'d1', :'d3']::uuid[], :'e1', (SELECT ts FROM t.slot WHERE n=7), 'sepet', 1500) AS cart1 \gset
+SELECT t.ok((SELECT service_id = :'d1' AND service_name = 'Ombre + Saç Kesimi' AND duration_minutes = 90
+               AND ends_at = starts_at + interval '90 minutes' AND list_price = 1500 AND discount_amount = 0
+               AND total_price = 1500 AND deposit_amount = 300 AND remaining_amount = 1200
+               AND status = 'pending_payment' AND campaign_id IS NULL
+             FROM appointments WHERE id = :'cart1'),
+  'sepet tek randevu olur: adlar birleşir, süre 90 dk, toplam 1500, kapora toplam üzerinden 300');
+SELECT t.ok((SELECT count(*) = 2 AND sum(list_price) = 1500 AND string_agg(service_name, '|' ORDER BY sort_order) = 'Ombre|Saç Kesimi'
+             FROM appointment_services WHERE appointment_id = :'cart1'), 'müşteri kendi sepet satırlarını görür');
+SELECT t.ok((SELECT amount = 300 AND status = 'pending' FROM payments WHERE appointment_id = :'cart1'), 'bekleyen kapora ödemesi 300');
+SELECT t.ok((SELECT count(*) FILTER (WHERE slot_start = (SELECT ts - interval '90 minutes' FROM t.slot WHERE n=7)) = 1
+               AND count(*) FILTER (WHERE slot_start > (SELECT ts - interval '90 minutes' FROM t.slot WHERE n=7)
+                                      AND slot_start < (SELECT ts + interval '90 minutes' FROM t.slot WHERE n=7)) = 0
+               AND count(*) FILTER (WHERE slot_start = (SELECT ts + interval '90 minutes' FROM t.slot WHERE n=7)) = 1
+             FROM public.get_cart_slots(ARRAY[:'d1', :'d3']::uuid[], :'e1', :'cart_day')),
+  '90 dakikalık yeni sepet, dolu aralığa taşan saatleri görmez (08:30 ve 11:30 boş, arası kapalı)');
+SELECT t.ok((SELECT count(*) FILTER (WHERE slot_start >= (SELECT ts FROM t.slot WHERE n=7)
+                                      AND slot_start < (SELECT ts + interval '90 minutes' FROM t.slot WHERE n=7)) = 0
+               AND count(*) FILTER (WHERE slot_start = (SELECT ts - interval '30 minutes' FROM t.slot WHERE n=7)) = 1
+             FROM public.get_available_slots(:'d3', :'e1', :'cart_day')),
+  'tek hizmet arayan da sepetin 90 dakikasını dolu görür');
+SELECT t.err($$INSERT INTO appointment_services (appointment_id, sort_order, service_name, duration_minutes, list_price) SELECT id, 3, 'x', 10, 1 FROM appointments LIMIT 1$$,
+  'permission denied', 'hizmet satırları istemciden yazılamaz');
+SELECT t.login('00000000-0000-0000-0000-0000000000c1');
+SELECT t.ok((SELECT count(*) = 0 FROM appointment_services WHERE appointment_id = :'cart1'), 'başka müşteri sepet satırlarını göremez');
+SELECT t.login('00000000-0000-0000-0000-0000000000a2');
+SELECT t.ok((SELECT count(*) = 0 FROM appointment_services WHERE appointment_id = :'cart1'), 'başka işletmenin sahibi göremez');
+SELECT t.login('00000000-0000-0000-0000-0000000000a1');
+SELECT t.ok((SELECT count(*) = 2 FROM appointment_services WHERE appointment_id = :'cart1'), 'işletme sahibi kendi randevusunun satırlarını görür');
+
+-- Campaigns start while the cart waits for payment: the owner's 30 % on Ombre, Rango's 25 % on everything.
+SELECT public.save_campaign(:'b1', NULL, 'Ombre %30', now(), now() + interval '5 days', 'percentage', 30, 'services', NULL, ARRAY[:'d1']::uuid[]) AS camp_cart_biz \gset
+SELECT t.login('00000000-0000-0000-0000-0000000000ad');
+SELECT public.admin_save_campaign(NULL, 'platform', NULL, 'Rango Sepet', now(), now() + interval '2 days', 'percentage', 25, 'all') AS camp_cart_rango \gset
+SELECT t.login(:'c3');
+SELECT public.prepare_payment(:'cart1');
+SELECT t.ok((SELECT list_price = 1500 AND discount_amount = 425 AND total_price = 1075 AND deposit_amount = 215
+               AND campaign_id = :'camp_cart_biz' AND campaign_funded_by = 'business'
+             FROM appointments WHERE id = :'cart1'),
+  'bekleyen sepet satır satır yeniden fiyatlanır: 1500 → 1075 (Ombre 300 + Saç Kesimi 125), kapora 215');
+SELECT t.ok((SELECT bool_and(CASE sort_order WHEN 1 THEN discount_amount = 300 AND campaign_funded_by = 'business'
+                                              ELSE discount_amount = 125 AND campaign_funded_by = 'platform' END)
+             FROM appointment_services WHERE appointment_id = :'cart1'),
+  'her satır kendi en iyi kampanyasını alır: Ombre işletmenin, Saç Kesimi Rangonun kampanyası');
+SELECT public.record_sale_consent(:'cart1', '2026-11-20', 'tr');
+RESET ROLE;
+SET ROLE service_role;
+SELECT public.paytr_begin_order(:'c3', :'cart1', 'RGCART0001', 21500, 1075) AS oc1 \gset
+SELECT t.ok((:'oc1'::jsonb ->> 'amount_kurus')::int = 21500, 'sepet için PayTR siparişi 215,00 TL');
+RESET ROLE;
+SELECT t.ok((SELECT jsonb_array_length(price_snapshot -> 'lines') = 2 FROM private.paytr_orders WHERE merchant_oid = 'RGCART0001'),
+  'sipariş anlık görüntüsü satır indirimlerini de saklar');
+SELECT t.ok((SELECT NOT (price_snapshot ? 'lines') FROM private.paytr_orders WHERE merchant_oid = 'RGTEST0001'),
+  'tek hizmetli siparişin anlık görüntüsü değişmedi');
+-- Rango's campaign is stopped while the customer is on the payment page.
+SELECT t.login('00000000-0000-0000-0000-0000000000ad'); SET ROLE authenticated;
+SELECT public.set_campaign_status(:'camp_cart_rango', 'stopped');
+RESET ROLE;
+UPDATE private.paytr_orders SET created_at = now() - interval '1 minute' WHERE merchant_oid = 'RGCART0001';
+SET ROLE service_role;
+SELECT public.paytr_begin_order(:'c3', :'cart1', 'RGCART0002', 21500) AS oc2 \gset
+SELECT t.ok(:'oc2'::jsonb ->> 'error' = 'VEYRA_INVALID_STATE_PRICE_CHANGED' AND (:'oc2'::jsonb ->> 'total_price')::numeric = 1200,
+  'Rango kampanyası bitti: sepet 1200 olur, onaysız yeni sipariş açılmaz');
+RESET ROLE;
+SELECT t.ok((SELECT sum(discount_amount) = 300 AND count(*) FILTER (WHERE campaign_funded_by = 'platform') = 0
+             FROM appointment_services WHERE appointment_id = :'cart1'), 'satırlar da yeni duruma geçti (yalnız işletme indirimi kaldı)');
+SET ROLE service_role;
+SELECT t.ok(public.paytr_apply_callback('RGCART0001', true, 21500, NULL, true) = 'paid', 'ilk sipariş (215 TL) yine de ödendi');
+RESET ROLE;
+SELECT t.ok((SELECT total_price = 1075 AND deposit_amount = 215 AND discount_amount = 425 AND status IN ('confirmed', 'pending_approval')
+             FROM appointments WHERE id = :'cart1'), 'sepet randevusu ödenen siparişin tutarlarına sabitlendi');
+SELECT t.ok((SELECT sum(discount_amount) = 425 AND sum(discount_amount) FILTER (WHERE campaign_funded_by = 'platform') = 125
+             FROM appointment_services WHERE appointment_id = :'cart1'), 'satır indirimleri de ödenen siparişe göre geri yüklendi');
+-- Commission when the visit is completed: Rango owes only the discount of its own campaign line.
+UPDATE appointments SET starts_at = now() - interval '30 hours', ends_at = now() - interval '28 hours 30 minutes', status = 'confirmed' WHERE id = :'cart1';
+SELECT t.login('00000000-0000-0000-0000-0000000000a1'); SET ROLE authenticated;
+SELECT public.business_update_appointment(:'cart1', 'complete', '');
+RESET ROLE;
+SELECT t.ok((SELECT total_amount = 1200 AND commission_amount = 120 AND platform_discount_amount = 125 AND platform_discount_status = 'pending'
+             FROM commission_records WHERE appointment_id = :'cart1'),
+  'karma sepet: komisyon 1075 + 125 Rango katkısı = 1200 üzerinden; işletmenin kendi indirimi (300) Rango katkısı sayılmaz');
+
+-- Rescheduling a cart looks at the total duration.
+UPDATE platform_settings SET payment_mode = 'test' WHERE id = 1;
+SELECT t.login(:'c3'); SET ROLE authenticated;
+SELECT public.create_cart_appointment(ARRAY[:'d1', :'d2', :'d3']::uuid[], :'e1', (SELECT ts FROM t.slot WHERE n=9), '', 2200) AS cart2 \gset
+SELECT t.ok((SELECT duration_minutes = 150 AND list_price = 2500 AND total_price = 2200 AND deposit_amount = 440
+               AND service_name = 'Ombre + Röfle + Saç Kesimi' AND campaign_id = :'camp_cart_biz'
+             FROM appointments WHERE id = :'cart2'), 'üç hizmetli sepet: 150 dk, 2500 − 300 = 2200, kapora 440');
+SELECT t.ok(public.pay_deposit(:'cart2', '4242', 'Test', 440) IN ('confirmed', 'pending_approval'), 'sepet kaporası ödendi');
+SELECT public.create_appointment(:'d3', :'e1', (SELECT ts + interval '4 hours' FROM t.slot WHERE n=9), '', 500) AS blocker \gset
+SELECT t.err($$SELECT public.reschedule_appointment('$$ || :'cart2' || $$', '00000000-0000-0000-0000-0000000000e1', (SELECT ts + interval '2 hours' FROM t.slot WHERE n=9))$$,
+  'VEYRA_SLOT_TAKEN', 'sepet ertelemesi toplam süreye bakar: 12:00 + 150 dk, 14:00teki randevuya taşar');
+SELECT public.reschedule_appointment(:'cart2', :'e1', (SELECT ts + interval '90 minutes' FROM t.slot WHERE n=9));
+SELECT t.ok((SELECT starts_at = (SELECT ts + interval '90 minutes' FROM t.slot WHERE n=9) AND ends_at = starts_at + interval '150 minutes'
+             FROM appointments WHERE id = :'cart2'), 'sepet 11:30a ertelendi, 150 dakika sonra (14:00) biter');
+RESET ROLE;
+-- One of the cart's services no longer exists: like a single-service booking, it cannot be moved any more.
+UPDATE appointment_services SET service_id = NULL WHERE appointment_id = :'cart2' AND sort_order = 2;
+SET ROLE authenticated;
+SELECT t.err($$SELECT public.reschedule_appointment('$$ || :'cart2' || $$', '00000000-0000-0000-0000-0000000000e1', (SELECT ts + interval '8 hours' FROM t.slot WHERE n=9))$$,
+  'VEYRA_INVALID_STATE', 'hizmetlerinden biri silinmiş sepet ertelenemez');
+SELECT public.create_cart_appointment(ARRAY[:'d3']::uuid[], :'e1', (SELECT ts + interval '6 hours' FROM t.slot WHERE n=9), '', 500) AS single1 \gset
+SELECT t.ok((SELECT service_name = 'Saç Kesimi' AND duration_minutes = 30 AND total_price = 500 FROM appointments WHERE id = :'single1')
+  AND NOT EXISTS (SELECT 1 FROM appointment_services WHERE appointment_id = :'single1'),
+  'tek hizmetli sepet bildiğimiz randevudur: satır oluşmaz');
+RESET ROLE; SELECT t.login(NULL);
+
 \echo '=== Eğitim sektörü: kategorinin sektörü ve ders kategorileri ==='
 RESET ROLE; SELECT t.login(NULL);
 SELECT t.ok((SELECT sector FROM categories WHERE slug = 'kuafor') = 'guzellik', 'var olan kategoriler Güzellik ve Bakım sektöründe kalır');

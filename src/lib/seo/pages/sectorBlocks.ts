@@ -8,6 +8,7 @@ import { citySectorPath, type PlaceCity } from '../places';
 import { isBookable, type CategoryRef, type ListingBusiness } from '../listing';
 import { sectorOf } from '../../sectorCovers';
 import { SECTORS, categorySector, sectorCounts, sectorPhoto, sectorStatuses, type SectorId } from '../../sectors';
+import { sectorAnchorPath } from './common';
 
 const pick = (lang: SeoLang, tr: string, en: string) => (lang === 'en' ? en : tr);
 
@@ -41,6 +42,14 @@ export function sectorItems(
       note: open ? undefined : pick(lang, 'Yakında', 'Coming soon'),
     };
   });
+}
+
+/**
+ * Where the home page's photographs lead: an open sector's page, otherwise the sector's part of
+ * the category list (the header's "Sektörler" menu does the same).
+ */
+export function collageLinks(items: SectorItem[]): Partial<Record<SectorId, string>> {
+  return Object.fromEntries(items.map((item) => [item.id, item.path ?? sectorAnchorPath(item.id)]));
 }
 
 /** The photograph at the head of a category's page: one of the ready-made covers of its group. */

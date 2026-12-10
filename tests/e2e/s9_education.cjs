@@ -95,7 +95,7 @@ async function visitor(browser) {
   assert.match(await page.locator('main').innerText(), /bir eğitmen yok/, 'a category added later follows the sector stored with it');
   // A beauty category keeps its own words.
   await page.goto(`${BASE}/izmir/berber`);
-  await page.locator('h1', { hasText: 'İzmir’de Berber' }).waitFor({ timeout: 10000 });
+  await page.locator('h1', { hasText: 'İzmir Berber' }).waitFor({ timeout: 10000 });
   const barber = await page.locator('main').innerText();
   assert.match(barber, /berber için Rango’da henüz online randevu alınabilen bir işletme yok\. Yeni işletmeler eklendikçe burada listelenir\./, 'a beauty category page is unchanged');
   assert.ok(barber.includes('İzmir’de işletmeniz mi var?') && !barber.includes('özel ders mi veriyorsunuz?'), 'a beauty category page keeps the business invitation');

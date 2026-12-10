@@ -297,8 +297,8 @@ export const DEFAULT_TITLE: Record<SeoLang, string> = {
 
 /** Keep in step with the tags in index.html (the shell every address starts from). */
 export const HOME_TITLE: Record<SeoLang, string> = {
-  tr: 'Rango | Online Kuaför, Berber ve Güzellik Randevusu',
-  en: 'Rango | Book Hair, Barber & Beauty Appointments Online',
+  tr: 'Rango | İzmir Kuaför, Berber ve Güzellik Randevusu',
+  en: 'Rango | Book Hair, Barber & Beauty Appointments in İzmir',
 };
 export const HOME_DESCRIPTION: Record<SeoLang, string> = {
   tr: 'Rango ile kuaför, berber ve güzellik işletmelerinden online randevu alın. İzmir’deki işletmeleri inceleyin, hizmet ve fiyatları karşılaştırın, saatinizi seçin.',

@@ -31,6 +31,9 @@ export function sectorAnchorPath(sectorId: string): string {
 export function siteLinks(lang: SeoLang): BlockLink[] {
   return [
     { label: pick(lang, 'İzmir’de randevu', 'Book in İzmir'), path: '/izmir' },
+    // The two most searched services, by the words people search with: every page links to them.
+    { label: pick(lang, 'İzmir Kuaför', 'Hairdressers in İzmir'), path: '/izmir/kuafor' },
+    { label: pick(lang, 'İzmir Berber', 'Barbers in İzmir'), path: '/izmir/berber' },
     { label: pick(lang, 'Kategoriler', 'Categories'), path: '/kategoriler' },
     { label: pick(lang, 'İşletmeler için', 'For businesses'), path: FOR_BUSINESS_PATH },
     { label: pick(lang, 'Sık sorulan sorular', 'FAQ'), path: FAQ_PATH },

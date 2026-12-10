@@ -20,6 +20,11 @@ Options -Indexes
   # SPA kuralı bunlara 200 ile ana sayfayı veriyordu ve güvenlik taramaları "açık" sanıyordu.
   RewriteRule "^(supabase|src|scripts|seo|ios|android|node_modules|wp-[a-z-]+|wordpress|phpmyadmin|server-status|server-info|phpinfo|cgi-bin|xmlrpc\.php)(/|$)" - [F,L]
 
+  # Sondaki eğik çizgi: /izmir/kuafor/ ile /izmir/kuafor aynı sayfadır. Arama motorları iki ayrı
+  # adres saymasın diye çizgili olan kalıcı olarak çizgisiz adrese yönlendirilir (gerçek klasörler hariç).
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^(.+)/$ /$1 [L,R=301]
+
   RewriteRule ^index\.html$ - [L]
 
   # SEO: derleme sırasında üretilen statik sayfalar (dist/_seo, bkz. seo/prerender.ts).

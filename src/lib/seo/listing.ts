@@ -19,6 +19,8 @@ export interface ListingBusiness extends SeoBusiness {
   services: SeoService[];
   working_hours?: SeoHours[];
   booking_count?: number | null;
+  /** The deposit the business asks for when booking online; 0 means none. */
+  deposit_value?: number | string | null;
 }
 
 /** The part of a category these helpers need: its id (to resolve `extra_category_ids`) and slug. */

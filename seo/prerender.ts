@@ -57,6 +57,7 @@ import { faqPage } from '../src/lib/seo/pages/faq';
 import { forBusinessPage } from '../src/lib/seo/pages/forBusiness';
 import { homeExtraBlocks, homeLead, homeSchemas, popularCategories, type HomeExtrasInput } from '../src/lib/seo/pages/home';
 import { buildLandingPage } from '../src/lib/seo/pages/landing';
+import { collageLinks, sectorItems } from '../src/lib/seo/pages/sectorBlocks';
 import { DEFAULT_CITY, cityCategoryPath, cityPath, pagesCityOf } from '../src/lib/seo/places';
 import { LISTING_SELECT, MAX_EMBEDDED_LISTING, PUBLIC_BUSINESS_FIELDS, PUBLIC_REVIEW_FIELDS } from '../src/lib/seo/queries';
 import { WHATSAPP_SUPPORT } from '../src/lib/contact';
@@ -266,7 +267,7 @@ function homeBody(input: HomeExtrasInput): string {
             <a href="/konum" class="mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm text-mist sm:hidden">${PIN(16, 'shrink-0 text-mist-2')}Yakınınızdaki işletmeler için konum seçin${ARROW(14)}</a>
             ${popular ? `<ul class="${H.popular}" aria-label="Çok arananlar">${popular}</ul>` : ''}
           </div>
-          <div class="${H.collage}" aria-hidden="true">${heroCollageHtml('tr')}</div>
+          <div class="${H.collage}" aria-hidden="true">${heroCollageHtml('tr', '/', collageLinks(sectorItems('tr', input.city, input.businesses, input.categories)))}</div>
         </section>
         ${renderBlocks(homeExtraBlocks(input))}
       </div>`);

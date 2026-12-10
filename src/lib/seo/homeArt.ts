@@ -17,8 +17,18 @@ const pick = (lang: SeoLang, tr: string, en: string) => (lang === 'en' ? en : tr
 const CHECK = (size: number, stroke: number) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>`;
 
-function collagePhoto(base: string, file: string, sector: SectorId, lang: SeoLang, shape: string, width: number, height: number): string {
-  return `<div class="relative" data-sector="${sector}"><img src="${base}${file}" alt="" width="${width}" height="${height}" loading="lazy" decoding="async" class="block w-full rounded-2xl object-cover ${shape}" /><span class="absolute bottom-3 left-3 inline-flex h-7 items-center gap-1.5 rounded-full bg-ink px-[11px] text-xs font-semibold leading-none text-white"><span class="h-[7px] w-[7px] shrink-0 rounded-full bg-sector"></span>${sectorById(sector).name[lang]}</span></div>`;
+/** Where each photograph leads: the same address as the sector's card further down the page. */
+export type CollageLinks = Partial<Record<SectorId, string>>;
+
+const escapeAttr = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+function collagePhoto(base: string, file: string, sector: SectorId, lang: SeoLang, shape: string, width: number, height: number, href?: string): string {
+  // The collage is hidden from screen readers and the keyboard: the sector cards below lead to the
+  // same pages. The link is there for the pointer, so a click on a photograph opens its sector.
+  const open = href
+    ? `<a href="${escapeAttr(href)}" tabindex="-1" data-collage-link="${sector}" class="relative block rounded-2xl transition-opacity hover:opacity-90" data-sector="${sector}">`
+    : `<div class="relative" data-sector="${sector}">`;
+  return `${open}<img src="${base}${file}" alt="" width="${width}" height="${height}" loading="lazy" decoding="async" class="block w-full rounded-2xl object-cover ${shape}" /><span class="absolute bottom-3 left-3 inline-flex h-7 items-center gap-1.5 rounded-full bg-ink px-[11px] text-xs font-semibold leading-none text-white"><span class="h-[7px] w-[7px] shrink-0 rounded-full bg-sector"></span>${sectorById(sector).name[lang]}</span>${href ? '</a>' : '</div>'}`;
 }
 
 /**
@@ -26,16 +36,16 @@ function collagePhoto(base: string, file: string, sector: SectorId, lang: SeoLan
  * "booking confirmed" card over the corner. `base` is the site root the photographs are
  * served from ("/" on the website, the app's own base inside the mobile app).
  */
-export function heroCollageHtml(lang: SeoLang, base = '/'): string {
+export function heroCollageHtml(lang: SeoLang, base = '/', links: CollageLinks = {}): string {
   return (
     `<div class="grid grid-cols-2 items-start gap-4">` +
     `<div class="flex flex-col gap-4">` +
-    collagePhoto(base, sectorPhoto('spor'), 'spor', lang, 'aspect-[14/17] object-[38%_50%]', 1200, 800) +
-    collagePhoto(base, sectorPhoto('egitim'), 'egitim', lang, 'aspect-[14/9]', 1200, 800) +
+    collagePhoto(base, sectorPhoto('spor'), 'spor', lang, 'aspect-[14/17] object-[38%_50%]', 1200, 800, links.spor) +
+    collagePhoto(base, sectorPhoto('egitim'), 'egitim', lang, 'aspect-[14/9]', 1200, 800, links.egitim) +
     `</div>` +
     `<div class="flex flex-col gap-4 pt-11">` +
-    collagePhoto(base, 'sector-hair-5.webp', 'guzellik', lang, 'aspect-[7/5]', 1600, 1000) +
-    collagePhoto(base, sectorPhoto('evcil'), 'evcil', lang, 'aspect-[7/8] object-[24%_50%]', 1200, 800) +
+    collagePhoto(base, 'sector-hair-5.webp', 'guzellik', lang, 'aspect-[7/5]', 1600, 1000, links.guzellik) +
+    collagePhoto(base, sectorPhoto('evcil'), 'evcil', lang, 'aspect-[7/8] object-[24%_50%]', 1200, 800, links.evcil) +
     `</div>` +
     `</div>` +
     `<div class="absolute right-4 top-1 flex items-center gap-3 rounded-2xl bg-coal py-3 pl-3 pr-4 shadow-float">` +

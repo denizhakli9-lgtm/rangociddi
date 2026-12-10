@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type MouseEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, MapPin, Search } from 'lucide-react';
 import { useBusinessSearch } from '@/lib/useDiscovery';
@@ -23,6 +23,7 @@ import { heroCollageHtml } from '@/lib/seo/homeArt';
 import { HOME_STYLES as H } from '@/lib/seo/homeStyles';
 import { homeMeta } from '@/lib/seo/meta';
 import { homeExtraBlocks, homeLead, homeSchemas, popularCategories } from '@/lib/seo/pages/home';
+import { collageLinks, sectorItems } from '@/lib/seo/pages/sectorBlocks';
 import { useSeo } from '@/lib/seo/useSeo';
 import { Blocks } from '@/components/seo/Blocks';
 
@@ -78,6 +79,20 @@ export default function Home() {
     [lang, categoriesQ.data, listingQ.data],
   );
   const blocks = useMemo(() => homeExtraBlocks(extrasInput), [extrasInput]);
+  // The photographs lead where the sector cards lead (an open sector's page, otherwise its part of /kategoriler).
+  const collageHtml = useMemo(
+    () => heroCollageHtml(lang, import.meta.env.BASE_URL, collageLinks(sectorItems(lang, extrasInput.city, extrasInput.businesses, extrasInput.categories))),
+    [lang, extrasInput],
+  );
+  // The collage is plain HTML: a click on one of its links is handed to the router, so the app does not reload.
+  const openCollageLink = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = (event.target as HTMLElement).closest<HTMLAnchorElement>('a[data-collage-link]');
+    const href = link?.getAttribute('href');
+    if (!href || !href.startsWith('/')) return;
+    event.preventDefault();
+    navigate(href);
+  };
   const sectorBlocks = useMemo(() => blocks.filter((block) => block.kind === 'sectors'), [blocks]);
   // The bookable businesses are listed by the live section below, with today's free times.
   const extras = useMemo(() => blocks.filter((block) => block.kind !== 'sectors' && block.kind !== 'businesses'), [blocks]);
@@ -127,7 +142,7 @@ export default function Home() {
           )}
         </div>
         {/* A fixed illustration built from constants (src/lib/seo/homeArt.ts); it carries no user data. */}
-        <div className={H.collage} aria-hidden="true" dangerouslySetInnerHTML={{ __html: heroCollageHtml(lang, import.meta.env.BASE_URL) }} />
+        <div className={H.collage} aria-hidden="true" onClick={openCollageLink} dangerouslySetInnerHTML={{ __html: collageHtml }} />
       </section>
 
       {profile?.role === 'customer' && (upcomingQ.loading ? <div className="skeleton h-[76px] !rounded-2xl" aria-label={tx('Yaklaşan randevu yükleniyor', 'Loading your upcoming booking')} /> : upcomingQ.error ? <ErrorState message={tx('Yaklaşan randevunuz şu anda yüklenemedi.', 'Your upcoming booking could not be loaded right now.')} onRetry={upcomingQ.reload} /> : upcoming && (

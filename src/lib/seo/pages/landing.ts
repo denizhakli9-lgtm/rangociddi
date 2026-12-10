@@ -118,6 +118,29 @@ function joinList(lang: SeoLang, parts: string[]): string {
   return `${parts.slice(0, -1).join(', ')} ${pick(lang, 've', 'and')} ${parts[parts.length - 1]}`;
 }
 
+/** The districts of the listed businesses, the ones with the most businesses first: "Buca", "Konak". */
+function areasOf(listed: ListingBusiness[]): string[] {
+  const counts = new Map<string, number>();
+  for (const b of listed) {
+    const name = b.district?.replace(/\s+/g, ' ').trim();
+    if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return [...counts.entries()].sort((a, z) => z[1] - a[1] || a[0].localeCompare(z[0], 'tr')).map(([name]) => name);
+}
+
+/** How many district names a sentence carries before it says "and other areas". */
+const MAX_AREAS = 5;
+
+/** "Buca, Karabağlar ve Konak’ta" / "in Buca, Karabağlar and Konak". */
+function areasPhrase(lang: SeoLang, areas: string[]): string {
+  if (areas.length > MAX_AREAS) {
+    const first = areas.slice(0, MAX_AREAS - 1).join(', ');
+    return pick(lang, `${first} ve diğer semtlerde`, `in ${first} and other areas`);
+  }
+  if (lang === 'en') return `in ${joinList(lang, areas)}`;
+  return joinList(lang, [...areas.slice(0, -1), locativeTr(areas[areas.length - 1])]);
+}
+
 interface Copy {
   eyebrow: string;
   h1: string;
@@ -141,11 +164,17 @@ function copyFor(input: LandingInput, kind: LandingKind, listed: ListingBusiness
     const name = category.name;
     const nameLower = lang === 'en' ? name.toLowerCase() : lowerTr(name);
     const who = providerOf(sectorById(categorySector(category)));
+    // A city-wide page also says where in the city the listed businesses are.
+    const areas = district ? [] : areasOf(listed);
+    const whoCap = `${who.tr.charAt(0).toLocaleUpperCase('tr-TR')}${who.tr.slice(1)}`;
+    const where = areas.length
+      ? pick(lang, ` ${whoCap}${n === 1 ? '' : 'ler'} ${areasPhrase(lang, areas)}.`, ` ${n === 1 ? 'It is' : 'They are'} ${areasPhrase(lang, areas)}.`)
+      : '';
     const lead = n
       ? pick(
           lang,
-          `${placeLoc} online randevu alabileceğiniz ${n} ${nameLower} ${who.trOf} var.${minText ? ` En düşük hizmet fiyatı ${minText}.` : ''} Hizmeti ve saati seçin, randevunuzu online oluşturun.`,
-          `${thereAre(n, who)} ${who.own ? `for ${nameLower}` : `offering ${nameLower} services`} in ${placeEn} that you can book online.${minText ? ` Prices start at ${minText}.` : ''} Pick a service and a time, and book online.`,
+          `${placeLoc} online randevu alabileceğiniz ${n} ${nameLower} ${who.trOf} var.${where}${minText ? ` En düşük hizmet fiyatı ${minText}.` : ''} Hizmeti ve saati seçin, randevunuzu online oluşturun.`,
+          `${thereAre(n, who)} ${who.own ? `for ${nameLower}` : `offering ${nameLower} services`} in ${placeEn} that you can book online.${where}${minText ? ` Prices start at ${minText}.` : ''} Pick a service and a time, and book online.`,
         )
       : pick(
           lang,
@@ -154,7 +183,9 @@ function copyFor(input: LandingInput, kind: LandingKind, listed: ListingBusiness
         );
     return {
       eyebrow,
-      h1: pick(lang, `${placeLoc} ${name}`, `${name} in ${placeEn}`),
+      // The heading is the phrase people search for ("İzmir Kuaför", "Karşıyaka Berber"). A lesson
+      // reads better with the place first ("İzmir’de Matematik").
+      h1: pick(lang, who.own ? `${placeLoc} ${name}` : `${place} ${name}`, `${name} in ${placeEn}`),
       title: pick(lang, `${place} ${name}: Online Randevu ve Fiyatlar | ${SITE_NAME}`, `${name} in ${placeEn}: Book Online | ${SITE_NAME}`),
       lead,
       description: clip(
@@ -392,6 +423,95 @@ function ownFaqItems(input: LandingInput, listed: ListingBusiness[]): FaqItem[] 
               ? `According to its opening hours, the business listed for ${nameLower} in ${place} is closed on Sundays. Current hours are on the business page.`
               : `According to their opening hours, the businesses listed for ${nameLower} in ${place} are closed on Sundays. Current hours are on the business page.`,
           ),
+    });
+  }
+
+  // Where in the city (a district page has only its own district to name).
+  const areas = district ? [] : areasOf(listed);
+  if (areas.length) {
+    items.push({
+      q: pick(lang, `${placeLoc} hangi semtlerde ${nameLower} var?`, `Which areas of ${place} have ${nameLower} businesses?`),
+      a: pick(
+        lang,
+        n === 1
+          ? `Rango’da listelenen ${nameLower} işletmesi ${areasPhrase(lang, areas)}. Yeni işletmeler eklendikçe bu sayfada listelenir.`
+          : `Rango’da listelenen ${n} ${nameLower} işletmesi ${areasPhrase(lang, areas)}. Yeni işletmeler eklendikçe bu sayfada listelenir.`,
+        n === 1
+          ? `The business listed for ${nameLower} on Rango is ${areasPhrase(lang, areas)}. New businesses appear on this page as they join.`
+          : `The ${n} businesses listed for ${nameLower} on Rango are ${areasPhrase(lang, areas)}. New businesses appear on this page as they join.`,
+      ),
+    });
+  }
+
+  // Opening and closing times, only when every listed business has published hours that end the same day.
+  const open = listed.flatMap((b) => (b.working_hours ?? []).filter((h) => !h.is_closed));
+  const clock = (time: string) => time.slice(0, 5);
+  if (listed.every((b) => (b.working_hours ?? []).length > 0) && open.length && open.every((h) => /^\d{2}:\d{2}/.test(h.open_time) && /^\d{2}:\d{2}/.test(h.close_time) && clock(h.close_time) > clock(h.open_time))) {
+    const earliest = open.map((h) => clock(h.open_time)).sort()[0];
+    const latest = open.map((h) => clock(h.close_time)).sort().pop()!;
+    items.push({
+      q: pick(lang, `${placeLoc} ${nameLower} işletmeleri kaçta açılıyor, kaça kadar açık?`, `What are the opening hours of ${nameLower} businesses in ${place}?`),
+      a: pick(
+        lang,
+        n === 1
+          ? `Rango’da listelenen ${nameLower} işletmesinin çalışma saatlerine göre en erken açılış ${earliest}, en geç kapanış ${latest}. Gün gün saatler işletmenin sayfasında yazar; randevu alırken yalnızca boş saatler gösterilir.`
+          : `Rango’da listelenen ${n} ${nameLower} işletmesinin çalışma saatlerine göre en erken açılış ${earliest}, en geç kapanış ${latest}. Gün gün saatler her işletmenin sayfasında yazar; randevu alırken yalnızca boş saatler gösterilir.`,
+        `According to the opening hours of the ${countLabel(lang, n)} listed for ${nameLower} on Rango, the earliest opening is ${earliest} and the latest closing is ${latest}. Each business page shows its hours day by day; only free times are offered when you book.`,
+      ),
+    });
+  }
+
+  // Deposit: each business sets its own (a value of 0 means none).
+  if (listed.every((b) => b.deposit_value !== undefined && b.deposit_value !== null && Number.isFinite(Number(b.deposit_value)))) {
+    const asking = listed.filter((b) => Number(b.deposit_value) > 0).length;
+    const shown = pick(
+      lang,
+      'Kapora tutarı, randevuyu onaylamadan önce özet adımında gösterilir ve hizmet bedelinden düşülür.',
+      'The deposit is shown in the summary step before you confirm and is deducted from the service price.',
+    );
+    items.push({
+      q: pick(lang, `${placeLoc} ${nameLower} randevusu için kapora ödenir mi?`, `Do ${nameLower} bookings in ${place} need a deposit?`),
+      a:
+        asking === 0
+          ? pick(
+              lang,
+              n === 1
+                ? `Rango’da listelenen ${nameLower} işletmesi online randevuda kapora istemiyor; ücreti işletmede ödersiniz.`
+                : `Rango’da listelenen ${n} ${nameLower} işletmesi online randevuda kapora istemiyor; ücreti işletmede ödersiniz.`,
+              `The ${countLabel(lang, n)} listed for ${nameLower} on Rango ${n === 1 ? 'does' : 'do'} not ask for a deposit; you pay at the business.`,
+            )
+          : asking === n
+            ? pick(
+                lang,
+                n === 1
+                  ? `Rango’da listelenen ${nameLower} işletmesi online randevuda kapora istiyor. ${shown}`
+                  : `Rango’da listelenen ${n} ${nameLower} işletmesi online randevuda kapora istiyor. ${shown}`,
+                `The ${countLabel(lang, n)} listed for ${nameLower} on Rango ${n === 1 ? 'asks' : 'ask'} for a deposit when you book online. ${shown}`,
+              )
+            : pick(
+                lang,
+                `İşletmeye göre değişir: Rango’da listelenen ${n} ${nameLower} işletmesinden ${asking} işletme kapora istiyor, ${n - asking} işletme istemiyor. ${shown}`,
+                `It depends on the business: of the ${n} businesses listed for ${nameLower} on Rango, ${asking} ask for a deposit and ${n - asking} do not. ${shown}`,
+              ),
+    });
+  }
+
+  // What the listed businesses offer. With several businesses only the services that more than one
+  // of them lists are named: a single long menu would otherwise speak for the whole category.
+  const rows = aggregateServicePrices(listed, 60);
+  const offered = (n > 1 ? rows.filter((row) => row.businesses > 1) : rows).slice(0, 6).map((row) => row.name);
+  if (offered.length >= 3) {
+    items.push({
+      q: pick(lang, `${placeLoc} ${nameLower} işletmelerinde hangi hizmetler var?`, `Which services do ${nameLower} businesses in ${place} offer?`),
+      a: pick(
+        lang,
+        n === 1
+          ? `Rango’da listelenen ${nameLower} işletmesinin hizmet listesinden bazıları: ${joinList(lang, offered)}. Hizmetlerin tamamı, süreleri ve fiyatları işletmenin sayfasında yer alır.`
+          : `Rango’da listelenen ${nameLower} işletmelerinden birden fazlasının sunduğu hizmetlerden bazıları: ${joinList(lang, offered)}. Hizmetlerin tamamı, süreleri ve fiyatları işletme sayfalarında yer alır.`,
+        n === 1
+          ? `Some of the services of the business listed for ${nameLower} on Rango: ${joinList(lang, offered)}. Every service, with its duration and price, is on the business page.`
+          : `Some of the services offered by more than one of the ${nameLower} businesses on Rango: ${joinList(lang, offered)}. Every service, with its duration and price, is on the business pages.`,
+      ),
     });
   }
   return items;

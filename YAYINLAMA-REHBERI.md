@@ -5,7 +5,9 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 ---
 
-## 81 il: her şehirden işletme kaydı, müşteriye şehir sorusu, şehre göre listeleme (12 Aralık 2026) – ⏳ YAYIN BEKLİYOR
+## 81 il: her şehirden işletme kaydı, müşteriye şehir sorusu, şehre göre listeleme (12 Aralık 2026) – ⏳ VERİTABANI YAYINDA, SİTE BEKLİYOR
+
+**Canlı yayın kaydı (12 Aralık 2026):** veritabanı değişikliği canlıya uygulandı (Supabase → Database → Migrations: `search_businesses_city`). Kontrol edildi: yalnızca 13 parametreli `search_businesses` (public ve private) kaldı, yetkiler eskisiyle aynı (anon, authenticated, service_role); `p_city = 'İzmir'` 28 işletme, `p_city = 'Antalya'` 0 işletme döndürüyor; eski uygulamaların 12 parametreli çağrısı 28 işletmeyi döndürüyor. Yeni site derlemesi canlı veritabanıyla denendi: istek `p_city` ile 200 dönüyor. Sıradaki adım: siteyi `main`'e birleştirmek (Hostinger yayınlar).
 
 İşletmeler Türkiye'nin 81 ilinden kayıt olabilir. Siteye ilk kez gelen müşteriye "Hangi şehirde yaşıyorsunuz?" diye sorulur; ana sayfa, arama ve kategoriler o şehrin işletmelerini listeler.
 

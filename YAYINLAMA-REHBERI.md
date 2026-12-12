@@ -826,7 +826,8 @@ Bu bölümdeki her şey kodda hazırdır ve site yayınlandığında (GitHub'da 
 
 - "İşletme" burada **gerçek ve randevu alınabilir** işletme demektir: sahibi olan, en az bir aktif hizmeti olan ve deneme listesinde olmayan. Eşikler `src/lib/seo/listing.ts` → `INDEX_THRESHOLDS` içindedir.
 - Eşiğin altındaki sayfalar çalışır ama `noindex` taşır ve sitemap'e girmez. Bir şehir/semt/kategori sayfasında hiç gerçek işletme yoksa, sayfa boş kalmasın diye örnek işletmeler "Örnek işletme" etiketiyle gösterilir.
-- **Deneme işletmeleri:** `src/lib/seo/config.ts` → `TEST_BUSINESS_SLUGS`. Şu an yalnızca `black-blade` var (PayTR testinde kullanılan, tohum verisinden gelen işletme). Bu listedeki işletmeler uygulamada görünmeye devam eder ama Google'a gerçek işletme olarak sunulmaz. Yeni bir deneme işletmesi açarsanız adresindeki `/i/<...>` kısmını bu listeye ekleyin; işletmeyi kaldırırsanız listeden silin.
+- **Deneme işletmeleri:** `src/lib/seo/config.ts` → `TEST_BUSINESS_SLUGS`: `black-blade` (PayTR testinde kullanılan, tohum verisinden gelen işletme) ve `rango-demo-kuafor` (App Store / Play incelemesi). Bu listedeki işletmeler Google'a gerçek işletme olarak sunulmaz ve 13 Aralık 2026'dan beri müşteri aramasında ve ana sayfada da listelenmez (adresleri açılmaya devam eder; "Rango Demo Kuaför" içinde "demo" geçen bir aramayla bulunur). Aynı liste veritabanındaki `search_businesses` fonksiyonunda da yazılıdır (`20261213090000_search_businesses_v2.sql`). Yeni bir deneme işletmesi açarsanız ya da birini kaldırırsanız iki listeyi birlikte güncelleyin.
+- **Örnek (sahipsiz) işletmeler:** 13 Aralık 2026'dan beri müşteri aramasında ve ana sayfada görünmez; yalnızca hiç gerçek işletmesi olmayan şehir/semt/kategori sayfalarında "Örnek işletme" etiketiyle gösterilir. Stok (Pexels) fotoğrafları da artık gösterilmez; yerlerine "Temsili görsel" etiketli sektör görseli çıkar.
 
 ### 7.2 Metinler nerede, nasıl değişir?
 

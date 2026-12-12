@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ExternalLink, ImagePlus, Save, X } from 'lucide-react';
+import { ChevronDown, ExternalLink, ImagePlus, Save, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { cityOrDefault } from '@/lib/cities';
 import { useAsync } from '@/lib/useAsync';
@@ -8,7 +8,8 @@ import { fetchBusinessContact, fetchCategories } from '@/lib/api';
 import { depositFor, formatTRY } from '@/lib/format';
 import { friendlyError } from '@/lib/errors';
 import { safeImageUrl } from '@/lib/safeUrl';
-import { placeholderCover, sectorChoiceSrc } from '@/lib/placeholderImages';
+import { businessOwnPhotos, placeholderCover, sectorChoiceSrc } from '@/lib/placeholderImages';
+import { SECTOR_CHOICE_PREFIX } from '@/lib/sectorCovers';
 import { PlaceholderTag } from '@/components/ui/PlaceholderTag';
 import { tr } from '@/i18n/tr';
 import { useToast } from '@/contexts/ToastContext';
@@ -84,6 +85,8 @@ export default function BusinessProfile() {
   );
   const [errors, setErrors] = useState<BasicsErrors>({});
   const [media, setMedia] = useState({ logo_url: business.logo_url, cover_url: business.cover_url, gallery: business.gallery ?? [] });
+  // The ready-made covers stay folded away unless one is already chosen: the business's own photo comes first.
+  const [stockPickerOpen] = useState(() => !!business.cover_url?.startsWith(SECTOR_CHOICE_PREFIX));
   const [policy, setPolicy] = useState({
     deposit_type: business.deposit_type,
     deposit_value: String(business.deposit_value),
@@ -169,9 +172,12 @@ export default function BusinessProfile() {
     reload();
   };
 
-  // Media URLs are writable through the REST API; only trusted storage/seed hosts are rendered.
+  // Media URLs are writable through the REST API; only files in our own storage bucket are rendered.
+  // The preview follows the customer rule: own cover, else the first own gallery photo, else a labelled
+  // ready-made photo of the business's sector.
   const coverSrc = safeImageUrl(media.cover_url);
-  // Until the owner uploads a cover, customers see a labelled photo from the business's sector.
+  const ownPhotos = businessOwnPhotos(media);
+  const previewSrc = ownPhotos[0] ?? null;
   const category = categories?.find((c) => c.id === basics.category_id);
   const sectorCover = sectorChoiceSrc(media.cover_url) ?? placeholderCover(business.id, category);
   const logoSrc = safeImageUrl(media.logo_url);
@@ -206,8 +212,8 @@ export default function BusinessProfile() {
           <p className="mb-5 text-xs text-mist-2">JPG, PNG veya WebP · en fazla 5 MB</p>
           <div className="relative mb-6 overflow-hidden rounded-2xl border border-line bg-ink/60">
             <div className="relative aspect-[16/6] w-full">
-              {coverSrc ? (
-                <img src={coverSrc} alt="Kapak" className="h-full w-full object-cover" />
+              {previewSrc ? (
+                <img src={previewSrc} alt="Kapak" className="h-full w-full object-cover" />
               ) : (
                 <>
                   <img src={sectorCover} alt="" className="h-full w-full object-cover" />
@@ -224,17 +230,41 @@ export default function BusinessProfile() {
               <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={async (e) => { const url = await upload(e.target.files?.[0], 'logo'); if (url) setMedia((m) => ({ ...m, logo_url: url })); e.target.value = ''; }} />
             </label>
           </div>
-          {!coverSrc && (
+          {previewSrc && !coverSrc && (
+            <p className="-mt-3 mb-5 text-xs leading-relaxed text-mist-2">
+              {isAgent
+                ? 'Kapak fotoğrafı olmadığı için galerideki ilk fotoğraf kapak olarak gösteriliyor.'
+                : 'Kapak fotoğrafı yüklemediğiniz için galerinizdeki ilk fotoğraf kapak olarak gösteriliyor.'}
+            </p>
+          )}
+          {!previewSrc && (
             <div className="-mt-2 mb-5 rounded-xl border border-line bg-gold-500/5 p-4">
-              <p className="mb-3 text-xs leading-relaxed text-mist">
+              <p className="text-xs leading-relaxed text-mist">
                 {isAgent
-                  ? 'İşletmenin kendi kapak fotoğrafı yüklenene kadar sektöre özel hazır görsellerden biri gösterilir. Uygun olanı seçip kaydedin ya da “Kapak değiştir” ile salonun kendi fotoğrafını yükleyin.'
-                  : 'Kendi kapak fotoğrafınızı yükleyene kadar sektörünüze özel hazır görsellerden biri gösterilir. Beğendiğinizi seçip kaydedin; “Kapak değiştir” ile dilediğiniz zaman işletmenizin kendi fotoğrafını yükleyebilirsiniz.'}
+                  ? 'İşletmenin henüz kendi fotoğrafı yok. Müşteriler işletme sayfasında sektöre uygun hazır bir görseli “Temsili görsel” etiketiyle görür. Mümkünse işletmenin gerçek bir fotoğrafını çekip “Kapak değiştir” ile yükleyin.'
+                  : 'Henüz kendi fotoğrafınız yok. Müşteriler sayfanızda sektörünüze uygun hazır bir görseli “Temsili görsel” etiketiyle görür. “Kapak değiştir” ile işletmenizin gerçek bir fotoğrafını yükleyin ya da aşağıdaki galeriye ekleyin.'}
               </p>
-              <SectorCoverPicker category={category} value={media.cover_url} onChange={(v) => setMedia((m) => ({ ...m, cover_url: v }))} />
+              <details className="group mt-3" open={stockPickerOpen}>
+                <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-gold-300 hover:text-gold-200">
+                  Şimdilik hazır bir görsel seç
+                  <ChevronDown className="h-3.5 w-3.5 transition group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <div className="mt-3">
+                  <SectorCoverPicker category={category} value={media.cover_url} onChange={(v) => setMedia((m) => ({ ...m, cover_url: v }))} />
+                </div>
+              </details>
             </div>
           )}
-          <p className="mb-3 text-xs font-medium tracking-wide text-mist">Galeri ({media.gallery.length}/{MAX_GALLERY})</p>
+          <p className={`${isAgent ? 'mb-3' : 'mb-1'} text-xs font-medium tracking-wide text-mist`}>Galeri ({media.gallery.length}/{MAX_GALLERY})</p>
+          {!isAgent && (
+            <p className="mb-3 text-xs leading-relaxed text-mist-2">
+              İşletmenizin iç mekânından ve ekibinizden fotoğraflar ekleyin. Yaptığınız işler için{' '}
+              <Link to="/isletme/calismalar" className="font-medium text-gold-300 underline-offset-2 hover:underline">
+                Çalışmalarımız
+              </Link>{' '}
+              sayfasını kullanın.
+            </p>
+          )}
           <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
             {media.gallery.map((url) => {
               const src = safeImageUrl(url);

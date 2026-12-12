@@ -49,6 +49,87 @@ export function commonStaff(employees: Employee[], serviceIds: string[]): Employ
   return employees.filter((e) => serviceIds.every((id) => e.employee_services?.some((es) => es.service_id === id)));
 }
 
+/** A cheaper package for what is in the cart ("Saç Kesimi + Sakal Kesimi ₺900 → Saç ve Sakal Tıraşı ₺700"). */
+export interface PackageOffer {
+  pkg: Service;
+  /** The services the package includes, in the package's order. */
+  items: Service[];
+  /** What leaves the cart (never the package itself): the services it replaces, or duplicates of what it already includes. */
+  removes: Service[];
+  /** The cart after accepting, in the same order: the package takes the place of the first service it replaces. */
+  nextIds: string[];
+  /** True when the package is already in the cart and one of its services was added too. */
+  inCart: boolean;
+  /** Campaign prices: of the replaced services (with the package itself when inCart), of the package, and the difference. */
+  before: number;
+  after: number;
+  save: number;
+  durationBefore: number;
+  durationAfter: number;
+}
+
+const itemsOf = (s: Service): string[] => s.package_items ?? [];
+/** The plain services a cart line stands for: a package's items, or the service itself. */
+const unitsOf = (s: Service): string[] => (itemsOf(s).length ? itemsOf(s) : [s.id]);
+
+/**
+ * The best package offer for a cart of 2+ services, or null. A package (a service with 2+ package_items)
+ * is offered when the cart holds every one of its services (directly or through a smaller package),
+ * each of them is an active service of the page that is not a package itself, one specialist can do the
+ * package with the rest of the cart, and it costs less than what it replaces at today's campaign prices.
+ * The largest saving wins, then the package replacing more services. Money is added up in kuruş.
+ */
+export function packageOffer(
+  cartIds: string[],
+  services: Service[],
+  prices: Map<string, ServicePrice>,
+  employees: Employee[],
+  dismissed: ReadonlySet<string> = new Set(),
+): PackageOffer | null {
+  if (cartIds.length < 2) return null;
+  const byId = new Map(services.filter((s) => s.is_active !== false).map((s) => [s.id, s]));
+  const cart = cartIds.flatMap((id) => byId.get(id) ?? []);
+  let best: PackageOffer | null = null;
+  let bestSave = 0;
+  let bestCount = 0;
+  for (const pkg of byId.values()) {
+    const ids = itemsOf(pkg);
+    if (ids.length < 2 || dismissed.has(pkg.id)) continue;
+    const items = ids.flatMap((id) => byId.get(id) ?? []);
+    // An item that is missing, inactive or a package itself: the package is never offered.
+    if (items.length !== ids.length || items.some((s) => itemsOf(s).length)) continue;
+    const inPkg = new Set(ids);
+    const replaced = cart.filter((c) => unitsOf(c).every((u) => inPkg.has(u)));
+    // The cart lacks something the package has, or there is nothing to merge.
+    if (replaced.length < 2 || new Set(replaced.flatMap(unitsOf)).size !== inPkg.size) continue;
+    const first = cartIds.indexOf(replaced[0].id);
+    const rest = cartIds.filter((id) => !replaced.some((r) => r.id === id));
+    const nextIds = [...rest.slice(0, first), pkg.id, ...rest.slice(first)];
+    // Nobody does the package together with the rest of the cart: the specialist step would refuse it.
+    if (!commonStaff(employees, nextIds).length) continue;
+    const beforeK = replaced.reduce((t, r) => t + toKurus(priceOf(r, prices).final), 0);
+    const afterK = toKurus(priceOf(pkg, prices).final);
+    const saveK = beforeK - afterK;
+    if (saveK <= 0) continue;
+    if (best && (saveK < bestSave || (saveK === bestSave && replaced.length <= bestCount))) continue;
+    bestSave = saveK;
+    bestCount = replaced.length;
+    best = {
+      pkg,
+      items,
+      removes: replaced.filter((r) => r.id !== pkg.id),
+      nextIds,
+      inCart: cartIds.includes(pkg.id),
+      before: beforeK / 100,
+      after: afterK / 100,
+      save: saveK / 100,
+      durationBefore: replaced.reduce((t, r) => t + r.duration_minutes, 0),
+      durationAfter: pkg.duration_minutes,
+    };
+  }
+  return best;
+}
+
 /**
  * Why a service cannot join the cart, or null when it can. Only checked against a cart that already has
  * something in it; a first service is always selectable, as it was before carts.

@@ -88,6 +88,22 @@ export const BLOCK_STYLES = {
   sectorMore: 'hidden sm:mx-2 sm:mt-auto sm:inline-flex sm:items-center sm:gap-1.5 sm:pt-3 sm:text-[13px] sm:font-bold sm:text-sector',
   sectorNote: 'mt-0.5 block text-[11px] leading-[14px] text-mist-2 sm:mx-2 sm:mt-auto sm:pt-3',
   sectorNoteLabel: 'sm:inline-flex sm:h-6 sm:items-center sm:rounded-full sm:bg-ink sm:px-2.5 sm:text-xs sm:font-semibold sm:text-sector-sub',
+  // Ana sayfanın ince görünümü (`soonLabel`): açık sektörler, kartla aynı işaretlemeyle, yatay ve
+  // renkli satırlardır (telefonda küçük görsel ve kısa ad); açılmayanlar altta tek satırda anılır:
+  // "Yakında: ● Sağlık ● Spor ve Hareket ● Evcil Hayvan" (telefonda kısa adlarla).
+  sectorSlimGrid: 'mt-5 grid grid-cols-2 gap-2 sm:mt-6 sm:gap-3 lg:grid-cols-[repeat(auto-fit,minmax(300px,1fr))] lg:gap-4',
+  sectorSlimCard: 'group grid h-full grid-cols-[48px_minmax(0,1fr)] items-center gap-x-3 rounded-2xl bg-sector-tint p-2 pr-3 sm:grid-cols-[64px_minmax(0,1fr)_auto] sm:grid-rows-[auto_auto] sm:gap-x-3.5 sm:py-2.5 sm:pl-2.5 sm:pr-4',
+  sectorSlimMedia: 'block w-full sm:row-span-2',
+  sectorSlimImage: 'block aspect-square w-full rounded-xl object-cover',
+  sectorSlimName: 'block truncate text-[15px] font-bold leading-5 tracking-[-0.01em] text-sector sm:self-end sm:text-base sm:leading-[21px]',
+  sectorSlimText: 'hidden sm:col-start-2 sm:row-start-2 sm:block sm:self-start sm:truncate sm:pt-0.5 sm:text-[13px] sm:leading-[18px] sm:text-sector-sub',
+  sectorSlimMore: 'hidden sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:inline-flex sm:items-center sm:gap-1.5 sm:text-[13px] sm:font-bold sm:text-sector',
+  sectorSoonLine: 'mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm leading-5 text-mist sm:mt-4',
+  sectorSoonLabel: 'font-semibold text-white',
+  sectorSoonItem: 'inline-flex items-center gap-1.5',
+  sectorSoonDot: 'h-2 w-2 shrink-0 rounded-full bg-sector',
+  sectorSoonShort: 'sm:hidden',
+  sectorSoonFull: 'hidden sm:inline',
   sectorRowGrid: 'mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4',
   sectorRow: 'group flex h-full items-center gap-3.5 rounded-2xl bg-sector-tint py-2.5 pl-2.5 pr-4',
   sectorRowImage: 'h-16 w-16 shrink-0 rounded-xl object-cover',
@@ -143,6 +159,14 @@ export const BLOCK_STYLES = {
   notice: 'text-[15px] leading-relaxed text-mist',
   noticeLink: 'ml-1 font-semibold text-white underline underline-offset-4',
 } as const;
+
+/** The classes of a sector card: the full card, or the slim one of the home page (the markup is the same). */
+export function sectorCardStyles(slim: boolean) {
+  const S = BLOCK_STYLES;
+  return slim
+    ? { grid: S.sectorSlimGrid, card: S.sectorSlimCard, media: S.sectorSlimMedia, image: S.sectorSlimImage, name: S.sectorSlimName, text: S.sectorSlimText, more: S.sectorSlimMore }
+    : { grid: S.sectorGrid, card: S.sectorCard, media: S.sectorMedia, image: S.sectorImage, name: S.sectorName, text: S.sectorText, more: S.sectorMore };
+}
 
 /** The star drawn before a rating and the arrow after "Keşfet": the same marks in the app and in the static pages. */
 export const STAR_PATH = 'M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.6L12 17.4 6.1 20.7l1.3-6.6L2.5 9.5l6.6-.8Z';

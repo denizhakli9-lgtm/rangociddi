@@ -253,8 +253,9 @@ export default function Payment() {
       setSaleAccepted(false);
       setPriceUpdated(true);
     }
+    // gallery: the summary card's cover follows the card rule (own cover, then the first gallery photo).
     const [{ data: appt, error: err }, settings] = await Promise.all([
-      supabase.from('appointments').select('*, businesses(id, name, slug, cover_url, address, district, city, latitude, longitude, cancellation_hours, auto_confirm, categories(name, slug, sector))').eq('id', id).maybeSingle(),
+      supabase.from('appointments').select('*, businesses(id, name, slug, cover_url, gallery, address, district, city, latitude, longitude, cancellation_hours, auto_confirm, categories(name, slug, sector))').eq('id', id).maybeSingle(),
       fetchSettings(),
     ]);
     if (err) throw err;

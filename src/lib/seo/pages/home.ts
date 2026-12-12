@@ -104,6 +104,8 @@ export function homeExtraBlocks(input: HomeExtrasInput): Block[] {
       kind: 'sectors',
       id: HOME_SECTORS_ID,
       title: pick(lang, 'Hangi sektörde randevu arıyorsunuz?', 'Which kind of appointment are you looking for?'),
+      // The sectors that are not open yet are only named on one line under the open ones.
+      soonLabel: pick(lang, 'Yakında', 'Coming soon'),
       items: sectorItems(lang, city, businesses, categories),
     },
   ];

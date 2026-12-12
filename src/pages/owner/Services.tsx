@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ArrowDown, ArrowUp, Clock, FolderInput, FolderPlus, Pencil, Plus, Scissors, Search, Trash2, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAsync } from '@/lib/useAsync';
-import { depositFor, formatDuration, formatTRY } from '@/lib/format';
+import { depositFor, formatDuration, formatTRY, toKurus } from '@/lib/format';
 import { friendlyError } from '@/lib/errors';
 import {
   MAX_ASSIGN,
@@ -22,6 +22,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ui/Feedback';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { ServicePicker } from '@/components/campaigns/CampaignPickers';
 import type { Service, ServiceCategory } from '@/lib/types';
 import { editsOnBehalf, useOwnerBusiness } from './OwnerContext';
 import { parseTrNumber } from './number';
@@ -36,9 +37,40 @@ interface Draft {
   is_active: boolean;
   /** '' = no category. */
   category_id: string;
+  /** Services this package includes, as saved; [] = a normal service. */
+  package_items: string[];
+  /** Opened from the "Paket mi?" link: contents guessed from the name, shown pre-ticked but not saved yet. */
+  suggested?: string[];
 }
 
-const EMPTY: Draft = { name: '', description: '', price: '', duration_minutes: '45', is_active: true, category_id: '' };
+const EMPTY: Draft = { name: '', description: '', price: '', duration_minutes: '45', is_active: true, category_id: '', package_items: [] };
+
+/** A package includes 2–6 services (services_package_items_check, 20261213100000_service_packages.sql). */
+const PACKAGE_MIN = 2;
+const PACKAGE_MAX = 6;
+
+const isPackage = (s: Pick<Service, 'package_items'>) => !!s.package_items?.length;
+
+/** What a package can include: the other services that are not packages themselves (packages are one level deep). */
+const packageCandidates = (services: Service[], selfId?: string) => services.filter((c) => c.id !== selfId && !isPackage(c));
+
+/** The same contents in any order. */
+const sameItems = (a: string[], b: string[]) => [...a].sort().join(',') === [...b].sort().join(',');
+
+/** “Saç ve Sakal Tıraşı” paketinin / “A”, “B” paketlerinin */
+const packagesOf = (list: Service[]) => `${list.map((p) => `“${p.name}”`).join(', ')} ${list.length > 1 ? 'paketlerinin' : 'paketinin'}`;
+
+/** A name that reads like a package: "Saç + Sakal", "Kesim & Fön", "Saç ve Sakal", "Bakım paketi". */
+const PACKAGE_LIKE = /[+&,]|\sve\s|paket/i;
+
+/**
+ * A guess for the "Paket mi?" link, only ever shown pre-ticked for the owner to check: the services
+ * named exactly like a part of the name ("Saç Kesimi + Sakal Kesimi", "Kesim ve Fön").
+ */
+function suggestedItems(name: string, candidates: Service[]): string[] {
+  const parts = new Set(name.split(/[+&,/]|\s+ve\s+/i).map(foldSearch).filter(Boolean));
+  return candidates.filter((c) => parts.has(foldSearch(c.name))).map((c) => c.id).slice(0, PACKAGE_MAX);
+}
 
 /** Filter values besides a category id: every service, or only the uncategorised ones. */
 const ALL = 'all';
@@ -79,6 +111,13 @@ export default function Services() {
   const categories = useMemo(() => data?.categories ?? [], [data]);
   const hasCategories = categories.length > 0;
   const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+  const serviceById = useMemo(() => new Map(services.map((s) => [s.id, s])), [services]);
+  /** The packages each service is part of. */
+  const packagesWith = useMemo(() => {
+    const out = new Map<string, Service[]>();
+    for (const p of services) for (const id of p.package_items ?? []) out.set(id, [...(out.get(id) ?? []), p]);
+    return out;
+  }, [services]);
 
   // A filter or a move target that no longer exists (deleted, possibly by someone else) falls back.
   useEffect(() => {
@@ -143,6 +182,9 @@ export default function Services() {
     toast(s.is_active ? 'Hizmet randevuya kapatıldı.' : 'Hizmet tekrar yayında.', 'success');
     afterChange();
   };
+
+  /** The packages that include the service about to be deleted. */
+  const removingFrom = (removing && packagesWith.get(removing.id)) || [];
 
   const remove = async () => {
     if (!removing) return;
@@ -213,55 +255,74 @@ export default function Services() {
     setFilter(ALL);
   };
 
-  const card = (s: Service) => (
-    <div key={s.id} className={`card flex flex-col gap-4 p-5 transition hover:border-white/30 ${s.is_active ? '' : 'opacity-60'} ${selected.has(s.id) ? 'border-gold-500/50' : ''}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
-          {hasCategories && (
-            <label className="-m-2 flex shrink-0 cursor-pointer p-2">
-              <input type="checkbox" checked={selected.has(s.id)} onChange={() => toggleSelected(s.id)} className="mt-0.5 h-4 w-4 accent-[#D4AF37]" aria-label={`${s.name} seç`} />
-            </label>
-          )}
-          <div className="min-w-0">
-            <p className="font-medium text-white">{s.name}</p>
-            {s.description && <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-mist-2">{s.description}</p>}
+  const draftOf = (s: Service): Draft => {
+    const candidates = new Set(packageCandidates(services, s.id).map((c) => c.id));
+    return {
+      id: s.id,
+      name: s.name,
+      description: s.description,
+      price: String(s.price),
+      duration_minutes: String(s.duration_minutes),
+      is_active: s.is_active,
+      category_id: s.category_id && categoryById.has(s.category_id) ? s.category_id : '',
+      // Contents deleted meanwhile (or made packages themselves) are left out; the owner picks again.
+      package_items: (s.package_items ?? []).filter((id) => candidates.has(id)),
+    };
+  };
+
+  const card = (s: Service) => {
+    const items = s.package_items ?? [];
+    const contents = items.flatMap((id) => serviceById.get(id) ?? []);
+    // The site only suggests a package whose every service can be booked on its own.
+    const broken = contents.length < items.length || contents.some((c) => !c.is_active || isPackage(c));
+    const candidates = items.length || packagesWith.has(s.id) || !PACKAGE_LIKE.test(s.name) ? [] : packageCandidates(services, s.id);
+    return (
+      <div key={s.id} className={`card flex flex-col gap-4 p-5 transition hover:border-white/30 ${s.is_active ? '' : 'opacity-60'} ${selected.has(s.id) ? 'border-gold-500/50' : ''}`}>
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-3">
+            {hasCategories && (
+              <label className="-m-2 flex shrink-0 cursor-pointer p-2">
+                <input type="checkbox" checked={selected.has(s.id)} onChange={() => toggleSelected(s.id)} className="mt-0.5 h-4 w-4 accent-[#D4AF37]" aria-label={`${s.name} seç`} />
+              </label>
+            )}
+            <div className="min-w-0">
+              <p className="font-medium text-white">{s.name}</p>
+              {s.description && <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-mist-2">{s.description}</p>}
+              {contents.length > 0 && <p className="mt-1 text-xs leading-relaxed text-mist">İçerik: {contents.map((c) => c.name).join(' + ')}</p>}
+              {items.length > 0 && broken && <p className="mt-1 text-xs leading-relaxed text-warning-300">İçeriğinde pasif ya da silinmiş hizmet var; paket müşterilere önerilmez.</p>}
+              {candidates.length >= PACKAGE_MIN && (
+                <button
+                  type="button"
+                  className="mt-1.5 text-xs font-medium text-gold-300 underline underline-offset-2 hover:text-gold-200"
+                  onClick={() => setDraft({ ...draftOf(s), suggested: suggestedItems(s.name, candidates) })}
+                >
+                  Paket mi? İçeriğini seçin
+                </button>
+              )}
+            </div>
           </div>
+          <p className="shrink-0 text-base font-semibold text-gold-300">{formatTRY(s.price)}</p>
         </div>
-        <p className="shrink-0 text-base font-semibold text-gold-300">{formatTRY(s.price)}</p>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-mist-2">
+          <span className="inline-flex items-center gap-1">
+            <Clock className="h-3 w-3" /> {formatDuration(s.duration_minutes)}
+          </span>
+          <span>· Kapora {formatTRY(depositFor(Number(s.price), business.deposit_type, Number(business.deposit_value)))}</span>
+          {items.length > 0 && <Badge tone="gold">Paket</Badge>}
+          {!s.is_active && <Badge>Pasif</Badge>}
+        </div>
+        <div className="flex gap-2 border-t border-line-soft pt-3">
+          <Button size="sm" variant="dark" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => setDraft(draftOf(s))}>
+            Düzenle
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => toggleActive(s)}>
+            {s.is_active ? 'Pasif yap' : 'Aktif yap'}
+          </Button>
+          <Button size="sm" variant="ghost" className="ml-auto text-error-300" icon={<Trash2 className="h-3.5 w-3.5" />} onClick={() => setRemoving(s)} aria-label="Sil" />
+        </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2 text-xs text-mist-2">
-        <span className="inline-flex items-center gap-1">
-          <Clock className="h-3 w-3" /> {formatDuration(s.duration_minutes)}
-        </span>
-        <span>· Kapora {formatTRY(depositFor(Number(s.price), business.deposit_type, Number(business.deposit_value)))}</span>
-        {!s.is_active && <Badge>Pasif</Badge>}
-      </div>
-      <div className="flex gap-2 border-t border-line-soft pt-3">
-        <Button
-          size="sm"
-          variant="dark"
-          icon={<Pencil className="h-3.5 w-3.5" />}
-          onClick={() =>
-            setDraft({
-              id: s.id,
-              name: s.name,
-              description: s.description,
-              price: String(s.price),
-              duration_minutes: String(s.duration_minutes),
-              is_active: s.is_active,
-              category_id: s.category_id && categoryById.has(s.category_id) ? s.category_id : '',
-            })
-          }
-        >
-          Düzenle
-        </Button>
-        <Button size="sm" variant="ghost" onClick={() => toggleActive(s)}>
-          {s.is_active ? 'Pasif yap' : 'Aktif yap'}
-        </Button>
-        <Button size="sm" variant="ghost" className="ml-auto text-error-300" icon={<Trash2 className="h-3.5 w-3.5" />} onClick={() => setRemoving(s)} aria-label="Sil" />
-      </div>
-    </div>
-  );
+    );
+  };
 
   const grid = (list: Service[]) => <div className="grid gap-3 md:grid-cols-2">{list.map(card)}</div>;
 
@@ -428,6 +489,7 @@ export default function Services() {
           draft={draft}
           businessId={business.id}
           categories={categories}
+          services={services}
           sortOrder={services.length}
           onClose={() => setDraft(null)}
           onSaved={() => {
@@ -467,6 +529,12 @@ export default function Services() {
         }
       >
         <p className="text-sm leading-relaxed text-mist">Geçmiş randevu kayıtları korunur. Hizmeti yalnızca geçici olarak kapatmak istiyorsanız “Pasif yap” seçeneğini kullanın.</p>
+        {removingFrom.length > 0 && (
+          // The package keeps its contents (no clean-up in the database); the site just stops suggesting it.
+          <p className="mt-3 text-sm leading-relaxed text-warning-300">
+            Bu hizmet {packagesOf(removingFrom)} içeriğindedir; silinirse {removingFrom.length > 1 ? 'paketler' : 'paket'} müşterilere önerilmez.
+          </p>
+        )}
       </Modal>
 
       <Modal
@@ -559,6 +627,7 @@ function ServiceModal({
   draft,
   businessId,
   categories,
+  services,
   sortOrder,
   onClose,
   onSaved,
@@ -566,16 +635,27 @@ function ServiceModal({
   draft: Draft;
   businessId: string;
   categories: ServiceCategory[];
+  /** Every service of the business, for the package contents. */
+  services: Service[];
   sortOrder: number;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const { actor } = useOwnerBusiness();
   const { toast } = useToast();
-  const [form, setForm] = useState<Draft>(draft);
+  const [form, setForm] = useState<Draft>(() => (draft.suggested ? { ...draft, package_items: draft.suggested } : draft));
   const [errors, setErrors] = useState<Partial<Record<keyof Draft, string>>>({});
   const [saving, setSaving] = useState(false);
   const parsedPrice = parseTrNumber(form.price);
+
+  const [asPackage, setAsPackage] = useState(draft.package_items.length > 0 || !!draft.suggested);
+  const candidates = useMemo(() => packageCandidates(services, form.id), [services, form.id]);
+  // In menu order, so the contents read the same as the menu.
+  const picked = candidates.filter((c) => form.package_items.includes(c.id));
+  // A service inside another package cannot be a package itself (packages are one level deep).
+  const containedIn = asPackage ? [] : services.filter((p) => p.id !== form.id && !!form.id && p.package_items?.includes(form.id));
+  const separateK = picked.reduce((sum, c) => sum + toKurus(c.price), 0);
+  const packageK = parsedPrice != null && parsedPrice > 0 ? toKurus(parsedPrice) : null;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -585,16 +665,25 @@ function ServiceModal({
     if (form.name.trim().length < 2) v.name = 'Hizmet adı en az 2 karakter olmalıdır.';
     if (!(price > 0 && price <= 1000000)) v.price = 'Geçerli bir fiyat girin.';
     if (!(Number.isInteger(duration) && duration >= 5 && duration <= 600)) v.duration_minutes = '5 ile 600 dakika arasında bir süre girin.';
+    if (asPackage && (picked.length < PACKAGE_MIN || picked.length > PACKAGE_MAX)) v.package_items = `Paket için en az ${PACKAGE_MIN}, en fazla ${PACKAGE_MAX} hizmet seçin.`;
     setErrors(v);
     if (Object.keys(v).length) return;
-    const payload = { name: form.name.trim(), description: form.description.trim(), price, duration_minutes: duration, is_active: form.is_active };
+    const items = asPackage ? picked.map((c) => c.id) : [];
+    const payload = {
+      name: form.name.trim(),
+      description: form.description.trim(),
+      price,
+      duration_minutes: duration,
+      is_active: form.is_active,
+      // Only written for a package (or a former one): a plain service keeps the column's '{}' default.
+      ...(items.length || draft.package_items.length ? { package_items: items } : {}),
+    };
     // A field agent or admin sends only what they changed, so the owner's newer edits (e.g. switching the
     // service off) are not overwritten by values loaded when the form opened.
     const original = { name: draft.name.trim(), description: draft.description.trim(), price: parseTrNumber(draft.price), duration_minutes: Number(draft.duration_minutes), is_active: draft.is_active };
-    const changes =
-      editsOnBehalf(actor) && form.id
-        ? Object.fromEntries(Object.entries(payload).filter(([k, val]) => val !== original[k as keyof typeof original]))
-        : payload;
+    const changed = ([k, val]: [string, unknown]) =>
+      k === 'package_items' ? !sameItems(items, draft.package_items) : val !== original[k as keyof typeof original];
+    const changes = editsOnBehalf(actor) && form.id ? Object.fromEntries(Object.entries(payload).filter(changed)) : payload;
     const fieldsChanged = Object.keys(changes).length > 0;
     const categoryChanged = form.category_id !== draft.category_id;
     if (form.id && !fieldsChanged && !categoryChanged) {
@@ -669,6 +758,42 @@ function ServiceModal({
             </Select>
           </div>
         )}
+        <div className="sm:col-span-2">
+          <fieldset disabled={containedIn.length > 0} className={`min-w-0 ${containedIn.length ? 'opacity-60' : ''}`}>
+            <Toggle
+              checked={asPackage}
+              onChange={setAsPackage}
+              label="Bu hizmet bir paket"
+              description={
+                containedIn.length
+                  ? `Bu hizmet ${packagesOf(containedIn)} içinde olduğu için paket yapılamaz.`
+                  : 'Paketin içerdiği hizmetleri seçin. Müşteri bu hizmetleri ayrı ayrı sepete eklediğinde, paket daha uygunsa ona otomatik önerilir.'
+              }
+            />
+          </fieldset>
+          {asPackage && (
+            <div className="mt-3 space-y-2">
+              <ServicePicker
+                services={candidates}
+                categories={categories}
+                value={form.package_items}
+                onChange={(ids) => {
+                  setForm({ ...form, package_items: ids });
+                  setErrors((e) => ({ ...e, package_items: undefined }));
+                }}
+                error={errors.package_items}
+              />
+              {picked.length >= PACKAGE_MIN && packageK != null && (
+                <p className={`text-xs leading-relaxed ${packageK < separateK ? 'text-success-300' : 'text-warning-300'}`} role="status">
+                  {packageK < separateK
+                    ? `Ayrı ayrı toplam: ${formatTRY(separateK / 100)} · Paket fiyatı: ${formatTRY(packageK / 100)} · Müşteri ${formatTRY((separateK - packageK) / 100)} kazanır.`
+                    : `Paket fiyatı içerdiği hizmetlerin toplamından (${formatTRY(separateK / 100)}) düşük değil; müşterilere öneri gösterilmez.`}
+                </p>
+              )}
+              <p className="text-xs leading-relaxed text-mist-2">Paketi yapan uzmanları Çalışanlar sayfasında seçmeyi unutmayın.</p>
+            </div>
+          )}
+        </div>
         <Input
           label="Fiyat (₺, KDV dahil)"
           inputMode="decimal"

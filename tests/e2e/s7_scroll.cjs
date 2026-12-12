@@ -34,6 +34,9 @@ async function run(browser, name, options) {
   const state = { user: null, db: { businesses: [], categories: CATEGORIES, notifications: [] }, rpc: { search_businesses: () => [] } };
   await installMocks(page, state);
 
+  // The first-visit city question (CityPrompt) would cover the page under a phone user agent; this
+  // scenario is about scroll positions, so the question counts as already answered with "later".
+  await page.addInitScript(() => { try { sessionStorage.setItem('rango.cityPromptDismissed', '1'); } catch { /* ignore */ } });
   // Every frame that is painted is recorded: the page must never be shown at a wrong place in between.
   await page.addInitScript(() => {
     window.__frames = [];

@@ -16,7 +16,8 @@ mkdir -p "$DIR/shots"
 (cd "$ROOT" && VITE_SUPABASE_URL=https://mock.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_dummykey123 \
   npx vite --port $PORT --strictPort >"$DIR/shots/vite.log" 2>&1) &
 VITE_PID=$!
-trap 'pkill -P $VITE_PID 2>/dev/null; kill $VITE_PID 2>/dev/null' EXIT
+# The vite process is a grandchild (subshell → npx → node): also free the port, so no server is left behind.
+trap 'pkill -P $VITE_PID 2>/dev/null; kill $VITE_PID 2>/dev/null; fuser -k $PORT/tcp >/dev/null 2>&1' EXIT
 for _ in $(seq 1 60); do curl -s -o /dev/null "http://localhost:$PORT/" && break; sleep 1; done
 
 # Playwright genel (global) kuruluysa da bulunsun.

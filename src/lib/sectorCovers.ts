@@ -98,9 +98,10 @@ export function placeholderFile(key: string, category: CategoryRef): string {
 /**
  * Image URLs stored in the database (covers, galleries, staff avatars) can be written through
  * the REST API, so they are only rendered when they point at public objects in our own
- * `business-media` storage bucket or at the Pexels seed images. Anything else (tracking pixels,
- * other hosts, other Supabase endpoints such as /rest or /functions, non-https) returns null and
- * the caller shows its placeholder instead.
+ * `business-media` storage bucket, i.e. files the business uploaded itself. Anything else (the
+ * Pexels stock photos of the seed data, tracking pixels, other hosts, other Supabase endpoints such
+ * as /rest or /functions, non-https) returns null and the caller shows its placeholder instead, a
+ * sector cover labelled "Temsili görsel". So a rendered DB image is always the business's own photo.
  */
 function parseUrl(raw: unknown): URL | null {
   if (typeof raw !== 'string' || !raw) return null;
@@ -114,7 +115,6 @@ function parseUrl(raw: unknown): URL | null {
 export function safeImageUrlFor(url: string | null | undefined, supabaseUrl: string | undefined, allowHttp = false): string | null {
   const u = parseUrl(url?.trim());
   if (!u || u.username || u.password) return null;
-  if (u.protocol === 'https:' && u.host === 'images.pexels.com') return u.href;
   const supabase = parseUrl(supabaseUrl);
   // WHATWG URL parsing normalises '..' and '%2e%2e' segments, so an href prefix check cannot be
   // escaped into another API path.
@@ -131,30 +131,35 @@ export interface CoverChoice {
   placeholder: boolean;
 }
 
-/** The cover a business shows: its own photo when it has a safe one, otherwise a sector cover. */
+/** The business's own photos (files in our storage bucket), cover first then gallery, without duplicates. */
+export function ownPhotos(
+  b: { cover_url?: string | null; gallery?: (string | null)[] | null },
+  supabaseUrl: string | undefined,
+  allowHttp = false,
+): string[] {
+  const out: string[] = [];
+  for (const url of [b.cover_url, ...(b.gallery ?? [])]) {
+    const own = safeImageUrlFor(url, supabaseUrl, allowHttp);
+    if (own && !out.includes(own)) out.push(own);
+  }
+  return out;
+}
+
+/**
+ * The cover a business shows: its own cover photo or, failing that, its first own gallery photo; a
+ * sector cover (picked or automatic) when it has no photo of its own. Cards, static listing pages and
+ * the business page all follow this one rule, so a real photo always beats a ready-made one.
+ */
 export function coverChoice(
-  b: { id?: string; slug?: string; cover_url?: string | null; categories?: CategoryRef },
+  b: { id?: string; slug?: string; cover_url?: string | null; gallery?: (string | null)[] | null; categories?: CategoryRef },
   supabaseUrl: string | undefined,
   allowHttp = false,
 ): CoverChoice {
-  const own = safeImageUrlFor(b.cover_url, supabaseUrl, allowHttp);
+  const [own] = ownPhotos(b, supabaseUrl, allowHttp);
   if (own) return { src: own, placeholder: false };
   const picked = sectorChoiceKey(b.cover_url);
   return { src: picked ? sectorFileName(picked) : placeholderFile(b.id ?? b.slug ?? '', b.categories), placeholder: true };
 }
 
-/**
- * The first photo on a business's own page: its cover or, failing that, the first gallery
- * photo; a sector cover when it has no photo of its own.
- */
-export function leadPhoto(
-  b: { id?: string; slug?: string; cover_url?: string | null; gallery?: (string | null)[] | null; categories?: CategoryRef },
-  supabaseUrl: string | undefined,
-  allowHttp = false,
-): CoverChoice {
-  for (const url of [b.cover_url, ...(b.gallery ?? [])]) {
-    const own = safeImageUrlFor(url, supabaseUrl, allowHttp);
-    if (own) return { src: own, placeholder: false };
-  }
-  return coverChoice(b, supabaseUrl, allowHttp);
-}
+/** The first photo on a business's own page; the same rule as coverChoice. */
+export const leadPhoto = coverChoice;

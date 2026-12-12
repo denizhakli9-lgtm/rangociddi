@@ -97,6 +97,11 @@ export interface Service {
   sort_order: number;
   /** Business-defined service category (20261207100000). Undefined before that migration; null = uncategorised. */
   category_id?: string | null;
+  /**
+   * The services this package covers (20261213100000): 2–6 non-package services of the same business.
+   * Empty or undefined (older data, prerendered seed) = a normal service.
+   */
+  package_items?: string[] | null;
 }
 
 /** A business's own service heading (not the platform business category). */

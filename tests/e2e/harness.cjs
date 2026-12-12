@@ -1,5 +1,6 @@
 // Mock Supabase backend for Playwright: REST (PostgREST-ish filters), RPC, auth, edge functions.
-const BASE = 'http://localhost:5199';
+// E2E_PORT lets two runs share a machine (run_all.sh sets it; default 5199).
+const BASE = `http://localhost:${process.env.E2E_PORT || 5199}`;
 const SUPA = 'https://mock.supabase.co';
 const STORAGE_KEY = 'sb-mock-auth-token';
 

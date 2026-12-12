@@ -8,7 +8,8 @@
 set -u
 DIR=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$DIR/../.." && pwd)
-PORT=5199
+PORT=${E2E_PORT:-5199}
+export E2E_PORT=$PORT
 mkdir -p "$DIR/shots"
 
 # Geliştirme sunucusu: sahte Supabase adresi ve anahtarı ile (gerçek projeye istek gitmez).

@@ -58,9 +58,14 @@ export function ServiceMenu({ services, categories, prices, business, disabled, 
   );
   const q = foldSearch(query);
   const results = q ? index.filter((r) => r.key.includes(q)) : [];
-  // What a package includes, by name (only services on this page).
+  // What a package includes, by name (only services on this page). When one of them is switched off or
+  // deleted the line is left out rather than shown incomplete (it would understate what the price buys).
   const names = useMemo(() => new Map(services.map((s) => [s.id, s.name])), [services]);
-  const includes = (s: Service) => (s.package_items ?? []).flatMap((id) => names.get(id) ?? []);
+  const includes = (s: Service) => {
+    const ids = s.package_items ?? [];
+    const found = ids.flatMap((id) => names.get(id) ?? []);
+    return found.length === ids.length ? found : [];
+  };
 
   const jump = (id: string) => {
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;

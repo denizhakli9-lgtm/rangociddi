@@ -263,6 +263,29 @@ async function packageOffAndPlainSave(browser) {
 }
 
 /** An admin (like a field agent) sends only what changed; the same contents in another order are no change. */
+async function orphanPackage(browser) {
+  // Every service of the package was deleted: it is still a package in the database. The editor starts with
+  // the toggle on, and switching it off saves an empty list (the package can be cleared).
+  const { state, writes } = ownerState();
+  const base = state.db.services;
+  state.db.services = () => base().map((x) => (x.id === PKG ? { ...x, package_items: [id(98), id(99)] } : x));
+  const { context, page, errors } = await open(browser, state);
+  await page.goto(`${BASE}/isletme/hizmetler`);
+  const card = serviceCard(page, 'Saç ve Sakal Tıraşı');
+  await card.getByText('İçeriğinde pasif ya da silinmiş hizmet var; paket müşterilere önerilmez.').waitFor();
+  await card.getByRole('button', { name: 'Düzenle' }).click();
+  const dialog = page.getByRole('dialog');
+  const toggle = dialog.getByRole('switch', { name: /^Bu hizmet bir paket/ });
+  assert.equal(await toggle.getAttribute('aria-checked'), 'true', 'still a package: the toggle starts on');
+  await toggle.click();
+  await dialog.getByRole('button', { name: 'Kaydet' }).click();
+  await page.getByText('Hizmet güncellendi.').waitFor();
+  assert.deepEqual(writes.at(-1).body.package_items, [], 'switching it off clears the package');
+  assert.deepEqual(errors, [], 'no page errors');
+  await context.close();
+  log('package with deleted contents can be cleared ok');
+}
+
 async function adminSendsOnlyChanges(browser) {
   const { state, writes } = ownerState();
   const admin = { id: '22222222-2222-4222-8222-2222222222ad', email: 'admin@example.com' };
@@ -433,6 +456,7 @@ async function profilePhotos(browser, device, name) {
   try {
     await packageEditor(browser);
     await packageOffAndPlainSave(browser);
+    await orphanPackage(browser);
     await adminSendsOnlyChanges(browser);
     await packageEditorPhone(browser);
     await overview(browser, desktop, 'masaustu');

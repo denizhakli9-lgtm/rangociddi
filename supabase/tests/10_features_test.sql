@@ -737,6 +737,66 @@ SELECT t.err($$SELECT * FROM private.business_first_slot('00000000-0000-0000-000
 RESET ROLE;
 SELECT t.ok((SELECT count(*) FROM pg_proc WHERE proname = 'first_free_slots') = 2, 'first_free_slots: public ve private');
 
+-- Uzmanlara göre: kısa hizmetleri yapan uzman izinliyken işletme "dolu" sayılmaz; aranan hizmetin uzmanı
+-- yoksa başka bir hizmetin saati onun yerine gösterilmez.
+INSERT INTO auth.users (id, email, raw_user_meta_data, raw_app_meta_data, email_confirmed_at) VALUES
+ ('00000000-0000-0000-0000-0000000000a8', 'owner8@example.com', '{"account_type":"business","full_name":"Uzman Salon Sahibi"}', '{"provider":"email"}', now());
+INSERT INTO businesses (id, owner_id, category_id, name, slug, status, city)
+SELECT '00000000-0000-0000-0000-0000000000b8', '00000000-0000-0000-0000-0000000000a8', c.id, 'Uzman Salon', 'uzman-salon', 'approved', 'Testili2'
+FROM categories c WHERE c.slug = 'berber';
+INSERT INTO working_hours (business_id, weekday, open_time, close_time)
+SELECT '00000000-0000-0000-0000-0000000000b8', d, '09:00', '18:00' FROM generate_series(1,7) d;
+INSERT INTO employees (id, business_id, full_name) VALUES
+ ('00000000-0000-0000-0000-0000000000e8', '00000000-0000-0000-0000-0000000000b8', 'Kaş Uzmanı'),
+ ('00000000-0000-0000-0000-0000000000e9', '00000000-0000-0000-0000-0000000000b8', 'Saç Uzmanı');
+INSERT INTO services (id, business_id, name, price, duration_minutes, sort_order) VALUES
+ ('00000000-0000-0000-0000-00000000d801', '00000000-0000-0000-0000-0000000000b8', 'Kaş Alımı', 150, 15, 0),
+ ('00000000-0000-0000-0000-00000000d802', '00000000-0000-0000-0000-0000000000b8', 'Bıyık Alımı', 100, 10, 1),
+ ('00000000-0000-0000-0000-00000000d803', '00000000-0000-0000-0000-0000000000b8', 'Saç Kesimi', 500, 30, 2),
+ ('00000000-0000-0000-0000-00000000d804', '00000000-0000-0000-0000-0000000000b8', 'Erkek Saç Kesimi', 550, 30, 3);
+INSERT INTO employee_services (employee_id, service_id)
+SELECT v.e::uuid, v.s::uuid FROM (VALUES
+ ('00000000-0000-0000-0000-0000000000e8', '00000000-0000-0000-0000-00000000d801'), ('00000000-0000-0000-0000-0000000000e8', '00000000-0000-0000-0000-00000000d802'),
+ ('00000000-0000-0000-0000-0000000000e9', '00000000-0000-0000-0000-00000000d803')) v(e, s);
+-- Kaş uzmanı o gün izinli (uzmana özel kapalı zaman).
+INSERT INTO time_slots (business_id, employee_id, starts_at, ends_at) VALUES
+ ('00000000-0000-0000-0000-0000000000b8', '00000000-0000-0000-0000-0000000000e8',
+  (:'d3'::date + time '00:00') AT TIME ZONE 'Europe/Istanbul', (:'d3'::date + 1 + time '00:00') AT TIME ZONE 'Europe/Istanbul');
+SET ROLE anon;
+SELECT t.ok((SELECT slot_start = ((:'d3'::date + time '09:00') AT TIME ZONE 'Europe/Istanbul') AND service_name = 'Saç Kesimi'
+  FROM first_free_slots(ARRAY['00000000-0000-0000-0000-0000000000b8']::uuid[], :'d3', 1)),
+  'kısa hizmetlerin uzmanı izinliyken diğer uzmanın ilk boş saati gelir');
+SELECT t.ok((SELECT count(*) FROM search_businesses(p_city := 'Testili2', p_free_from := :'d3')) = 1, 'tarih filtresi: bir uzmanı boş olan işletme listelenir');
+SELECT t.ok((SELECT slot_start IS NULL AND slots IS NULL AND service_name = 'Erkek Saç Kesimi'
+  FROM first_free_slots(ARRAY['00000000-0000-0000-0000-0000000000b8']::uuid[], :'d3', 7, NULL, NULL, ARRAY['00000000-0000-0000-0000-00000000d804']::uuid[])),
+  'uzmanı olmayan aranan hizmet: başka hizmetin saati gösterilmez, boş saat yok döner');
+SELECT t.ok((SELECT count(*) FROM search_businesses(p_city := 'Testili2', p_query := 'erkek saç kesimi', p_free_from := :'d3', p_free_to := :'d3'::date + 1)) = 0,
+  'tarih filtresi: aranan hizmet randevuya kapalıysa işletme çıkmaz');
+SELECT t.ok((SELECT business->>'match_service' = 'Erkek Saç Kesimi' FROM search_businesses(p_city := 'Testili2', p_query := 'erkek saç kesimi')),
+  'tarih filtresi olmadan aranan hizmet yine eşleşir (fiyatı görünür)');
+RESET ROLE;
+-- today_open: "Bugün dolu" yalnızca bugün hâlâ bir randevu başlatılabilecekken söylenir.
+SELECT (now() AT TIME ZONE 'Europe/Istanbul')::time < time '20:00' AS early,
+       (now() AT TIME ZONE 'Europe/Istanbul')::time < time '23:00' AS before23 \gset
+UPDATE working_hours SET open_time = '00:00', close_time = ((now() AT TIME ZONE 'Europe/Istanbul') + interval '3 hours')::time, is_closed = false
+WHERE business_id = '00000000-0000-0000-0000-0000000000b8' AND weekday = extract(isodow FROM (now() AT TIME ZONE 'Europe/Istanbul')::date)::int AND :'early';
+SET ROLE anon;
+SELECT t.ok(NOT :'early' OR (SELECT today_open FROM first_free_slots(ARRAY['00000000-0000-0000-0000-0000000000b8']::uuid[])),
+  'today_open: kapanışa 3 saat varken bugün randevu başlatılabilir');
+RESET ROLE;
+UPDATE working_hours SET open_time = '00:00', close_time = ((now() AT TIME ZONE 'Europe/Istanbul') + interval '30 minutes')::time, is_closed = false
+WHERE business_id = '00000000-0000-0000-0000-0000000000b8' AND weekday = extract(isodow FROM (now() AT TIME ZONE 'Europe/Istanbul')::date)::int AND :'before23';
+SET ROLE anon;
+SELECT t.ok(NOT :'before23' OR (SELECT NOT today_open AND (slot_start IS NULL OR slot_start::date >= (now() AT TIME ZONE 'Europe/Istanbul')::date)
+  FROM first_free_slots(ARRAY['00000000-0000-0000-0000-0000000000b8']::uuid[])),
+  'today_open: kapanışa en erken rezervasyon süresinden az kaldıysa bugün sayılmaz (dolu değil, geç)');
+RESET ROLE;
+UPDATE working_hours SET is_closed = true
+WHERE business_id = '00000000-0000-0000-0000-0000000000b8' AND weekday = extract(isodow FROM (now() AT TIME ZONE 'Europe/Istanbul')::date)::int;
+SET ROLE anon;
+SELECT t.ok((SELECT NOT today_open FROM first_free_slots(ARRAY['00000000-0000-0000-0000-0000000000b8']::uuid[])), 'today_open: kapalı günde false');
+RESET ROLE;
+
 -- ---------------------------------------------------------------- paket hizmetler
 SELECT t.login('00000000-0000-0000-0000-0000000000a3'); SET ROLE authenticated;
 UPDATE services SET package_items = ARRAY['00000000-0000-0000-0000-00000000d301', '00000000-0000-0000-0000-00000000d302']::uuid[] WHERE id = '00000000-0000-0000-0000-00000000d303';

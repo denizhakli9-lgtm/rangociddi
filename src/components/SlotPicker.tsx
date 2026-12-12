@@ -50,8 +50,27 @@ export function SlotPicker({ serviceId, employeeId, hours, days = 30, excludeApp
   /** The request whose slots the look-ahead already loaded, so changing to that day does not load it again. */
   const loaded = useRef<string | null>(null);
   const strip = useRef<HTMLDivElement>(null);
+  /** The services and specialist the shown day was worked out for. */
+  const who = useRef(`${servicesKey}|${employeeId}`);
 
   useEffect(() => {
+    // Other services or another specialist (e.g. in the reschedule window): a day the look-ahead chose,
+    // and its note, were about the previous choice, so it looks again from the day it started from.
+    // A day the visitor clicked stays.
+    const choice = `${servicesKey}|${employeeId}`;
+    if (who.current !== choice) {
+      who.current = choice;
+      if (movedFrom || weekFull) {
+        lookAhead.current = true;
+        setMovedFrom(null);
+        setWeekFull(false);
+        if (movedFrom && movedFrom !== date) {
+          loaded.current = null;
+          setDate(movedFrom);
+          return;
+        }
+      }
+    }
     const request = (day: string) => `${servicesKey}|${employeeId}|${excludeAppointment ?? ''}|${day}`;
     if (loaded.current === request(date)) {
       loaded.current = null;

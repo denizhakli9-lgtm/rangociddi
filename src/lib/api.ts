@@ -201,6 +201,12 @@ export interface FirstSlot {
   serviceName: string;
   price: number;
   duration: number;
+  /**
+   * Whether a booking could still start today if nothing were taken (working hours, the platform's
+   * earliest-booking time, the service's length). Only then does "fully booked today" make sense;
+   * undefined when the database does not say.
+   */
+  todayOpen?: boolean;
 }
 
 /**
@@ -224,6 +230,7 @@ export async function fetchFirstSlots(businessIds: string[], opts: { window?: Sl
   if (error) throw error;
   for (const r of (Array.isArray(data) ? data : []) as {
     business_id: string; slot_start: string | null; slots: string[] | null; service_id: string; service_name: string; price: number | string; duration_minutes: number;
+    today_open?: boolean | null;
   }[]) {
     out.set(r.business_id, {
       slotStart: r.slot_start,
@@ -232,6 +239,7 @@ export async function fetchFirstSlots(businessIds: string[], opts: { window?: Sl
       serviceName: r.service_name,
       price: Number(r.price),
       duration: Number(r.duration_minutes),
+      todayOpen: typeof r.today_open === 'boolean' ? r.today_open : undefined,
     });
   }
   return out;

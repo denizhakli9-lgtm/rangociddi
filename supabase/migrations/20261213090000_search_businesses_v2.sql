@@ -30,7 +30,8 @@
 
   3. private.business_first_slot + public.first_free_slots: bir işletmenin (en çok 50 işletme, 7 gün)
      ilk boş randevu saati. Saatler get_available_slots'tan gelir, yani create_appointment'ın kabul
-     edeceği saatlerdir. Aranan hizmet verilirse o hizmete, verilmezse en kısa 2 hizmete bakılır.
+     edeceği saatlerdir. Aranan hizmet verilirse yalnızca o hizmete bakılır (randevuya kapalıysa "boş saat
+     yok" döner, başka hizmetin saati gösterilmez); verilmezse her aktif uzmanın en kısa hizmetine (en çok 6).
      Boş saat yoksa slot_start NULL döner ("randevu alınabilir ama bu aralıkta dolu").
 
   Fiyatlar liste fiyatıdır (services.price), min_price ve ana sayfadaki "bugün" fiyatı gibi.
@@ -80,25 +81,44 @@ BEGIN
     RETURN;
   END IF;
 
-  -- Bakılacak hizmetler: verilen hizmet (bu işletmenin, aktif ve en az bir aktif uzmanı olan),
-  -- yoksa en kısa 2 hizmet. Örnek (sahipsiz) ya da onaylanmamış işletme için hiçbiri.
+  -- Bakılacak hizmetler: verilen hizmet (bu işletmenin, aktif ve en az bir aktif uzmanı olan).
+  -- Örnek (sahipsiz) ya da onaylanmamış işletme için hiçbiri.
   SELECT ARRAY[s.id] INTO v_probe
   FROM public.services s JOIN public.businesses b ON b.id = s.business_id
   WHERE s.id = p_service AND s.business_id = p_business AND s.is_active
     AND b.status = 'approved' AND b.owner_id IS NOT NULL
     AND EXISTS (SELECT 1 FROM public.employee_services es JOIN public.employees e ON e.id = es.employee_id
                 WHERE es.service_id = s.id AND e.is_active);
+  -- Aranan hizmet bu işletmenin ama şu an randevuya kapalı (pasif ya da uzmanı yok): başka bir hizmetin
+  -- saati onun yerine gösterilmez, "bu aralıkta boş saat yok" döner.
+  IF v_probe IS NULL AND p_service IS NOT NULL AND EXISTS (
+       SELECT 1 FROM public.services s JOIN public.businesses b ON b.id = s.business_id
+       WHERE s.id = p_service AND s.business_id = p_business
+         AND b.status = 'approved' AND b.owner_id IS NOT NULL) THEN
+    slot_start := NULL;
+    slots := NULL;
+    service_id := p_service;
+    RETURN NEXT;
+    RETURN;
+  END IF;
+  -- Hizmet verilmediyse: her aktif uzmanın en kısa aktif hizmeti (en çok 6). Böylece kısa hizmetleri
+  -- yapan tek uzman dolu ya da izinliyken işletme "dolu" sayılmaz; diğer uzmanların saatleri de bakılır.
   IF v_probe IS NULL THEN
-    SELECT array_agg(x.id ORDER BY x.duration_minutes, x.sort_order, x.id) INTO v_probe
+    SELECT (array_agg(x.sid ORDER BY x.duration_minutes, x.sort_order, x.sid))[1:6] INTO v_probe
     FROM (
-      SELECT s.id, s.duration_minutes, s.sort_order
-      FROM public.services s JOIN public.businesses b ON b.id = s.business_id
-      WHERE s.business_id = p_business AND s.is_active
-        AND b.status = 'approved' AND b.owner_id IS NOT NULL
-        AND EXISTS (SELECT 1 FROM public.employee_services es JOIN public.employees e ON e.id = es.employee_id
-                    WHERE es.service_id = s.id AND e.is_active)
-      ORDER BY s.duration_minutes, s.sort_order, s.id
-      LIMIT 2
+      SELECT DISTINCT ON (y.sid) y.sid, y.duration_minutes, y.sort_order
+      FROM (
+        SELECT DISTINCT ON (e.id) s.id AS sid, s.duration_minutes, s.sort_order
+        FROM public.employees e
+        JOIN public.employee_services es ON es.employee_id = e.id
+        JOIN public.services s ON s.id = es.service_id
+        JOIN public.businesses b ON b.id = s.business_id
+        WHERE e.business_id = p_business AND e.is_active
+          AND s.business_id = p_business AND s.is_active
+          AND b.status = 'approved' AND b.owner_id IS NOT NULL
+        ORDER BY e.id, s.duration_minutes, s.sort_order, s.id
+      ) y
+      ORDER BY y.sid
     ) x;
   END IF;
   IF v_probe IS NULL THEN
@@ -141,14 +161,20 @@ $$;
 REVOKE ALL ON FUNCTION private.business_first_slot(uuid, date, date, time, time, uuid) FROM PUBLIC, anon, authenticated;
 
 -- ---------------------------------------------------------------- 3b. işletme listesi için ilk boş saatler
-CREATE OR REPLACE FUNCTION private.first_free_slots(
+-- today_open: randevular hiç sayılmasa bugün hâlâ bir randevu başlatılabilir miydi (çalışma saati, en erken
+-- rezervasyon süresi, hizmetin süresi ve saat aralığı). Kart "Bugün dolu" demeden önce buna bakar: akşam
+-- kapanışa az kala ya da kapalı günde boş saat yoksa işletme dolu değildir, sadece bugün için geç kalınmıştır.
+-- Dönüş tipi değiştiği için önceki sürüm (varsa) silinir.
+DROP FUNCTION IF EXISTS public.first_free_slots(uuid[], date, integer, time, time, uuid[]);
+DROP FUNCTION IF EXISTS private.first_free_slots(uuid[], date, integer, time, time, uuid[]);
+CREATE FUNCTION private.first_free_slots(
   p_businesses uuid[],
   p_from date DEFAULT NULL,
   p_days integer DEFAULT 7,
   p_time_from time DEFAULT NULL,
   p_time_to time DEFAULT NULL,
   p_services uuid[] DEFAULT NULL)
-RETURNS TABLE(business_id uuid, slot_start timestamptz, slots timestamptz[], service_id uuid, service_name text, price numeric, duration_minutes integer)
+RETURNS TABLE(business_id uuid, slot_start timestamptz, slots timestamptz[], service_id uuid, service_name text, price numeric, duration_minutes integer, today_open boolean)
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path TO ''
 AS $$
@@ -156,28 +182,49 @@ AS $$
     SELECT DISTINCT u.id FROM unnest(p_businesses[1:50]) u(id) WHERE u.id IS NOT NULL
   ),
   win AS (
-    SELECT greatest(coalesce(p_from, t.today), t.today) AS d0, least(greatest(coalesce(p_days, 7), 1), 7) AS n
+    SELECT t.today, greatest(coalesce(p_from, t.today), t.today) AS d0, least(greatest(coalesce(p_days, 7), 1), 7) AS n
     FROM (SELECT (now() AT TIME ZONE 'Europe/Istanbul')::date AS today) t
   )
-  SELECT i.id, f.slot_start, f.slots, f.service_id, s.name, s.price, s.duration_minutes
+  SELECT i.id, f.slot_start, f.slots, f.service_id, s.name, s.price, s.duration_minutes, coalesce(td.ok, false)
   FROM ids i
   CROSS JOIN win
-  CROSS JOIN LATERAL private.business_first_slot(
-    i.id, win.d0, win.d0 + win.n - 1, p_time_from, p_time_to,
-    (SELECT ps.id FROM public.services ps WHERE ps.business_id = i.id AND ps.id = ANY (coalesce(p_services, '{}'::uuid[])) LIMIT 1)) f
-  JOIN public.services s ON s.id = f.service_id;
+  LEFT JOIN LATERAL (
+    SELECT ps.id FROM public.services ps WHERE ps.business_id = i.id AND ps.id = ANY (coalesce(p_services, '{}'::uuid[])) LIMIT 1
+  ) pref ON true
+  CROSS JOIN LATERAL private.business_first_slot(i.id, win.d0, win.d0 + win.n - 1, p_time_from, p_time_to, pref.id) f
+  JOIN public.services s ON s.id = f.service_id
+  LEFT JOIN LATERAL (
+    -- Bugünün son başlangıç saati (get_available_slots ile aynı adımlar: açılıştan itibaren saat aralığı
+    -- kadar, hizmet kapanıştan önce bitmeli) şu an + en erken rezervasyon süresinden sonra mı?
+    SELECT ((win.today + make_interval(mins => o.m + ((c.m - d.m - o.m) / st.step) * st.step)) AT TIME ZONE 'Europe/Istanbul')
+             >= now() + make_interval(mins => ps.min_lead_minutes) AS ok
+    FROM public.working_hours w
+    CROSS JOIN public.platform_settings ps
+    CROSS JOIN LATERAL (SELECT greatest(coalesce(ps.slot_interval_minutes, 30), 1) AS step) st
+    CROSS JOIN LATERAL (SELECT (extract(epoch FROM w.open_time) / 60)::int AS m) o
+    CROSS JOIN LATERAL (SELECT (extract(epoch FROM w.close_time) / 60)::int AS m) c
+    CROSS JOIN LATERAL (
+      SELECT CASE WHEN pref.id IS NOT NULL THEN s.duration_minutes ELSE (
+        SELECT min(sv.duration_minutes) FROM public.services sv
+        WHERE sv.business_id = i.id AND sv.is_active
+          AND EXISTS (SELECT 1 FROM public.employee_services es JOIN public.employees e ON e.id = es.employee_id
+                      WHERE es.service_id = sv.id AND e.is_active)) END AS m
+    ) d
+    WHERE ps.id = 1 AND w.business_id = i.id AND w.weekday = extract(isodow FROM win.today)::int
+      AND NOT w.is_closed AND d.m IS NOT NULL AND c.m - d.m >= o.m
+  ) td ON true;
 $$;
 REVOKE ALL ON FUNCTION private.first_free_slots(uuid[], date, integer, time, time, uuid[]) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION private.first_free_slots(uuid[], date, integer, time, time, uuid[]) TO anon, authenticated, service_role;
 
-CREATE OR REPLACE FUNCTION public.first_free_slots(
+CREATE FUNCTION public.first_free_slots(
   p_businesses uuid[],
   p_from date DEFAULT NULL,
   p_days integer DEFAULT 7,
   p_time_from time DEFAULT NULL,
   p_time_to time DEFAULT NULL,
   p_services uuid[] DEFAULT NULL)
-RETURNS TABLE(business_id uuid, slot_start timestamptz, slots timestamptz[], service_id uuid, service_name text, price numeric, duration_minutes integer)
+RETURNS TABLE(business_id uuid, slot_start timestamptz, slots timestamptz[], service_id uuid, service_name text, price numeric, duration_minutes integer, today_open boolean)
 LANGUAGE sql STABLE
 SET search_path TO ''
 AS $$ SELECT * FROM private.first_free_slots(p_businesses, p_from, p_days, p_time_from, p_time_to, p_services); $$;

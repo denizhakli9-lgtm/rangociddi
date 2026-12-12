@@ -37,13 +37,15 @@ interface Draft {
   is_active: boolean;
   /** '' = no category. */
   category_id: string;
-  /** Services this package includes, as saved; [] = a normal service. */
+  /** Services this package includes that can still be picked; [] = a normal service (or none left). */
   package_items: string[];
+  /** The contents exactly as saved (deleted ones included), to know whether the column must be written. */
+  saved_items: string[];
   /** Opened from the "Paket mi?" link: contents guessed from the name, shown pre-ticked but not saved yet. */
   suggested?: string[];
 }
 
-const EMPTY: Draft = { name: '', description: '', price: '', duration_minutes: '45', is_active: true, category_id: '', package_items: [] };
+const EMPTY: Draft = { name: '', description: '', price: '', duration_minutes: '45', is_active: true, category_id: '', package_items: [], saved_items: [] };
 
 /** A package includes 2–6 services (services_package_items_check, 20261213100000_service_packages.sql). */
 const PACKAGE_MIN = 2;
@@ -267,6 +269,7 @@ export default function Services() {
       category_id: s.category_id && categoryById.has(s.category_id) ? s.category_id : '',
       // Contents deleted meanwhile (or made packages themselves) are left out; the owner picks again.
       package_items: (s.package_items ?? []).filter((id) => candidates.has(id)),
+      saved_items: s.package_items ?? [],
     };
   };
 
@@ -648,7 +651,9 @@ function ServiceModal({
   const [saving, setSaving] = useState(false);
   const parsedPrice = parseTrNumber(form.price);
 
-  const [asPackage, setAsPackage] = useState(draft.package_items.length > 0 || !!draft.suggested);
+  // Still a package in the database (even if all its contents were deleted): the toggle starts on, so the
+  // owner sees it and can pick new contents or switch it off (which saves an empty list).
+  const [asPackage, setAsPackage] = useState(draft.saved_items.length > 0 || !!draft.suggested);
   const candidates = useMemo(() => packageCandidates(services, form.id), [services, form.id]);
   // In menu order, so the contents read the same as the menu.
   const picked = candidates.filter((c) => form.package_items.includes(c.id));
@@ -676,13 +681,13 @@ function ServiceModal({
       duration_minutes: duration,
       is_active: form.is_active,
       // Only written for a package (or a former one): a plain service keeps the column's '{}' default.
-      ...(items.length || draft.package_items.length ? { package_items: items } : {}),
+      ...(items.length || draft.saved_items.length ? { package_items: items } : {}),
     };
     // A field agent or admin sends only what they changed, so the owner's newer edits (e.g. switching the
     // service off) are not overwritten by values loaded when the form opened.
     const original = { name: draft.name.trim(), description: draft.description.trim(), price: parseTrNumber(draft.price), duration_minutes: Number(draft.duration_minutes), is_active: draft.is_active };
     const changed = ([k, val]: [string, unknown]) =>
-      k === 'package_items' ? !sameItems(items, draft.package_items) : val !== original[k as keyof typeof original];
+      k === 'package_items' ? !sameItems(items, draft.saved_items) : val !== original[k as keyof typeof original];
     const changes = editsOnBehalf(actor) && form.id ? Object.fromEntries(Object.entries(payload).filter(changed)) : payload;
     const fieldsChanged = Object.keys(changes).length > 0;
     const categoryChanged = form.category_id !== draft.category_id;

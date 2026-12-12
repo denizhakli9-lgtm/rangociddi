@@ -11,7 +11,7 @@
 // 12h time step: a full first day moves on to the first day with free times (single service and cart), with a note;
 //     a click on the full day afterwards shows it as it is
 // 12i header photos: stock (Pexels) photos are not shown (labelled sector cover, no request to Pexels); work
-//     photos are used when the business has no photo of its own, without the "Temsili görsel" tag
+//     photos stay in the "Çalışmalar" tab (the header matches the static page); an own gallery photo has no tag
 // 12j English spot check
 // The browser clock is fixed at 12:00 İstanbul today (hours 09–21), so "today", "tomorrow" and "open" are stable.
 const { chromium, devices } = require('playwright');
@@ -157,9 +157,8 @@ async function noOffer(browser) {
     await page.waitForTimeout(300);
     assert.equal(await page.locator('[data-package-offer]').count(), 0, `${label}: no offer`);
     if (opts.items) {
-      // Only services on the page are named.
-      const line = page.locator('[data-package-items]');
-      assert.equal(flat(await line.innerText()), 'Pakete dahil: Saç Kesimi, Sakal Kesimi');
+      // One of its services is not on the page: no incomplete "Pakete dahil" line (it would understate the price).
+      assert.equal(await page.locator('[data-package-items]').count(), 0, `${label}: no incomplete contents line`);
     }
     await context.close();
   }
@@ -388,22 +387,35 @@ async function headerPhotos(browser) {
     assert.equal(requests.filter((u) => u.includes('images.pexels.com')).length, 0, 'no request to Pexels');
     await context.close();
   }
-  // Only work photos: they fill the header, without the tag.
+  // Only work photos: the header keeps the labelled sector cover, like the static page and the cards, so
+  // nothing is swapped once the page has loaded; the photos are in the "Çalışmalar" tab.
   {
     const works = [1, 2, 3].map(workRow);
     const { state, b } = build({ works });
     const { context, page } = await open(browser, state);
     await page.goto(`${BASE}/i/${b.slug}`);
     const header = page.locator('[data-business-photos]');
-    await page.waitForFunction(() => document.querySelectorAll('[data-business-photos] img').length === 3, null, { timeout: 20000 });
+    await page.getByRole('button', { name: /^Çalışmalar\s*3$/ }).waitFor({ timeout: 20000 });
     const srcs = await header.locator('img').evaluateAll((els) => els.map((e) => e.getAttribute('src')));
-    assert.deepEqual(srcs, works.map((w) => w.image_url), 'work photos in their order');
-    assert.equal(await header.getByText('Temsili görsel').count(), 0, 'real photos are not labelled');
-    assert.equal(await header.getByRole('button', { name: /^Fotoğraf \d$/ }).count(), 3);
+    assert.equal(srcs.length, 1, 'one header picture');
+    assert.match(srcs[0], /\/sector-barber[^/]*\.webp$/, `sector cover stays: ${srcs[0]}`);
+    await header.getByText('Temsili görsel').waitFor();
     await page.screenshot({ path: `${OUT}/s12_work_header.png` });
     await context.close();
   }
-  log('12i header photos: Pexels → labelled sector cover without a Pexels request; work photos without the tag PASS');
+  // An own gallery photo (no cover): it is the header, without the tag.
+  {
+    const own = workRow(9).image_url;
+    const { state, b } = build({ business: { cover_url: null, gallery: [own] } });
+    const { context, page } = await open(browser, state);
+    await page.goto(`${BASE}/i/${b.slug}`);
+    const header = page.locator('[data-business-photos]');
+    await header.locator('img').first().waitFor({ timeout: 20000 });
+    assert.deepEqual(await header.locator('img').evaluateAll((els) => els.map((e) => e.getAttribute('src'))), [own], 'the gallery photo');
+    assert.equal(await header.getByText('Temsili görsel').count(), 0, 'real photos are not labelled');
+    await context.close();
+  }
+  log('12i header photos: Pexels → labelled sector cover without a Pexels request; work photos stay in their tab; own gallery photo without the tag PASS');
 }
 
 async function english(browser) {

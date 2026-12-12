@@ -150,12 +150,12 @@ export default function BusinessDetail() {
   const ownBusiness = !!profile && !!b.owner_id && profile.id === b.owner_id;
   // A profile can be booked once it is a real business that lists at least one service.
   const bookable = !demo && services.length > 0;
-  // The business's own photos (stock photos do not count); without any, its work photos; only then a
-  // labelled sector photo instead of an empty header.
+  // The business's own photos (stock photos do not count); without any, a labelled sector photo instead
+  // of an empty header. Same rule as the cards and the static page (sectorCovers.ts coverChoice), so the
+  // header does not change once the page has loaded; work photos are in the "Çalışmalar" tab.
   const ownPhotos = businessOwnPhotos(b);
-  const headerPhotos = ownPhotos.length ? ownPhotos : works.slice(0, 6).map((w) => w.src);
-  const placeholderPhoto = headerPhotos.length === 0;
-  const photos = placeholderPhoto ? [businessCover(b).src] : headerPhotos;
+  const placeholderPhoto = ownPhotos.length === 0;
+  const photos = placeholderPhoto ? [businessCover(b).src] : ownPhotos;
   const shownPhoto = photo < photos.length ? photo : 0;
   const categoryLabel = categoryName(b.categories);
   const photoAlt = [b.name, [b.district, categoryLabel].filter(Boolean).join(' ')].filter(Boolean).join(' – ');

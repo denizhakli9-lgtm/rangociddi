@@ -36,7 +36,8 @@ export interface FirstSlotStatus {
 /**
  * The availability line on cards and the business page, from the real first free time:
  * - "İlk müsait: Bugün 18:30"
- * - "Bugün dolu · ilk boş: Yarın 10:00" (the business still works today, but every time is taken)
+ * - "Bugün dolu · ilk boş: Yarın 10:00" (a booking could still start today, but every time is taken;
+ *   the database says so in slot.todayOpen, otherwise the caller's worksToday is used)
  * - "İlk müsait: Pzt 14 Ara 09:00" (closed today or after hours)
  * - "7 gün içinde boş saat yok" / with a search window "Bu aralıkta boş saat yok"
  * Returns null when the first slot is unknown or already in the past: the caller keeps its
@@ -55,6 +56,6 @@ export function firstSlotStatus(
   if (!next) return null;
   const label = slotLabel(next, now);
   if (dateKey(new Date(next)) === dateKey(now)) return { text: tx(`İlk müsait: ${label}`, `First available: ${label}`), tone: 'free' };
-  if (opts.worksToday && !opts.inWindow) return { text: tx(`Bugün dolu · ilk boş: ${label}`, `Fully booked today · next free: ${label}`), tone: 'later' };
+  if ((slot.todayOpen ?? opts.worksToday) && !opts.inWindow) return { text: tx(`Bugün dolu · ilk boş: ${label}`, `Fully booked today · next free: ${label}`), tone: 'later' };
   return { text: tx(`İlk müsait: ${label}`, `First available: ${label}`), tone: 'later' };
 }

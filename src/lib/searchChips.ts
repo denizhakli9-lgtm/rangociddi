@@ -9,7 +9,7 @@
  * - The chosen category is always there, so it can be turned off.
  *
  * While this is being worked out only the chosen category is shown (not every category for a
- * moment). If the city listing cannot be read, every category of the open sectors is offered, so
+ * moment), and `loading` is true so the page keeps the row's place instead of moving what is under it. If the city listing cannot be read, every category of the open sectors is offered, so
  * the row is never left empty by mistake.
  */
 import { useMemo } from 'react';
@@ -43,7 +43,10 @@ export function chipCategories<C extends Pick<Category, 'slug' | 'sector'>>(cate
 }
 
 /** The category chips for a search in `city` (a name from src/lib/cities.ts). */
-export function useSearchChips(categories: readonly Category[], { query, selected, city }: { query: string; selected: string; city: string }): Category[] {
+export function useSearchChips(
+  categories: readonly Category[],
+  { query, selected, city }: { query: string; selected: string; city: string },
+): { chips: Category[]; loading: boolean } {
   const q = query.trim();
   const matches = useCached(`search-chips:${city}:${foldSearch(q)}`, () => (q ? fetchMatchingBusinesses(q, city) : Promise.resolve([] as CategoryOwner[])));
   const listing = useCityListing(city);
@@ -51,14 +54,14 @@ export function useSearchChips(categories: readonly Category[], { query, selecte
   return useMemo(() => {
     const none = new Set<string>();
     if (q) {
-      if (matches.loading) return chipCategories(categories, selected, none);
+      if (matches.loading) return { chips: chipCategories(categories, selected, none), loading: true };
       // A failed request counts as no match: the city's categories are offered instead.
-      if (matches.data?.length) return chipCategories(categories, selected, new Set(matches.data.flatMap((b) => categorySlugsOf(b, categories))));
+      if (matches.data?.length) return { chips: chipCategories(categories, selected, new Set(matches.data.flatMap((b) => categorySlugsOf(b, categories)))), loading: false };
     }
-    if (listing.loading) return chipCategories(categories, selected, none);
-    if (!listing.data) return chipCategories(categories, selected, null);
+    if (listing.loading) return { chips: chipCategories(categories, selected, none), loading: true };
+    if (!listing.data) return { chips: chipCategories(categories, selected, null), loading: false };
     const place: PlaceCity = CITIES.find((c) => c.name === city) ?? { name: city, slug: slugifyTr(city), districts: [] };
     const counts = buildFacets(place, listing.data, categories).byCategory;
-    return chipCategories(categories, selected, new Set([...counts].filter(([, n]) => n > 0).map(([slug]) => slug)));
+    return { chips: chipCategories(categories, selected, new Set([...counts].filter(([, n]) => n > 0).map(([slug]) => slug))), loading: false };
   }, [q, matches.loading, matches.data, listing.loading, listing.data, categories, selected, city]);
 }

@@ -64,7 +64,7 @@ export default function SearchPage() {
     [q, category, sort, maxPrice, minRating, gender, slotWindow],
   );
   const { items: results, total, loading, loadingMore, hasMore, loadMore, error, reload } = useBusinessSearch(filters);
-  const chips = useSearchChips(categories, { query: q, selected: category, city: location.city });
+  const { chips, loading: chipsLoading } = useSearchChips(categories, { query: q, selected: category, city: location.city });
 
   useEffect(() => setText(q), [q]);
 
@@ -162,13 +162,15 @@ export default function SearchPage() {
       </form>
 
       <div className="mt-4 space-y-2">
-        {/* Only categories with something to find (src/lib/searchChips.ts); a lone "Tümü" is left out. */}
-        {(chips.length > 0 || !!category) && (
+        {/* Only categories with something to find (src/lib/searchChips.ts); a lone "Tümü" is left out. While
+            they are worked out the row keeps its place (placeholders), so nothing under it moves. */}
+        {(chips.length > 0 || !!category || chipsLoading) && (
           <ChipRow label={tx('Kategoriler', 'Categories')} chosen={`${category}:${chips.length}`}>
             <Chip active={!category} onClick={() => update({ kategori: null })}>{t.common.all}</Chip>
             {chips.map((c) => (
               <Chip key={c.id} active={category === c.slug} onClick={() => update({ kategori: category === c.slug ? null : c.slug })}>{categoryName(c)}</Chip>
             ))}
+            {chipsLoading && [0, 1, 2].map((i) => <span key={`wait-${i}`} aria-hidden="true" className="skeleton h-10 w-24 shrink-0 rounded-full" />)}
           </ChipRow>
         )}
         <WhenFilter day={day} time={time} today={today} onChange={update} />

@@ -128,14 +128,18 @@ export default function Home() {
   const [sector, setSector] = useState<SectorId | null>(null);
   const listedSectors = useMemo(() => SECTORS.filter((s) => bookable.some((i) => categorySector(i.business.categories) === s.id)), [bookable]);
   // In a city without its own pages, the sector cards are open where the city has businesses of
-  // that sector and lead to the sector's part of the category list. Until the list has answered
-  // there is nothing to say yet: drawing every sector as "Yakında" first would make the block jump.
+  // that sector and lead to the sector's part of the category list. Until the list has answered,
+  // the sectors open by default are shown as cards, so the block keeps its slim shape and height
+  // (one row of cards and the "Yakında" line) and only its contents change when the answer comes.
   const sectorsLoading = discoveryQ.loading;
   const sectorBlocks = useMemo(() => {
     const own = blocks.filter((block) => block.kind === 'sectors');
     if (pagesCity) return own;
-    if (sectorsLoading) return [];
-    const here = new Set(listedSectors.map((s) => s.id));
+    const here = new Set(
+      sectorsLoading
+        ? own.flatMap((block) => (block.kind === 'sectors' ? block.items.filter((item) => item.path).map((item) => item.id) : []))
+        : listedSectors.map((s) => s.id),
+    );
     return own.map((block) =>
       block.kind !== 'sectors'
         ? block
@@ -152,6 +156,9 @@ export default function Home() {
   }, [blocks, pagesCity, listedSectors, sectorsLoading]);
   // Nothing to book in the chosen city yet (the list answered and is empty).
   const cityEmpty = hasChosen && !discoveryQ.loading && !discoveryQ.error && !bookable.length;
+  // "Bugün müsait olanlar": in the pilot city always (the static page shows it too); elsewhere only once
+  // the list has answered with something to book, so the hero does not shrink when a city turns out empty.
+  const showToday = pagesCity ? !cityEmpty : !discoveryQ.loading && !discoveryQ.error && bookable.length > 0;
   const activeSector = sector && listedSectors.some((s) => s.id === sector) ? sector : null;
   const listed = useMemo(() => (activeSector ? shown.filter((i) => categorySector(i.business.categories) === activeSector) : shown), [shown, activeSector]);
 
@@ -184,14 +191,16 @@ export default function Home() {
             <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           </Link>
           {/* A shortcut to what can still be booked today, then the city's most searched services. */}
-          {!cityEmpty && (
+          {(showToday || popular.length > 0) && (
             <ul className={H.popular} aria-label={tx('Çok arananlar', 'Popular searches')}>
-              <li>
-                <Link to="/ara?gun=bugun" className={`${H.popularChip} gap-1.5`}>
-                  <Clock className="h-4 w-4 shrink-0 text-success-300" strokeWidth={2} aria-hidden="true" />
-                  {tx('Bugün müsait olanlar', 'Available today')}
-                </Link>
-              </li>
+              {showToday && (
+                <li>
+                  <Link to="/ara?gun=bugun" className={`${H.popularChip} gap-1.5`}>
+                    <Clock className="h-4 w-4 shrink-0 text-success-300" strokeWidth={2} aria-hidden="true" />
+                    {tx('Bugün müsait olanlar', 'Available today')}
+                  </Link>
+                </li>
+              )}
               {popular.map((link) => (
                 <li key={link.path}><Link to={link.path} className={H.popularChip}>{link.label}</Link></li>
               ))}

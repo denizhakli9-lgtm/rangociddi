@@ -84,7 +84,9 @@ export function BusinessCard({ business: b, distance, favorite, onToggleFavorite
 
   // What a visitor wants to know next: when there is a free time (else whether it is open), and
   // how much. Without a known first free time the card says what the working hours say.
-  const slotStatus = demo ? null : firstSlotStatus(firstSlot, { worksToday, inWindow });
+  // A first free time for another service than the one searched for is not shown next to its price.
+  const ownSlot = firstSlot && match && firstSlot.serviceId !== match.serviceId ? undefined : firstSlot;
+  const slotStatus = demo ? null : firstSlotStatus(ownSlot, { worksToday, inWindow });
   const status = demo ? (
     <span className="text-mist-2">{tx('Örnek profil · randevu alınamaz', 'Sample profile · not bookable')}</span>
   ) : slotStatus ? (

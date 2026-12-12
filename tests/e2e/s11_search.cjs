@@ -159,11 +159,19 @@ async function chips(browser) {
   const { context, page, errors } = await open(browser, state);
   await page.goto(`${BASE}/ara?q=${encodeURIComponent('Saç kesimi')}`);
   await card(page, 'sosa-barber-club').waitFor({ timeout: 20000 });
-  assert.equal(await page.locator('main').getByRole('group', { name: 'Kategoriler' }).count(), 0, 'no chip row while the matching categories are not known (not every category for a moment)');
+  // While the matching categories are not known the row keeps its place: "Tümü" and placeholders,
+  // never every category for a moment (and nothing under the row moves when they arrive).
+  const waitRow = page.locator('main').getByRole('group', { name: 'Kategoriler' });
+  await waitRow.waitFor();
+  assert.deepEqual(await categoryChips(page), ['Tümü'], 'only "Tümü" while the matching categories are being worked out');
+  assert.equal(await waitRow.locator('.skeleton').count(), 3, 'placeholders keep the row\'s place');
+  const whenTop = async () => (await page.locator('main').getByRole('group', { name: /Ne zaman/ }).first().boundingBox())?.y;
+  const whenBefore = await whenTop();
   release();
   state.gate = null;
-  await page.locator('main').getByRole('group', { name: 'Kategoriler' }).waitFor();
+  await page.locator('main').getByRole('group', { name: 'Kategoriler' }).getByRole('button', { name: 'Kuaför' }).waitFor();
   assert.deepEqual(await categoryChips(page), ['Tümü', 'Kuaför', 'Berber', 'Güzellik Merkezi'], 'only the categories of the matching businesses (primary and extra), in their order');
+  if (whenBefore !== undefined) assert.equal(await whenTop(), whenBefore, 'the "Ne zaman?" row does not move when the chips arrive');
   const chipCall = rpcCalls(state, 'search_businesses').find((c) => c.args.p_limit === 50).args;
   assert.equal(chipCall.p_query, 'Saç kesimi');
   assert.equal(chipCall.p_city, 'İzmir');

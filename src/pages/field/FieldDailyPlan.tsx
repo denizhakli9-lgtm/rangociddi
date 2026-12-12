@@ -129,7 +129,7 @@ export function FieldDailyPlan({ code, bonusAmount, businesses, onShare }: { cod
     {
       id: 'setup',
       title: 'Kurulumu birlikte tamamlayın',
-      text: 'Ayrılmadan önce hizmetler ve fiyatlar, en az bir çalışan, çalışma saatleri, işletmenin kendi kapak fotoğrafı, açık adres ve kısa bir açıklama girilsin. Eksik kurulumlu işletmede müşteri randevu alamaz.',
+      text: 'Ayrılmadan önce hizmetler ve fiyatlar, en az bir çalışan, çalışma saatleri, kapak görseli (mümkünse işletmenin kendi fotoğrafı), açık adres ve kısa bir açıklama girilsin. Eksik kurulumlu işletmede müşteri randevu alamaz.',
       status: known
         ? facts.incomplete
           ? { label: `${facts.incomplete} işletmede eksik var`, to: '/saha/isletmeler', tone: 'todo' }

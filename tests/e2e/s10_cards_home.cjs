@@ -7,7 +7,8 @@
 // 10c older database (first_free_slots unknown, 404 PGRST202): the cards say "Şu an açık" and the prices as before
 // 10d a chosen city with nothing to book: the coming-soon note, no sector cards, no "Bugün müsait olanlar"
 // 10e a card with a matched service (fed through the home list, which passes item.match): the exact price of that
-//     service, the availability next to the place, today's times only when they are for that service
+//     service, the availability next to the place; a first free time for another service is not shown; the
+//     database's today_open=false gives "İlk müsait: Yarın …", never "Bugün dolu"
 // 10f English spot check; iPhone 13 screenshot of the home page
 // 10g search: the card prices the service that was searched for ("Saç Kesimi ₺550"), not the business minimum
 //     (needs Search.tsx to pass `match` to BusinessCard)
@@ -214,23 +215,29 @@ async function matched(browser) {
       [ID.hair]: { match_service_id: 'svc-sac', match_service: 'Saç Kesimi', match_price: 550 },
     },
   });
+  // The hair salon's first free time is for the searched service, and the database says no booking
+  // could start today any more (today_open false): that is "first available tomorrow", not "fully booked".
+  const slots = state.rpc.first_free_slots;
+  state.rpc.first_free_slots = (a) => slots(a).map((r) => (r.business_id === ID.hair
+    ? { ...r, service_id: 'svc-sac', service_name: 'Saç Kesimi', price: 550, duration_minutes: 30, today_open: false }
+    : r));
   const { context, page, errors } = await open(browser, state);
   await page.goto(`${BASE}/`);
   await card(page, 'lila-nail-studio').waitFor({ timeout: 20000 });
   const nails = await cardText(page, 'lila-nail-studio');
   log('matched nails card:', JSON.stringify(nails));
-  assert.match(nails, /Konak · 2\.1 km · İlk müsait: Bugün 18:30 Kalıcı Oje ₺400$/, 'the matched service and its exact price; the availability next to the place');
-  assert.ok(!/Bugün 18:30 19:30/.test(nails), "today's times are for another service: not shown next to this price");
+  assert.match(nails, /Konak · 2\.1 km · Şu an açık Kalıcı Oje ₺400$/, 'a first free time for another service is not shown next to the searched price; the hours text stays');
+  assert.ok(!/18:30/.test(nails), "the other service's times are not shown");
   const hair = await cardText(page, 'usta-makas-kuafor');
   log('matched hair card:', JSON.stringify(hair));
-  assert.match(hair, /Karşıyaka · 4\.5 km · Bugün dolu · ilk boş: Yarın 10:00 Saç Kesimi ₺550$/, 'a later first free time moves up too');
+  assert.match(hair, /Karşıyaka · 4\.5 km · İlk müsait: Yarın 10:00 Saç Kesimi ₺550$/, 'today_open false: "İlk müsait", never "Bugün dolu"; the availability moves up next to the place');
   assert.ok(!hair.includes('’den'), 'no "from" price');
   assert.match(await cardText(page, 'defne-cilt-bakim'), /Bornova · 6\.2 km 7 gün içinde boş saat yok ₺800’den$/, 'a card without a match is unchanged');
   await closeCookieNote(page);
   await page.locator('main section').filter({ hasText: 'randevu alabileceğiniz işletmeler' }).first().scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${OUT}/s10_card_match.png`, fullPage: false });
   assert.deepEqual(errors, []);
-  log('PASS 10e matched service: exact price, availability by the place, chips only for the same service');
+  log('PASS 10e matched service: exact price, availability by the place, no times of another service, today_open respected');
   await context.close();
 }
 

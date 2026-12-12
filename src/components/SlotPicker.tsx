@@ -52,6 +52,8 @@ export function SlotPicker({ serviceId, employeeId, hours, days = 30, excludeApp
   const strip = useRef<HTMLDivElement>(null);
   /** The services and specialist the shown day was worked out for. */
   const who = useRef(`${servicesKey}|${employeeId}`);
+  /** The visitor chose a day themselves: it is kept when the services or the specialist change. */
+  const clicked = useRef(false);
 
   useEffect(() => {
     // Other services or another specialist (e.g. in the reschedule window): a day the look-ahead chose,
@@ -60,7 +62,7 @@ export function SlotPicker({ serviceId, employeeId, hours, days = 30, excludeApp
     const choice = `${servicesKey}|${employeeId}`;
     if (who.current !== choice) {
       who.current = choice;
-      if (movedFrom || weekFull) {
+      if (!clicked.current) {
         lookAhead.current = true;
         setMovedFrom(null);
         setWeekFull(false);
@@ -131,6 +133,7 @@ export function SlotPicker({ serviceId, employeeId, hours, days = 30, excludeApp
   }, [movedFrom, date]);
 
   const pick = (d: string) => {
+    clicked.current = true;
     lookAhead.current = false;
     setMovedFrom(null);
     setWeekFull(false);

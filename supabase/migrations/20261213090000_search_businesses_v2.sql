@@ -16,7 +16,8 @@
      aynı adlı parametreleri kabul eden iki sürüm PostgREST'te "belirsiz çağrı" hatası verir.
      - Aranan hizmet: sorgu bir hizmetin adında geçiyorsa, `business` jsonb'sine o hizmet eklenir
        (match_service_id, match_service, match_price). Birden fazla hizmet eşleşirse önce fiyat sınırına
-       uyan, sonra adı tam eşleşen, sonra adı sorguyla başlayan, sonra en ucuz olan seçilir.
+       uyan, sonra randevuya açık (aktif uzmanı olan), sonra adı tam eşleşen, sonra adı sorguyla başlayan,
+       sonra en ucuz olan seçilir.
      - Fiyat filtresi ve "En uygun fiyat" sıralaması bu hizmetin fiyatına bakar; eşleşen hizmet yoksa
        (ad/semt/kategori araması ya da sorgusuz) işletmenin en düşük hizmet fiyatına.
      - Yalnızca randevu alınabilecek işletmeler listelenir: sahibi olan (örnek işletmeler hariç) ve en az
@@ -194,9 +195,14 @@ AS $$
   CROSS JOIN LATERAL private.business_first_slot(i.id, win.d0, win.d0 + win.n - 1, p_time_from, p_time_to, pref.id) f
   JOIN public.services s ON s.id = f.service_id
   LEFT JOIN LATERAL (
-    -- Bugünün son başlangıç saati (get_available_slots ile aynı adımlar: açılıştan itibaren saat aralığı
-    -- kadar, hizmet kapanıştan önce bitmeli) şu an + en erken rezervasyon süresinden sonra mı?
-    SELECT ((win.today + make_interval(mins => o.m + ((c.m - d.m - o.m) / st.step) * st.step)) AT TIME ZONE 'Europe/Istanbul')
+    -- Bugünün son başlangıç saati (get_available_slots ile aynı kural: açılıştan itibaren saat aralığı kadar
+    -- adımlar, hizmet kapanıştan önce biter, mola ile çakışan başlangıç yok) şu an + en erken rezervasyon
+    -- süresinden sonra mı? Hiçbir başlangıç kalmıyorsa (hepsi molada) NULL → false.
+    SELECT ((win.today + make_interval(mins => (
+               SELECT max(g.t) FROM generate_series(o.m, c.m - d.m, st.step) g(t)
+               WHERE w.break_start IS NULL OR w.break_end IS NULL
+                  OR NOT (g.t < (extract(epoch FROM w.break_end) / 60)::int AND g.t + d.m > (extract(epoch FROM w.break_start) / 60)::int)
+             ))) AT TIME ZONE 'Europe/Istanbul')
              >= now() + make_interval(mins => ps.min_lead_minutes) AS ok
     FROM public.working_hours w
     CROSS JOIN public.platform_settings ps
@@ -284,6 +290,10 @@ WHERE pr.pattern IS NOT NULL AND s.business_id = b.id AND s.is_active
 AND private.search_fold(s.name) LIKE pr.pattern
 ORDER BY
 (coalesce(p_max_price, 0) > 0 AND s.price > p_max_price),
+-- Randevuya açık (aktif uzmanı olan) hizmet önce: uzmanı atanmamış bir hizmet yalnızca başka eşleşen yoksa
+-- seçilir (o zaman ilk boş saat "boş saat yok" der ve tarih filtresi işletmeyi listelemez).
+NOT EXISTS (SELECT 1 FROM public.employee_services es JOIN public.employees e ON e.id = es.employee_id
+            WHERE es.service_id = s.id AND e.is_active),
 (private.search_fold(s.name) = pr.q) DESC,
 (private.search_fold(s.name) LIKE substr(pr.pattern, 2)) DESC,
 s.price, s.sort_order, s.created_at, s.id

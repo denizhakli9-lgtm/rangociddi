@@ -5,6 +5,57 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 ---
 
+## Müşteri testi düzeltmeleri: aranan hizmetin fiyatı, gerçek ilk boş saat, paket önerisi, tarih/saat araması (13 Aralık 2026) – ⏳ YAYIN BEKLİYOR
+
+İzmir'de yapılan müşteri testinde ("Saç kesimi" araması, fiyat filtresi, Sosa Barber Club) görülen sorunların düzeltmesi.
+
+### Ne değişti
+
+- **Kartta aranan hizmetin fiyatı:** "Saç kesimi" arandığında kart işletmenin en ucuz hizmetini (Sakal Kesimi ₺350) değil, aranan hizmeti ve fiyatını gösterir ("Saç Kesimi ₺550"). Arama yoksa eskisi gibi "₺X'den".
+- **Fiyat filtresi aranan hizmete bakar:** "₺500 ve altı" + "Saç kesimi" artık saç kesimi ₺550 olan işletmeyi listelemez. Hiç sonuç kalmazsa "En uygun fiyat: ₺550" ve "Fiyat filtresini kaldır" düğmesi çıkar. "En uygun fiyat" sıralaması da aranan hizmetin fiyatına göredir.
+- **Paket önerisi:** işletme sahibi bir hizmeti paket olarak işaretleyip içeriğini seçer (Hizmetler → hizmeti düzenle → "Bu hizmet bir paket"; 2–6 hizmet, anlık "Müşteri ₺200 kazanır" karşılaştırması). Müşteri sepete paketteki hizmetleri ayrı ayrı eklerse, paket daha ucuzsa sepette ve randevu adımında "“Saç ve Sakal Tıraşı” paketi ₺700 — ₺200 daha uygun · Paketle değiştir" önerisi çıkar. Paketi zaten sepetteyken içindeki bir hizmeti eklerse "Sepetten çıkar" önerilir.
+- **İlgili kategori çipleri:** aramada yalnızca aranan metne uyan işletmelerin kategorileri gösterilir ("Saç kesimi" → Kuaför, Berber, Güzellik Merkezi; matematik, yazılım, müzik yok). Arama yoksa yalnızca şehirde randevu alınabilen kategoriler.
+- **Örnek ve deneme işletmeleri listelenmez:** sahipsiz örnek işletmeler, hizmeti olmayan işletmeler ve deneme işletmeleri (Black Blade, Rango Demo Kuaför) arama ve ana sayfada görünmez. App Store incelemesi için "Rango Demo Kuaför" içinde "demo" geçen aramayla bulunur. Ana sayfadaki "Örnek profiller" bölümü kaldırıldı.
+- **Stok fotoğraflar:** hazır (Pexels) fotoğraflar artık işletmenin kendi fotoğrafı gibi gösterilmez; yerine "Temsili görsel" etiketli sektör görseli gelir (çalışma fotoğrafları işletme sayfasının "Çalışmalar" sekmesinde). İşletme panelinde (Genel bakış, Profil, İşletme oluşturma, Çalışmalarımız) ve saha ekibinin günlük planında gerçek fotoğraf yükleme önerileri var. Site güvenlik başlığından (CSP) `images.pexels.com` çıkarıldı.
+- **Gerçek ilk boş saat:** kartlarda ve işletme sayfasında "Şu an açık" yerine gerçek boş saat: "İlk müsait: Bugün 18:30", "Bugün dolu · ilk boş: Yarın 10:00", "7 gün içinde boş saat yok". Saat, randevu adımlarının kabul edeceği saattir. Arama yapıldıysa aranan hizmete bakılır: birden fazla hizmet eşleşirse randevuya açık olan (uzmanı atanmış) önce gelir; hiçbirinin uzmanı yoksa "boş saat yok" denir, başka hizmetin saati gösterilmez. Arama yoksa her uzmanın en kısa hizmetine bakılır. "Bugün dolu" yalnızca bugün hâlâ randevu başlatılabilecekken söylenir; kapanışa az kala, kalan saatlerin hepsi moladaysa ya da kapalı günde "İlk müsait: Yarın …" yazar. İşletme sayfasındaki "İlk müsait saat" bağlantısı randevu özetini o saatle açar. Saat seçici, ilk gün doluysa kendiliğinden ilk boş güne geçer (en çok 7 gün) ve bunu söyler; hizmet ya da uzman değişince, müşteri kendisi bir gün seçmediyse ilk boş günü yeniden arar. Ana sayfa saatleri her 5 dakikada sessizce yeniler.
+- **Tarih/saat ile arama:** arama sayfasında "Ne zaman?" satırları: Her zaman, Bugün, Yarın, Hafta sonu, Tarih seç…; Tüm gün, Sabah, Öğleden sonra, Akşam, Saat aralığı… (ör. "Bugün 17:00–20:00"). Adres: `/ara?gun=bugun&saat=17:00-20:00`. Yalnızca o aralıkta gerçekten boş saati olan işletmeler listelenir. Eski `?bugun=1` bağlantıları çalışır. Ana sayfada "Bugün müsait olanlar" kısayolu var.
+- **Ana sayfa sektörleri:** açık sektörler (Güzellik, Eğitim) ince kartlar; diğerleri tek satırda "Yakında: Sağlık · Spor · Evcil hayvan". Masaüstünde bölüm 331 px'ten 182 px'e indi. İşletmesi olmayan şehirde sektör kutusu çizilmez.
+
+### Yayın sırası
+
+1. **Önce veritabanı** (iki dosya, bu sırayla):
+   - `supabase/migrations/20261213090000_search_businesses_v2.sql`: `search_businesses` 13 → 17 parametre (yeni parametrelerin hepsinin varsayılanı var, eski uygulama sürümlerinin çağrıları aynen çalışır; eski 13 parametreli sürüm silinir), yeni `first_free_slots` fonksiyonu.
+   - `supabase/migrations/20261213100000_service_packages.sql`: `services.package_items` sütunu (varsayılan boş) ve paket kuralı (aynı işletmenin hizmetleri, 2–6 hizmet, paketin içinde paket yok).
+2. **Sonra site:** `main`'e birleştirme (Hostinger yayınlar).
+
+Site veritabanından önce yayınlanırsa da çalışır: kartlar aranan hizmetin fiyatı yerine "₺X'den" ve "Şu an açık" gösterir, tarih/saat araması hata verir, paket önerisi çıkmaz, hizmet kaydetme paketsiz çalışır. Bu yüzden sıra önemlidir: önce veritabanı.
+
+Mağazadaki eski uygulama sürümleri yeni veritabanıyla çalışır: arama aynı parametrelerle cevap verir (örnek ve deneme işletmeleri listede olmaz), yeni alanları görmezden gelir.
+
+### Yayından sonra yapılacaklar
+
+- **Paket içerikleri:** öneri, işletme paket içeriğini işaretlemeden çıkmaz. Sosa Barber Club'ın "Saç ve Sakal Tıraşı" (= Saç Kesimi + Sakal Kesimi) ve "Profesyonel Bakım ve Saç Sakal Tıraşı" hizmetleri işletme sahibi tarafından (ya da onayıyla yönetici/saha ekibi tarafından) Hizmetler sayfasında işaretlenmeli.
+- **Black Blade:** aramada görünmez ama `/i/black-blade` adresinden gerçek ₺100 kapora ile randevu alınabilir; askıya alma ya da kaporayı sıfırlama kararı bekliyor.
+
+### Geri alma
+
+- Site: `main`'de bu birleştirmeyi geri alan commit (Hostinger eski siteyi yayınlar).
+- Veritabanı: her iki dosyanın sonunda/başında geri alma adımları yazılı (`search_businesses`'ın eski 13 parametreli tanımı dosyada saklı). Önce siteyi, sonra veritabanını geri alın; paket sütunu silinirse işaretlenen paket içerikleri kaybolur.
+
+### Bilinen sınırlar
+
+- Fiyatlar liste fiyatıdır; kampanya indirimi kartta ve filtrede hesaba katılmaz (işletme sayfasında ve ödemede katılır).
+- İlk boş saat en çok 7 gün ileriye bakar; aranan hizmet yoksa her uzmanın en kısa hizmetine bakar (en çok 6 hizmet).
+- Tarih/saat filtresi her aramada işletmelerin boş saatini tek tek hesaplar. Bugünkü işletme sayısında hızlıdır; bir şehirde yüzlerce işletme olduğunda hızlandırılması gerekir.
+- Gizlilik metninde Pexels'ten bahseden cümleler şimdilik duruyor: mağazadaki eski uygulama sürümleri veritabanındaki örnek Pexels adreslerini hâlâ gösterebilir.
+
+### Testler
+
+- Veritabanı: `supabase/tests/10_features_test.sql` içinde "arama v2" ve "paket hizmetler" bölümleri.
+- Tarayıcı: `tests/e2e/s10_cards_home.cjs` – `s14_owner.cjs` (`bash tests/e2e/run_all.sh`).
+
+---
+
 ## 81 il: her şehirden işletme kaydı, müşteriye şehir sorusu, şehre göre listeleme (12 Aralık 2026) – ✅ YAYINDA
 
 **Canlı yayın kaydı (12 Aralık 2026):** veritabanı değişikliği canlıya uygulandı (Supabase → Database → Migrations: `search_businesses_city`). Kontrol edildi: yalnızca 13 parametreli `search_businesses` (public ve private) kaldı, yetkiler eskisiyle aynı (anon, authenticated, service_role); `p_city = 'İzmir'` 28 işletme, `p_city = 'Antalya'` 0 işletme döndürüyor; eski uygulamaların 12 parametreli çağrısı 28 işletmeyi döndürüyor. Site `main`'e birleştirildi (PR 54), Hostinger yaklaşık 20 saniyede yayınladı. Canlıda kontrol edildi: ilk ziyarette şehir penceresi açılıyor, İzmir seçilince 12 işletme listeleniyor, Antalya seçilince "yeni geliyor" ekranı çıkıyor, arama isteği `p_city` ile 200 dönüyor, sayfada hata yok.

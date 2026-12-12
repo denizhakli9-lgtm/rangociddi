@@ -149,7 +149,7 @@ export default function Works() {
       <PageHeader
         eyebrow="Çalışmalarımız"
         title="Çalışmalarımız"
-        text="Yaptığınız işlerin fotoğraflarını ekleyin. Fotoğraflar işletme sayfanızdaki “Çalışmalar” sekmesinde gösterilir; kapak veya galeri fotoğrafınız yoksa sayfanın üst kısmında da yer alır."
+        text="Yaptığınız işlerin fotoğraflarını ekleyin. Fotoğraflar işletme sayfanızdaki “Çalışmalar” sekmesinde gösterilir."
         action={
           <Button icon={<ImagePlus className="h-4 w-4" />} onClick={pick} loading={!!progress} disabled={!data || left <= 0}>
             Fotoğraf ekle

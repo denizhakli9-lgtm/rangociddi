@@ -65,6 +65,12 @@ export default function SearchPage() {
   );
   const { items: results, total, loading, loadingMore, hasMore, loadMore, error, reload } = useBusinessSearch(filters);
   const { chips, loading: chipsLoading } = useSearchChips(categories, { query: q, selected: category, city: location.city });
+  // Once the row is on screen for this city and text it stays, even if no category turns out to have
+  // anything (then only "Tümü"), so what is under it does not jump up after the placeholders.
+  const chipKey = `${location.city ?? ''}|${q}`;
+  const [chipsShownFor, setChipsShownFor] = useState<string | null>(null);
+  const showChips = chips.length > 0 || !!category || chipsLoading || chipsShownFor === chipKey;
+  if (showChips && chipsShownFor !== chipKey) setChipsShownFor(chipKey);
 
   useEffect(() => setText(q), [q]);
 
@@ -162,9 +168,10 @@ export default function SearchPage() {
       </form>
 
       <div className="mt-4 space-y-2">
-        {/* Only categories with something to find (src/lib/searchChips.ts); a lone "Tümü" is left out. While
-            they are worked out the row keeps its place (placeholders), so nothing under it moves. */}
-        {(chips.length > 0 || !!category || chipsLoading) && (
+        {/* Only categories with something to find (src/lib/searchChips.ts); a lone "Tümü" is left out unless
+            the row was already shown. While they are worked out the row keeps its place (placeholders), so
+            nothing under it moves. */}
+        {showChips && (
           <ChipRow label={tx('Kategoriler', 'Categories')} chosen={`${category}:${chips.length}`}>
             <Chip active={!category} onClick={() => update({ kategori: null })}>{t.common.all}</Chip>
             {chips.map((c) => (

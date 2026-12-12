@@ -753,11 +753,13 @@ INSERT INTO services (id, business_id, name, price, duration_minutes, sort_order
  ('00000000-0000-0000-0000-00000000d801', '00000000-0000-0000-0000-0000000000b8', 'Kaş Alımı', 150, 15, 0),
  ('00000000-0000-0000-0000-00000000d802', '00000000-0000-0000-0000-0000000000b8', 'Bıyık Alımı', 100, 10, 1),
  ('00000000-0000-0000-0000-00000000d803', '00000000-0000-0000-0000-0000000000b8', 'Saç Kesimi', 500, 30, 2),
- ('00000000-0000-0000-0000-00000000d804', '00000000-0000-0000-0000-0000000000b8', 'Erkek Saç Kesimi', 550, 30, 3);
+ ('00000000-0000-0000-0000-00000000d804', '00000000-0000-0000-0000-0000000000b8', 'Erkek Saç Kesimi', 550, 30, 3),
+ ('00000000-0000-0000-0000-00000000d805', '00000000-0000-0000-0000-0000000000b8', 'Sakal', 200, 30, 4),
+ ('00000000-0000-0000-0000-00000000d806', '00000000-0000-0000-0000-0000000000b8', 'Sakal Uzun', 300, 30, 5);
 INSERT INTO employee_services (employee_id, service_id)
 SELECT v.e::uuid, v.s::uuid FROM (VALUES
  ('00000000-0000-0000-0000-0000000000e8', '00000000-0000-0000-0000-00000000d801'), ('00000000-0000-0000-0000-0000000000e8', '00000000-0000-0000-0000-00000000d802'),
- ('00000000-0000-0000-0000-0000000000e9', '00000000-0000-0000-0000-00000000d803')) v(e, s);
+ ('00000000-0000-0000-0000-0000000000e9', '00000000-0000-0000-0000-00000000d803'), ('00000000-0000-0000-0000-0000000000e9', '00000000-0000-0000-0000-00000000d806')) v(e, s);
 -- Kaş uzmanı o gün izinli (uzmana özel kapalı zaman).
 INSERT INTO time_slots (business_id, employee_id, starts_at, ends_at) VALUES
  ('00000000-0000-0000-0000-0000000000b8', '00000000-0000-0000-0000-0000000000e8',
@@ -774,6 +776,11 @@ SELECT t.ok((SELECT count(*) FROM search_businesses(p_city := 'Testili2', p_quer
   'tarih filtresi: aranan hizmet randevuya kapalıysa işletme çıkmaz');
 SELECT t.ok((SELECT business->>'match_service' = 'Erkek Saç Kesimi' FROM search_businesses(p_city := 'Testili2', p_query := 'erkek saç kesimi')),
   'tarih filtresi olmadan aranan hizmet yine eşleşir (fiyatı görünür)');
+-- "Sakal" (₺200) adı tam eşleşir ama uzmanı yok; "Sakal Uzun" (₺300) randevuya açık: o seçilir, işletme listelenir.
+SELECT t.ok((SELECT business->>'match_service' = 'Sakal Uzun' AND (business->>'match_price')::numeric = 300
+  FROM search_businesses(p_city := 'Testili2', p_query := 'sakal')), 'randevuya açık eşleşen hizmet, uzmanı olmayan tam eşleşmeden önce gelir');
+SELECT t.ok((SELECT count(*) FROM search_businesses(p_city := 'Testili2', p_query := 'sakal', p_free_from := :'d3')) = 1,
+  'tarih filtresi: başka bir eşleşen hizmeti randevuya açık işletme listelenir');
 RESET ROLE;
 -- today_open: "Bugün dolu" yalnızca bugün hâlâ bir randevu başlatılabilecekken söylenir.
 SELECT (now() AT TIME ZONE 'Europe/Istanbul')::time < time '20:00' AS early,
@@ -784,6 +791,16 @@ SET ROLE anon;
 SELECT t.ok(NOT :'early' OR (SELECT today_open FROM first_free_slots(ARRAY['00000000-0000-0000-0000-0000000000b8']::uuid[])),
   'today_open: kapanışa 3 saat varken bugün randevu başlatılabilir');
 RESET ROLE;
+-- Kalan sürenin tamamı molada: bugün başlatılabilecek saat yok (dolu değil).
+UPDATE working_hours SET break_start = ((now() AT TIME ZONE 'Europe/Istanbul') + interval '30 minutes')::time,
+  break_end = ((now() AT TIME ZONE 'Europe/Istanbul') + interval '3 hours')::time
+WHERE business_id = '00000000-0000-0000-0000-0000000000b8' AND weekday = extract(isodow FROM (now() AT TIME ZONE 'Europe/Istanbul')::date)::int AND :'early';
+SET ROLE anon;
+SELECT t.ok(NOT :'early' OR (SELECT NOT today_open FROM first_free_slots(ARRAY['00000000-0000-0000-0000-0000000000b8']::uuid[])),
+  'today_open: kalan başlangıçların hepsi moladaysa false');
+RESET ROLE;
+UPDATE working_hours SET break_start = NULL, break_end = NULL
+WHERE business_id = '00000000-0000-0000-0000-0000000000b8' AND weekday = extract(isodow FROM (now() AT TIME ZONE 'Europe/Istanbul')::date)::int;
 UPDATE working_hours SET open_time = '00:00', close_time = ((now() AT TIME ZONE 'Europe/Istanbul') + interval '30 minutes')::time, is_closed = false
 WHERE business_id = '00000000-0000-0000-0000-0000000000b8' AND weekday = extract(isodow FROM (now() AT TIME ZONE 'Europe/Istanbul')::date)::int AND :'before23';
 SET ROLE anon;

@@ -11,7 +11,8 @@ export interface DiscoveryItem {
   availableToday: boolean;
 }
 
-export type DiscoveryFilters = Omit<DiscoveryQuery, 'lat' | 'lng' | 'limit' | 'offset'>;
+/** What a page asks for; the location (point and city) comes from the chosen location. */
+export type DiscoveryFilters = Omit<DiscoveryQuery, 'lat' | 'lng' | 'city' | 'limit' | 'offset'>;
 
 async function loadPage(query: DiscoveryQuery) {
   const page = await searchBusinesses(query);
@@ -34,8 +35,8 @@ export function useBusinessSearch(filters: DiscoveryFilters, pageSize = 24) {
   const key = JSON.stringify(filters);
 
   const base = useCallback(
-    (offset: number): DiscoveryQuery => ({ ...(JSON.parse(key) as DiscoveryFilters), lat: location.lat, lng: location.lng, limit: pageSize, offset }),
-    [key, location.lat, location.lng, pageSize],
+    (offset: number): DiscoveryQuery => ({ ...(JSON.parse(key) as DiscoveryFilters), lat: location.lat, lng: location.lng, city: location.city, limit: pageSize, offset }),
+    [key, location.lat, location.lng, location.city, pageSize],
   );
 
   const reload = useCallback(async () => {

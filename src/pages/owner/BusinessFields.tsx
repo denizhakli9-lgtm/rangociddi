@@ -1,6 +1,7 @@
 import { CategoryOptions, ExtraCategoriesField, MAX_EXTRA_CATEGORIES } from './ExtraCategoriesField';
 import { Input, Select, Textarea } from '@/components/ui/Field';
-import { REGISTRATION_CITIES, cityByName, cityOrDefault, findCityDistrict } from '@/lib/cities';
+import { REGISTRATION_CITIES, cityByName, cityOrDefault, districtsByName, findCityDistrict } from '@/lib/cities';
+import { locativeTr } from '@/lib/seo/places';
 import { useOpenCities } from '@/lib/useOpenCities';
 import { isEmail, isPhone } from '@/lib/validation';
 import type { Category, GenderFocus } from '@/lib/types';
@@ -39,9 +40,15 @@ export function validateBasics(f: BasicsForm, { contact = true }: { contact?: bo
   return e;
 }
 
-export function districtCoords(city: string, name: string): { latitude: number; longitude: number } | null {
+/**
+ * The coordinates saved for a business without a pin: its district's centre. A district whose
+ * position is not known (src/lib/cities.ts) saves none, rather than the city centre, which can be
+ * far from the business; the business then shows no distance until the owner adds a pin.
+ */
+export function districtCoords(city: string, name: string): { latitude: number | null; longitude: number | null } | null {
   const d = findCityDistrict(city, name);
-  return d ? { latitude: d.lat, longitude: d.lng } : null;
+  if (!d) return null;
+  return d.approx ? { latitude: null, longitude: null } : { latitude: d.lat, longitude: d.lng };
 }
 
 interface Props {
@@ -86,7 +93,7 @@ export function BasicsFields({ form, errors, categories, onChange, contactNote }
       <CitySelect value={form.city} error={errors.city} onChange={(city) => { onChange('city', city); onChange('district', ''); }} />
       <Select label={`İlçe / semt (${form.city || 'önce şehir seçin'})`} name="district" value={form.district} error={errors.district} disabled={!form.city} onChange={(e) => onChange('district', e.target.value)}>
         <option value="">Seçin</option>
-        {cityOrDefault(form.city).districts.map((d) => (
+        {districtsByName(cityOrDefault(form.city)).map((d) => (
           <option key={d.name} value={d.name}>
             {d.name}
           </option>
@@ -116,24 +123,24 @@ export function BasicsFields({ form, errors, categories, onChange, contactNote }
 }
 
 /**
- * The cities that accept businesses, most populous first: the open ones and those opening soon
- * (their first businesses are what opens them to customers). A business already saved in a city
- * outside that list keeps it as an option, so editing its profile does not silently move it.
+ * Türkiye's 81 provinces in alphabetical order: businesses can sign up in any of them. A business
+ * in a city without live businesses yet is among the first there; it is listed to that city's
+ * customers as soon as it is approved.
  */
 export function CitySelect({ value, error, onChange }: { value: string; error?: string; onChange: (city: string) => void }) {
   const current = cityByName(value);
-  const options = current && !REGISTRATION_CITIES.includes(current) ? [...REGISTRATION_CITIES, current] : REGISTRATION_CITIES;
   const { isOpen } = useOpenCities();
-  const soon = REGISTRATION_CITIES.filter((c) => !isOpen(c)).map((c) => c.name);
-  const soonList = soon.length < 2 ? soon.join('') : `${soon.slice(0, -1).join(', ')} ve ${soon[soon.length - 1]}`;
-  const hint = soon.length ? `${soonList} müşterilere çok yakında açılıyor; şimdiden kaydolan işletmeler şehrin ilk işletmeleri olur.` : undefined;
+  const hint = !current
+    ? 'Türkiye’nin 81 ilinden kayıt olabilirsiniz.'
+    : isOpen(current)
+      ? undefined
+      : `${locativeTr(current.name)} ilk işletmelerden biri olursunuz; onaylandığınızda ${locativeTr(current.name)}ki müşterilere listelenirsiniz.`;
   return (
-    <Select label="Şehir" name="city" value={value} error={error} hint={hint} onChange={(e) => onChange(e.target.value)}>
+    <Select label="Şehir" name="city" value={current?.name ?? value} error={error} hint={hint} onChange={(e) => onChange(e.target.value)}>
       <option value="">Seçin</option>
-      {options.map((c) => (
+      {REGISTRATION_CITIES.map((c) => (
         <option key={c.name} value={c.name}>
           {c.name}
-          {isOpen(c) ? '' : ' (çok yakında)'}
         </option>
       ))}
     </Select>

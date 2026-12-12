@@ -50,6 +50,8 @@ export type DiscoverySort = 'mesafe' | 'populer' | 'puan' | 'fiyat';
 export interface DiscoveryQuery {
   lat?: number | null;
   lng?: number | null;
+  /** Only businesses in this city (a name from src/lib/cities.ts). */
+  city?: string | null;
   category?: string | null;
   query?: string | null;
   maxPrice?: number | null;
@@ -67,7 +69,32 @@ export interface DiscoveryPage {
   total: number;
 }
 
+/**
+ * Set once the database answers that `search_businesses` has no `p_city` parameter (the site was
+ * published before migration 20261212120000_search_businesses_city.sql was applied). The city is
+ * then filtered here instead, which is only right while nearly every business is in one city.
+ */
+let cityParamMissing = false;
+
 export async function searchBusinesses(q: DiscoveryQuery): Promise<DiscoveryPage> {
+  const city = q.city?.trim() || null;
+  if (city && !cityParamMissing) {
+    try {
+      return await callSearch(q, city);
+    } catch (e) {
+      // PGRST202: no function with these parameters.
+      if ((e as { code?: string } | null)?.code !== 'PGRST202') throw e;
+      cityParamMissing = true;
+    }
+  }
+  const page = await callSearch(q, null);
+  if (!city) return page;
+  const rows = page.rows.filter((r) => (r.business.city || 'İzmir') === city);
+  // Rows of other cities were dropped: the count no longer holds, so no further pages are offered.
+  return { rows, total: rows.length === page.rows.length ? page.total : (q.offset ?? 0) + rows.length };
+}
+
+async function callSearch(q: DiscoveryQuery, city: string | null): Promise<DiscoveryPage> {
   const { data, error } = await supabase.rpc('search_businesses', {
     p_lat: q.lat ?? null,
     p_lng: q.lng ?? null,
@@ -81,6 +108,8 @@ export async function searchBusinesses(q: DiscoveryQuery): Promise<DiscoveryPage
     p_sort: q.sort ?? 'mesafe',
     p_limit: q.limit ?? 24,
     p_offset: q.offset ?? 0,
+    // Left out, not sent as null, so the call also matches the function before the city migration.
+    ...(city ? { p_city: city } : {}),
   });
   if (error) throw error;
   const all = (Array.isArray(data) ? data : []) as { business: Business; distance_km: number | null; total_count: number }[];

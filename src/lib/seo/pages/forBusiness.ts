@@ -35,8 +35,8 @@ export function forBusinessPage(lang: SeoLang): PageModel {
       title: pick(lang, 'Salonunuz için online randevu programı', 'Online booking for your salon'),
       lead: pick(
         lang,
-        'Rango; kuaför, berber ve güzellik işletmeleri için bir online randevu programıdır: müşterileriniz hizmeti, uzmanı ve saati kendileri seçer; siz takviminizi, hizmetlerinizi, ekibinizi ve kazancınızı tek panelden yönetirsiniz. Rango şu anda İzmir’deki işletmelere açıktır.',
-        'Rango is an online booking system for hair, barber and beauty businesses: customers pick the service, the specialist and the time themselves, and you manage your calendar, services, team and earnings from one panel. Rango is currently open to businesses in İzmir.',
+        'Rango; kuaför, berber ve güzellik işletmeleri için bir online randevu programıdır: müşterileriniz hizmeti, uzmanı ve saati kendileri seçer; siz takviminizi, hizmetlerinizi, ekibinizi ve kazancınızı tek panelden yönetirsiniz. Türkiye’nin 81 ilindeki işletmeler Rango’ya katılabilir.',
+        'Rango is an online booking system for hair, barber and beauty businesses: customers pick the service, the specialist and the time themselves, and you manage your calendar, services, team and earnings from one panel. Businesses in all 81 provinces of Türkiye can join Rango.',
       ),
       actions: [signup, whatsapp],
     },
@@ -164,8 +164,8 @@ export function forBusinessPage(lang: SeoLang): PageModel {
           q: pick(lang, 'Hangi işletmeler Rango’ya katılabilir?', 'Which businesses can join Rango?'),
           a: pick(
             lang,
-            'İzmir’de hizmet veren kuaförler, berberler, güzellik merkezleri, cilt bakımı, saç bakımı, masaj, spa, manikür, pedikür ve lazer epilasyon işletmeleri katılabilir. Rango şu anda yalnızca İzmir’de hizmet veriyor.',
-            'Hair salons, barbers, beauty salons, skin care, hair care, massage, spa, manicure, pedicure and laser hair removal businesses in İzmir can join. Rango currently serves İzmir only.',
+            'Türkiye’nin 81 ilinden kuaförler, berberler, güzellik merkezleri, cilt bakımı, saç bakımı, masaj, spa, manikür, pedikür ve lazer epilasyon işletmeleri katılabilir. Onaylanan işletmeler kendi şehrini seçen müşterilere listelenir.',
+            'Hair salons, barbers, beauty salons, skin care, hair care, massage, spa, manicure, pedicure and laser hair removal businesses in any of Türkiye’s 81 provinces can join. Approved businesses are listed to customers who choose their city.',
           ),
         },
         {

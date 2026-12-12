@@ -6,6 +6,7 @@ import { PageLoader } from '@/components/ui/Feedback';
 import { SiteFooter } from '@/components/legal/LegalFooter';
 import { SectorsMenu } from './SectorsMenu';
 import { WhatsAppFab } from '@/components/WhatsAppSupport';
+import { CityPrompt } from '@/components/location/CityPrompt';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
 import { useAuth } from '@/contexts/AuthContext';
@@ -120,6 +121,7 @@ export function CustomerLayout() {
       <SiteFooter />
 
       <WhatsAppFab />
+      <CityPrompt />
 
       <nav data-tabbar aria-label={tx('Alt menü', 'Tab bar')} className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-ink/95 backdrop-blur-md md:hidden">
         <div className="grid grid-cols-5">

@@ -5,6 +5,37 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 ---
 
+## 81 il: her şehirden işletme kaydı, müşteriye şehir sorusu, şehre göre listeleme (12 Aralık 2026) – ⏳ YAYIN BEKLİYOR
+
+İşletmeler Türkiye'nin 81 ilinden kayıt olabilir. Siteye ilk kez gelen müşteriye "Hangi şehirde yaşıyorsunuz?" diye sorulur; ana sayfa, arama ve kategoriler o şehrin işletmelerini listeler.
+
+### Ne değişti
+
+- **81 il ve 973 ilçe:** `src/lib/provinces.ts` (kaynak: MIT lisanslı `memleketim-tr-cities` 1.0.0, ilçe adları `turkey-neighbourhoods` 4.0.3 ile karşılaştırıldı, fark yok). İstanbul, Ankara, İzmir ve Bursa'nın elle hazırlanmış semt listesi (konumlarıyla) korunur, diğer resmî ilçeler arkasından eklenir. Konumu bilinmeyen ilçeler `approx` işaretlidir: bu ilçelerdeki işletmelere pin eklenmedikçe koordinat yazılmaz, mesafe gösterilmez.
+- **İlk ziyarette şehir sorusu:** yalnızca listeleme sayfalarında (`/`, `/kesfet`, `/ara`, `/kategoriler`) ve şehir seçilmemişse açılır. Arama motorlarına ve link önizlemelerine gösterilmez. Kapatılırsa o ziyarette tekrar sorulmaz. "Konumumu kullan" en yakın şehri (ve biliniyorsa semti) bulur; tam konum saklanmaz.
+- **`/konum` sayfası:** önce şehir (arama: şehir, ilçe ya da plaka), sonra semti bilinen şehirlerde isteğe bağlı semt ("Tüm İstanbul" ya da "Kadıköy").
+- **Şehre göre listeleme:** yalnızca şehir seçildiyse sıralama "en popüler"dir ve mesafe gösterilmez; semt ya da cihaz konumu seçildiyse "en yakın". İşletmesi olmayan şehirde "Rango {şehir}'e yeni geliyor" ekranı ve işletmeleri kayda çağıran düğme çıkar.
+- **İşletme formları:** şehir listesi 81 il, alfabetik; ilçe listesi alfabetik. Pin eklenince şehir (ve konumu biliniyorsa ilçe) otomatik seçilir.
+- **Metinler:** SSS, "İşletmeler için" sayfası, karşılama slaytları ve alt bilgi "yalnızca İzmir" demiyor. SEO başlıkları ve İzmir şehir sayfaları değişmedi (dizine giren sayfalar hâlâ İzmir'inkiler).
+
+### Yayın sırası
+
+1. **Önce veritabanı:** `supabase/migrations/20261212120000_search_businesses_city.sql`. `search_businesses` fonksiyonuna sona `p_city` parametresi ekler (varsayılan boş; boşken davranış aynı). Eski 12 parametreli sürümü kaldırır: mağazadaki eski uygulama sürümleri `p_city` göndermediği için etkilenmez. Fonksiyonun canlı tanımından yamalanır; beklenen tanım değilse hiçbir şey değiştirmeden durur. Geri alma adımları dosyanın başındadır.
+2. **Sonra site:** `main`'e birleştirme (Hostinger yayınlar).
+
+Site veritabanından önce yayınlanırsa da çalışır: fonksiyon `p_city`'yi tanımazsa site eski çağrıya döner ve şehri kendisi süzer (tüm işletmeler İzmir'deyken doğru sonuç verir).
+
+### Bilinen sınırlar
+
+- Cihaz konumundan şehir bulma en yakın il merkezine bakar; il sınırına yakın yerlerde ve büyük illerin uç ilçelerinde komşu ili önerebilir (ör. Gazipaşa → Karaman). Müşteri ve işletme sahibi seçimi değiştirebilir.
+- İzmir dışındaki şehirlerin kendi SEO sayfaları yok; bir şehirde işletmeler çoğalınca `src/lib/seo/places.ts` içindeki `CITIES_WITH_PAGES` listesine eklenebilir.
+
+### Testler
+
+- Veritabanı: `supabase/tests/10_features_test.sql` içinde "şehre göre listeleme (81 il)" bölümü.
+
+---
+
 ## Eğitim ve Dersler sektörü açıldı (10 Aralık 2026) – ✅ YAYINDA
 
 **Canlı yayın kaydı (10 Aralık 2026):** veritabanı değişikliği canlıya uygulandı (Supabase → Database → Migrations: `education_sector`; 25 kategori, 12'si `egitim`, "Pet Kuaför" `evcil`). Site `main`'e birleştirildi (PR 51), Hostinger yayınladı. Canlıda kontrol edildi: ana sayfa kartı ve "Sektörler" menüsü sektör sayfasına götürüyor, sayfa 12 ders kategorisini ve eğitmen çağrısını gösteriyor, kategoriler sayfası 12 dersi "Eğitmen kaydı açık" notuyla listeliyor, güzellik sayfaları ve işletme sayfaları değişmeden çalışıyor.

@@ -7,7 +7,7 @@ import { BUSINESS_LIST_COLUMNS, fetchCategories } from '@/lib/api';
 import { claimBusinessReferral, clearStoredReferralCode, normalizeReferralCode, REFERRAL_CODE_PATTERN, storedReferralCode } from '@/lib/fieldAgent';
 import { slugify } from '@/lib/format';
 import { friendlyError } from '@/lib/errors';
-import { acceptsBusinesses, areaAt, cityByName, cityOrDefault, findCityDistrict } from '@/lib/cities';
+import { acceptsBusinesses, areaAt, cityByName, cityOrDefault, districtsByName, findCityDistrict } from '@/lib/cities';
 import { formatTrPhone, isPhone } from '@/lib/validation';
 import { isReservedEmail } from '@/lib/phoneLogin';
 import { useAuth } from '@/contexts/AuthContext';
@@ -176,7 +176,8 @@ export default function CreateBusiness({ onCreated }: { onCreated: (b: Business)
       const area = areaAt(c.latitude, c.longitude);
       if (area && acceptsBusinesses(area.city)) {
         set('city', area.city.name);
-        set('district', area.district.name);
+        // Only a district whose position is known is guessed; otherwise the owner picks it.
+        if (area.district) set('district', area.district.name);
       }
     }
   };
@@ -376,7 +377,7 @@ export default function CreateBusiness({ onCreated }: { onCreated: (b: Business)
               />
               <Select label={`İlçe / semt (${form.city || 'önce şehir seçin'})`} name="district" value={form.district} error={errors.district} disabled={!form.city} hint="Konumunuzu eklediyseniz şehri ve ilçeyi sizin için seçtik; yanlışsa değiştirin." onChange={(e) => set('district', e.target.value)}>
                 <option value="">Seçin</option>
-                {cityOrDefault(form.city).districts.map((d) => (
+                {districtsByName(cityOrDefault(form.city)).map((d) => (
                   <option key={d.name} value={d.name}>
                     {d.name}
                   </option>

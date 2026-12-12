@@ -19,6 +19,7 @@ import type { GenderFocus } from '@/lib/types';
 import { locale, tx } from '@/i18n/locale';
 import { searchMeta } from '@/lib/seo/meta';
 import { useSeo } from '@/lib/seo/useSeo';
+import { locativeTr } from '@/lib/seo/places';
 
 type Sort = DiscoverySort;
 const SORTS: { value: Sort; label: [string, string] }[] = [
@@ -43,7 +44,9 @@ export default function SearchPage() {
   const q = params.get('q') ?? '';
   const category = params.get('kategori') ?? '';
   const today = params.get('bugun') === '1';
-  const sort = (params.get('sirala') as Sort) || 'mesafe';
+  const { location, hasArea } = useUserLocation();
+  // "Nearest" needs the person's area; with only the city chosen the most popular come first.
+  const sort = (params.get('sirala') as Sort) || (hasArea ? 'mesafe' : 'populer');
   const maxPrice = Number(params.get('fiyat') ?? 0);
   const minRating = Number(params.get('puan') ?? 0);
   const gender = (params.get('cinsiyet') as GenderFocus | null) ?? null;
@@ -53,7 +56,6 @@ export default function SearchPage() {
     [q, category, today, sort, maxPrice, minRating, gender],
   );
   const { items: results, total, loading, loadingMore, hasMore, loadMore, error, reload } = useBusinessSearch(filters);
-  const { location } = useUserLocation();
   // Businesses that can be booked come before the sample profiles; each group keeps the chosen order.
   const ordered = useMemo(() => [...results].sort((a, z) => Number(isDemoBusiness(a.business)) - Number(isDemoBusiness(z.business))), [results]);
 
@@ -150,17 +152,24 @@ export default function SearchPage() {
         <ErrorState onRetry={reload} error={import.meta.env.DEV ? error : undefined} />
       ) : loading ? (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="skeleton h-[330px] !rounded-2xl" />)}</div>
+      ) : results.length === 0 && !q && !category && !today && !maxPrice && !minRating && !gender ? (
+        <EmptyState
+          icon={<MapPin className="h-6 w-6" />}
+          title={tx(`${locativeTr(location.city)} henüz işletme yok`, `No businesses in ${location.city} yet`)}
+          text={tx('Rango’ya katılan işletmeler şehrinize göre burada listelenecek.', 'Businesses that join Rango will be listed here for your city.')}
+          action={<Link to="/konum" className="inline-flex h-11 items-center rounded-full border border-line-strong px-5 text-sm font-semibold text-white transition-colors hover:bg-soft">{tx('Başka bir şehir seçin', 'Choose another city')}</Link>}
+        />
       ) : results.length === 0 ? (
         <EmptyState
           icon={<SearchX className="h-6 w-6" />}
           title={tx('Sonuç bulunamadı', 'No results')}
-          text={tx('Filtreleri gevşetmeyi veya farklı bir arama yapmayı deneyin.', 'Try loosening the filters or searching for something else.')}
+          text={tx(`${locativeTr(location.city)} aradık. Filtreleri gevşetmeyi veya farklı bir arama yapmayı deneyin.`, `We searched in ${location.city}. Try loosening the filters or searching for something else.`)}
           action={<Button variant="outline" onClick={() => setParams({}, { replace: true })}>{tx('Filtreleri temizle', 'Clear filters')}</Button>}
         />
       ) : (
         <div className={view === 'grid' ? 'grid gap-5 sm:grid-cols-2 lg:grid-cols-3' : 'grid gap-3 lg:grid-cols-2'}>
           {ordered.map((i) => (
-            <BusinessCard key={i.business.id} variant={view} business={i.business} distance={i.distance} openNow={i.openNow} favorite={ids.has(i.business.id)} onToggleFavorite={toggle} />
+            <BusinessCard key={i.business.id} variant={view} business={i.business} distance={hasArea ? i.distance : null} openNow={i.openNow} favorite={ids.has(i.business.id)} onToggleFavorite={toggle} />
           ))}
         </div>
       )}

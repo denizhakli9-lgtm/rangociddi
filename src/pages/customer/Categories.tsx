@@ -11,17 +11,33 @@ import { inCategory, isBookable, isLandingIndexable } from '@/lib/seo/listing';
 import { categoriesPageModel } from '@/lib/seo/pages/categories';
 import { useSeo } from '@/lib/seo/useSeo';
 import { scrollToHash } from '@/lib/scroll';
-import { DEFAULT_CITY } from '@/lib/seo/places';
+import { CITIES, slugifyTr, type PlaceCity } from '@/lib/seo/places';
+import { useUserLocation } from '@/contexts/LocationContext';
 
 /** Every category under its sector. The static page (seo/prerender.ts) draws the same model. */
 export default function Categories() {
   // Both are known at once when the page was opened as static HTML (embedded data), so the
   // list appears without a loading state.
   const { data, loading, error, reload } = useCategories();
-  const listingQ = useCityListing(DEFAULT_CITY.name);
+  // The chosen city's businesses. Cities with their own pages link to them; elsewhere a category
+  // leads to the search, which lists the chosen city.
+  const { location } = useUserLocation();
+  const pagesCity = CITIES.find((c) => c.name === location.city);
+  const city: PlaceCity = useMemo(() => pagesCity ?? { name: location.city, slug: slugifyTr(location.city), districts: [] }, [pagesCity, location.city]);
+  const listingQ = useCityListing(city.name);
   const lang = locale();
   const categories = useMemo(() => (data ?? []).map((c) => ({ id: c.id, slug: c.slug, name: categoryName(c), description: categoryDescription(c), sector: c.sector })), [data]);
-  const page = useMemo(() => categoriesPageModel(lang, DEFAULT_CITY, categories, listingQ.data), [lang, categories, listingQ.data]);
+  const page = useMemo(() => {
+    const model = categoriesPageModel(lang, city, categories, listingQ.data);
+    if (pagesCity) return model;
+    return {
+      ...model,
+      groups: model.groups.map((g) => ({
+        sector: { ...g.sector, path: undefined, more: undefined },
+        categories: g.categories.map((entry) => ({ ...entry, path: `/ara?kategori=${encodeURIComponent(entry.slug)}` })),
+      })),
+    };
+  }, [lang, city, pagesCity, categories, listingQ.data]);
   const meta = useMemo(() => {
     if (!data) return null;
     // The structured list names only the categories whose own page may be indexed.

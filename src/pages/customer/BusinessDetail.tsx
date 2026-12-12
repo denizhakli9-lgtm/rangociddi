@@ -54,7 +54,7 @@ export default function BusinessDetail() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { profile } = useAuth();
-  const { location, hasChosen } = useUserLocation();
+  const { location, hasArea } = useUserLocation();
   const { ids, toggle } = useFavorites();
   const [tab, setTab] = useState<Tab>('services');
   /** Index of the work photo opened large; null while closed. */
@@ -156,7 +156,7 @@ export default function BusinessDetail() {
   const goBack = () => ((window.history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate('/kesfet', { replace: true }));
   const depositLabel = b.deposit_type === 'percentage' ? `%${Number(b.deposit_value)}` : formatTRY(b.deposit_value);
   const address = fullAddress(b);
-  const distance = hasChosen && b.latitude != null && b.longitude != null ? formatDistance(distanceKm(location.lat, location.lng, b.latitude, b.longitude)) : null;
+  const distance = hasArea && b.latitude != null && b.longitude != null ? formatDistance(distanceKm(location.lat, location.lng, b.latitude, b.longitude)) : null;
 
   const share = async () => {
     // In the app window.location is https://localhost, so share the public site address.

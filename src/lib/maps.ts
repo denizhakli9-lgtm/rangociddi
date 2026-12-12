@@ -1,4 +1,4 @@
-import { ALL_DISTRICTS, cityAt, cityByName, isInCityBounds } from '@/lib/cities';
+import { ALL_DISTRICTS, cityAt, cityByName, isNearCity } from '@/lib/cities';
 
 export interface MapTarget {
   name: string;
@@ -16,11 +16,11 @@ export interface Coords {
 
 export type MapApp = 'google' | 'apple' | 'yandex';
 
-/** True when the point lies in the given city, or (no city given) in any of our cities. */
+/** True when the point can be in the given city, or (no city given) in Turkey. Generous on purpose: see isNearCity. */
 export function isInCity({ latitude, longitude }: Coords, city: string | null | undefined): boolean {
   if (!city) return !!cityAt(latitude, longitude);
   const c = cityByName(city);
-  return !!c && isInCityBounds(c, latitude, longitude);
+  return !!c && isNearCity(c, latitude, longitude);
 }
 
 /** True when the coordinates are just the district centre rather than a pin the owner placed. */

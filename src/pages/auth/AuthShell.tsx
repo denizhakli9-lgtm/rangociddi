@@ -21,7 +21,7 @@ export function AuthShell({ title, subtitle, children }: { eyebrow?: string; tit
         <img src={IMAGE} alt="" className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent px-12 pb-12 pt-40">
           <p className="max-w-sm font-display text-[40px] leading-[1.08] tracking-[-0.02em] text-[#fff]">{t.brand.tagline}</p>
-          <p className="mt-3 max-w-sm text-sm leading-relaxed text-[#fff]/80">{tx('İzmir’de kuaför, berber ve güzellik işletmeleri için online randevu.', 'Online booking for hair, barber and beauty businesses in İzmir.')}</p>
+          <p className="mt-3 max-w-sm text-sm leading-relaxed text-[#fff]/80">{tx('Türkiye genelinde kuaför, berber ve güzellik işletmeleri için online randevu.', 'Online booking for hair, barber and beauty businesses across Türkiye.')}</p>
         </div>
       </div>
       <div className="flex flex-col px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))] sm:px-12 lg:px-20">

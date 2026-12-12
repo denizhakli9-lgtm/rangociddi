@@ -609,4 +609,19 @@ EXCEPTION WHEN insufficient_privilege THEN NULL; END $$;
 RESET ROLE; SELECT t.login(NULL);
 SELECT t.ok((SELECT sector FROM categories WHERE slug = 'matematik') = 'egitim', 'müşteri bir kategorinin sektörünü değiştiremez');
 
+-- ---------------------------------------------------------------- şehre göre listeleme (81 il)
+UPDATE businesses SET city = 'Antalya' WHERE id = '00000000-0000-0000-0000-0000000000b2';
+SET ROLE anon;
+SELECT t.ok((SELECT count(*) = 1 AND bool_and(business->>'name' = 'Diğer Salon') AND max(total_count) = 1
+  FROM search_businesses(p_city := 'Antalya', p_limit := 50)), 'p_city yalnızca o şehrin işletmelerini döndürür ve sayar');
+SELECT t.ok(NOT EXISTS (SELECT 1 FROM search_businesses(p_city := 'İzmir', p_limit := 50) WHERE business->>'city' <> 'İzmir'), 'İzmir aramasında başka şehir yok');
+SELECT t.ok((SELECT count(*) FROM search_businesses(p_city := 'Van')) = 0, 'işletmesi olmayan şehir boş döner');
+SELECT t.ok((SELECT max(total_count) FROM search_businesses(p_limit := 50)) = (SELECT max(total_count) FROM search_businesses(p_city := '', p_limit := 50)), 'boş p_city filtre uygulamaz');
+-- Eski uygulama sürümleri p_city göndermeden, 12 adlı parametreyle çağırır.
+SELECT t.ok(EXISTS (SELECT 1 FROM search_businesses(p_lat := 38.42, p_lng := 27.14, p_category := NULL, p_query := NULL, p_max_price := NULL, p_min_rating := NULL,
+  p_gender := NULL, p_available_today := false, p_featured := false, p_sort := 'mesafe', p_limit := 24, p_offset := 0) WHERE business->>'city' = 'Antalya'), 'p_city olmadan bütün şehirler listelenir (eski sürümler)');
+RESET ROLE;
+SELECT t.ok((SELECT count(*) FROM pg_proc WHERE proname = 'search_businesses') = 2, 'search_businesses: yalnızca yeni (13 parametreli) public ve private sürüm kalır');
+UPDATE businesses SET city = 'İzmir' WHERE id = '00000000-0000-0000-0000-0000000000b2';
+
 \echo 'TÜM TESTLER GEÇTİ'

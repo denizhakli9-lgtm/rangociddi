@@ -74,7 +74,7 @@ export function SiteFooter() {
           <div className="col-span-2 md:col-span-3 lg:col-span-1">
             <Logo size="sm" />
             <p className="mt-3 max-w-[260px] text-sm leading-[1.55] text-mist">
-              {tx('İzmir’de kuaför, berber ve güzellik işletmeleri için online randevu.', 'Online booking for hair, barber and beauty businesses in İzmir.')}
+              {tx('Türkiye genelinde kuaför, berber ve güzellik işletmeleri için online randevu.', 'Online booking for hair, barber and beauty businesses across Türkiye.')}
             </p>
             <a {...whatsAppLinkProps()} className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-white underline-offset-4 hover:underline">
               <WhatsAppIcon className="h-[18px] w-[18px] text-[#1fa855]" />

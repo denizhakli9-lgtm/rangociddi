@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent, type MouseEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, MapPin, Search } from 'lucide-react';
+import { ArrowRight, MapPin, Search, Store } from 'lucide-react';
 import { useBusinessSearch } from '@/lib/useDiscovery';
 import { useCategories, useCityListing } from '@/lib/landingApi';
 import { checkTodayAvailability, fetchUpcomingAppointment } from '@/lib/homeData';
@@ -18,7 +18,8 @@ import { SectorFilter } from '@/components/sector/SectorFilter';
 import { HomeBusinessSection } from './HomeSections';
 import { categoryName } from '@/i18n/categories';
 import { dict, locale, tx } from '@/i18n/locale';
-import { DEFAULT_CITY, locativeTr } from '@/lib/seo/places';
+import { CITIES, DEFAULT_CITY, dativeTr, locativeQuestionTr, locativeTr } from '@/lib/seo/places';
+import { sectorAnchorPath } from '@/lib/seo/pages/common';
 import { heroCollageHtml } from '@/lib/seo/homeArt';
 import { HOME_STYLES as H } from '@/lib/seo/homeStyles';
 import { homeMeta } from '@/lib/seo/meta';
@@ -34,13 +35,15 @@ const MAX_SAMPLES = 6;
 
 export default function Home() {
   const { profile } = useAuth();
-  const { location, hasChosen } = useUserLocation();
+  const { location, hasChosen, hasArea } = useUserLocation();
   const categoriesQ = useCategories();
   const listingQ = useCityListing(DEFAULT_CITY.name);
-  // One request feeds every list on the page: nearest first once a location is chosen, most booked otherwise.
-  const discoveryQ = useBusinessSearch({ sort: hasChosen ? 'mesafe' : 'populer' }, HOME_PAGE_SIZE);
-  // Discovery is not limited to a city; the sections below are titled with the chosen one, so keep to it.
-  const inCity = useMemo(() => discoveryQ.items.filter((i) => (i.business.city || 'İzmir') === location.city), [discoveryQ.items, location.city]);
+  // One request feeds every list on the page, limited to the chosen city: nearest first when the
+  // person's area is known, most booked otherwise (a city chosen as a whole has no "near").
+  const discoveryQ = useBusinessSearch({ sort: hasArea ? 'mesafe' : 'populer' }, HOME_PAGE_SIZE);
+  const inCity = discoveryQ.items;
+  // The search, service and area links below lead to the city's own pages; only some cities have them.
+  const pagesCity = CITIES.find((c) => c.name === location.city);
   const bookable = useMemo(
     () => inCity.filter((i) => !isDemoBusiness(i.business) && !isTestBusiness(i.business.slug) && Number(i.business.min_price) > 0).slice(0, MAX_BOOKABLE),
     [inCity],
@@ -64,7 +67,7 @@ export default function Home() {
     event.preventDefault();
     navigate(`/ara${query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ''}`);
   };
-  const shared = { favorites: ids, toggle, showDistance: hasChosen, loading: discoveryQ.loading, error: discoveryQ.error, reload: discoveryQ.reload };
+  const shared = { favorites: ids, toggle, showDistance: hasArea, loading: discoveryQ.loading, error: discoveryQ.error, reload: discoveryQ.reload };
   const lang = locale();
   // The sector cards, how it works, links by service and area, the common questions and the call to
   // business owners: the same blocks (and structured data) the static home page carries.
@@ -81,8 +84,12 @@ export default function Home() {
   const blocks = useMemo(() => homeExtraBlocks(extrasInput), [extrasInput]);
   // The photographs lead where the sector cards lead (an open sector's page, otherwise its part of /kategoriler).
   const collageHtml = useMemo(
-    () => heroCollageHtml(lang, import.meta.env.BASE_URL, collageLinks(sectorItems(lang, extrasInput.city, extrasInput.businesses, extrasInput.categories))),
-    [lang, extrasInput],
+    () => {
+      const items = sectorItems(lang, extrasInput.city, extrasInput.businesses, extrasInput.categories);
+      // Without city pages each photograph leads to its sector's part of the category list.
+      return heroCollageHtml(lang, import.meta.env.BASE_URL, collageLinks(pagesCity ? items : items.map((item) => ({ ...item, path: undefined }))));
+    },
+    [lang, extrasInput, pagesCity],
   );
   // The collage is plain HTML: a click on one of its links is handed to the router, so the app does not reload.
   const openCollageLink = (event: MouseEvent<HTMLDivElement>) => {
@@ -93,15 +100,37 @@ export default function Home() {
     event.preventDefault();
     navigate(href);
   };
-  const sectorBlocks = useMemo(() => blocks.filter((block) => block.kind === 'sectors'), [blocks]);
-  // The bookable businesses are listed by the live section below, with today's free times.
-  const extras = useMemo(() => blocks.filter((block) => block.kind !== 'sectors' && block.kind !== 'businesses'), [blocks]);
-  const popular = useMemo(() => popularCategories(extrasInput), [extrasInput]);
+  // The bookable businesses are listed by the live section below, with today's free times; the
+  // service and area links are about the pilot city, so they are left out for other cities.
+  const extras = useMemo(() => blocks.filter((block) => block.kind !== 'sectors' && block.kind !== 'businesses' && (pagesCity || block.kind !== 'links')), [blocks, pagesCity]);
+  const popular = useMemo(() => (pagesCity ? popularCategories(extrasInput) : []), [extrasInput, pagesCity]);
   useSeo(useMemo(() => ({ ...homeMeta(lang), jsonLd: [...(homeMeta(lang).jsonLd ?? []), ...homeSchemas(extrasInput)] }), [lang, extrasInput]));
 
   // The sector pills appear once the list spans more than one sector.
   const [sector, setSector] = useState<SectorId | null>(null);
   const listedSectors = useMemo(() => SECTORS.filter((s) => bookable.some((i) => categorySector(i.business.categories) === s.id)), [bookable]);
+  // In a city without its own pages, the sector cards are open where the city has businesses of
+  // that sector and lead to the sector's part of the category list.
+  const sectorBlocks = useMemo(() => {
+    const own = blocks.filter((block) => block.kind === 'sectors');
+    if (pagesCity) return own;
+    const here = new Set(listedSectors.map((s) => s.id));
+    return own.map((block) =>
+      block.kind !== 'sectors'
+        ? block
+        : {
+            ...block,
+            items: block.items.map((item) => ({
+              ...item,
+              path: here.has(item.id) ? sectorAnchorPath(item.id) : undefined,
+              more: here.has(item.id) ? tx('Keşfet', 'Explore') : undefined,
+              note: here.has(item.id) ? undefined : tx('Yakında', 'Coming soon'),
+            })),
+          },
+    );
+  }, [blocks, pagesCity, listedSectors]);
+  // Nothing to book in the chosen city yet (the list answered and is empty).
+  const cityEmpty = hasChosen && !discoveryQ.loading && !discoveryQ.error && !bookable.length;
   const activeSector = sector && listedSectors.some((s) => s.id === sector) ? sector : null;
   const listed = useMemo(() => (activeSector ? bookable.filter((i) => categorySector(i.business.categories) === activeSector) : bookable), [bookable, activeSector]);
 
@@ -130,7 +159,7 @@ export default function Home() {
           </form>
           <Link to="/konum" className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm text-mist sm:hidden">
             <MapPin className="h-4 w-4 shrink-0 text-mist-2" strokeWidth={1.75} aria-hidden="true" />
-            {hasChosen ? location.label : tx('Yakınınızdaki işletmeler için konum seçin', 'Choose a location to see businesses near you')}
+            {hasChosen ? location.label : tx('Şehrinizi seçin', 'Choose your city')}
             <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           </Link>
           {popular.length > 0 && (
@@ -161,6 +190,9 @@ export default function Home() {
 
       <Blocks blocks={sectorBlocks} />
 
+      {cityEmpty ? (
+        <CityComingSoon city={location.city} />
+      ) : (
       <HomeBusinessSection
         {...shared}
         soft
@@ -170,9 +202,38 @@ export default function Home() {
         href="/ara"
         filter={listedSectors.length > 1 ? <SectorFilter value={activeSector} onChange={setSector} sectors={listedSectors} className="-mx-4 mt-5 px-4 sm:mx-0 sm:px-0" /> : undefined}
       />
+      )}
       <HomeBusinessSection {...shared} items={samples} quiet title={tx('Örnek profiller', 'Sample profiles')} description={tx('Bir işletme sayfasının Rango’da nasıl göründüğünü gösteren örnekler. Bu profillerden randevu alınamaz.', 'Examples of how a business page looks on Rango. These profiles cannot be booked.')} />
 
       <Blocks blocks={extras} />
     </div>
+  );
+}
+
+/** In place of the business list, for a chosen city that has no bookable business yet. */
+function CityComingSoon({ city }: { city: string }) {
+  return (
+    <section aria-labelledby="city-soon-title" className="overflow-hidden rounded-[28px] bg-soft px-6 py-10 sm:px-12 sm:py-14">
+      <p className="text-[13px] font-semibold text-mist">{tx('Seçtiğiniz şehir', 'Your city')} · {city}</p>
+      <h2 id="city-soon-title" className="mt-2 max-w-xl font-display text-[28px] font-semibold leading-[1.12] tracking-[-0.02em] text-white sm:text-[36px]">
+        {tx(`Rango ${dativeTr(city)} yeni geliyor.`, `Rango is just arriving in ${city}.`)}
+      </h2>
+      <p className="mt-3 max-w-lg text-[15px] leading-relaxed text-mist">
+        {tx(
+          `${locativeTr(city)} henüz Rango’dan randevu alınabilen bir işletme yok. İşletmeler katıldıkça burada, şehrinize göre listelenecek.`,
+          `There is no business in ${city} you can book on Rango yet. As businesses join, they will be listed here for your city.`,
+        )}
+      </p>
+      <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <Link to="/isletmeler-icin" className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-primary px-6 text-[15px] font-semibold text-primary-fg transition-colors hover:bg-primary/90">
+          <Store className="h-[18px] w-[18px]" aria-hidden="true" />
+          {tx(`İşletmeniz ${locativeQuestionTr(city)}? Katılın`, `Business in ${city}? Join`)}
+        </Link>
+        <Link to="/konum" className="inline-flex h-12 items-center justify-center gap-1.5 rounded-full px-5 text-[15px] font-semibold text-white transition-colors hover:bg-coal">
+          {tx('Başka bir şehir seçin', 'Choose another city')}
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
+      </div>
+    </section>
   );
 }

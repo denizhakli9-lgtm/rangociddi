@@ -59,6 +59,31 @@ export function locativeTr(name: string): string {
 }
 
 /**
+ * "İzmir" → "İzmir’e", "Ankara" → "Ankara’ya", "Van" → "Van’a": the place name with the Turkish
+ * dative ending ("to …"), written after an apostrophe as proper names are.
+ */
+export function dativeTr(name: string): string {
+  const lower = name.toLocaleLowerCase('tr-TR');
+  let vowel = 'a';
+  for (let i = lower.length - 1; i >= 0; i--) {
+    if (BACK_VOWELS.includes(lower[i])) break;
+    if (FRONT_VOWELS.includes(lower[i])) {
+      vowel = 'e';
+      break;
+    }
+  }
+  const last = lower[lower.length - 1];
+  const endsInVowel = BACK_VOWELS.includes(last) || FRONT_VOWELS.includes(last);
+  return `${name}’${endsInVowel ? 'y' : ''}${vowel}`;
+}
+
+/** The question word after a locative: "İzmir’de mi", "Ankara’da mı". */
+export function locativeQuestionTr(name: string): string {
+  const loc = locativeTr(name);
+  return `${loc} ${loc.endsWith('a') ? 'mı' : 'mi'}`;
+}
+
+/**
  * Kendi sayfaları (`/izmir`, `/izmir/karsiyaka`, …) olan şehirler.
  *
  * Uygulama `src/lib/cities.ts` içindeki tüm açık şehirlerde çalışır, ama bir şehrin sayfaları
@@ -71,9 +96,12 @@ export function locativeTr(name: string): string {
  */
 const CITIES_WITH_PAGES = ['İzmir'];
 
+// District pages are made only for districts whose own position is known (the city's curated list);
+// the other official districts only carry the city centre (src/lib/cities.ts).
 export const CITIES: PlaceCity[] = CITIES_WITH_PAGES.map((name) => {
   const city = cityOrDefault(name);
-  return { name: city.name, slug: slugifyTr(city.name), districts: city.districts.map((d) => ({ name: d.name, slug: slugifyTr(d.name), lat: d.lat, lng: d.lng })) };
+  const districts = city.districts.filter((d) => !d.approx);
+  return { name: city.name, slug: slugifyTr(city.name), districts: districts.map((d) => ({ name: d.name, slug: slugifyTr(d.name), lat: d.lat, lng: d.lng })) };
 });
 
 /** Rango's pilot city; every landing address currently starts with it. */

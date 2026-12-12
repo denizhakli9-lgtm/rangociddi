@@ -80,8 +80,8 @@ export function homeFaqItems(lang: SeoLang): FaqItem[] {
       q: pick(lang, 'Rango nedir?', 'What is Rango?'),
       a: pick(
         lang,
-        'Rango; kuaför, berber, güzellik merkezi, spa ve benzeri kişisel bakım işletmelerinden online randevu almanızı sağlayan bir platformdur. Rango şu anda İzmir’de hizmet veriyor.',
-        'Rango is a platform for booking hair salons, barbers, beauty salons, spas and similar personal-care businesses online. Rango currently serves İzmir.',
+        'Rango; kuaför, berber, güzellik merkezi, spa ve benzeri kişisel bakım işletmelerinden online randevu almanızı sağlayan bir platformdur. Rango İzmir’de başladı; Türkiye’nin 81 ilindeki işletmeler katılabiliyor ve şehrinizi seçtiğinizde o şehrin işletmelerini görürsünüz.',
+        'Rango is a platform for booking hair salons, barbers, beauty salons, spas and similar personal-care businesses online. Rango started in İzmir; businesses in all 81 provinces of Türkiye can join, and choosing your city shows its businesses.',
       ),
     },
     {

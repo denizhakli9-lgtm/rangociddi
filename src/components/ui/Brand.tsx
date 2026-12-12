@@ -40,7 +40,7 @@ export function WordMark({ className = '' }: { className?: string }) {
 export function RangoSignature({ className = '' }: { className?: string }) {
   return (
     <p className={`text-xs text-mist-3 ${className}`}>
-      Rango · {tx('İzmir', 'İzmir')}
+      Rango · Türkiye
     </p>
   );
 }

@@ -44,7 +44,7 @@ export default function AdminOverview() {
 
   return (
     <div>
-      <PageHeader eyebrow="Rango Yönetim" title="Platform genel bakış" text="İzmir pilot bölgesindeki tüm işletme, randevu ve ödeme hareketleri." />
+      <PageHeader eyebrow="Rango Yönetim" title="Platform genel bakış" text="Tüm şehirlerdeki işletme, randevu ve ödeme hareketleri." />
       {loading && !data ? (
         <SkeletonList count={3} className="h-28" />
       ) : error || !data ? (

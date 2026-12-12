@@ -2,6 +2,8 @@ export interface District {
   name: string;
   lat: number;
   lng: number;
+  /** The position is the city centre's, not the district's own: no distances are drawn from it. */
+  approx?: boolean;
 }
 
 export function distanceKm(aLat: number, aLng: number, bLat: number, bLng: number): number {

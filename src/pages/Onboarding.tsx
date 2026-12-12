@@ -13,7 +13,7 @@ const photo = (name: string) => `${import.meta.env.BASE_URL}sector-${name}.webp`
 const slides = [
   {
     image: photo('hair-5'),
-    title: ['İzmir’deki işletmeler tek yerde', 'İzmir’s businesses in one place'],
+    title: ['Şehrinizdeki işletmeler tek yerde', 'Your city’s businesses in one place'],
     text: ['Kuaförden spaya, berberden cilt bakımına: hizmetleri, fiyatları ve çalışma saatlerini karşılaştırın.', 'From hair salons to spas, barbers to skin care: compare services, prices and opening hours.'],
   },
   {

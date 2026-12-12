@@ -1,20 +1,24 @@
 /**
- * Rango'nun şehirleri ve her şehrin en hareketli semtleri: Türkiye'nin en kalabalık dört
- * büyükşehri, nüfusa göre sıralı (TÜİK ADNKS, 31.12.2024; yuvarlanmış). Semt listesi her şehrin
- * kalabalık, çarşısı ve kuaför/berber yoğunluğu yüksek merkez ilçe ve semtleridir; tam ilçe
- * listesi değildir. Koordinatlar semt merkezinin yaklaşık konumudur: en yakın işletmeleri
- * sıralamak ve işletme sahibi konum işaretlemediğinde haritada göstermek için kullanılır.
+ * Rango'nun şehirleri: Türkiye'nin 81 ili (src/lib/provinces.ts). İşletmeler her ilden kayıt
+ * olabilir; müşteriler her ili seçebilir ve o ilin işletmelerini görür.
+ *
+ * İlçe listesi her ilin resmî ilçeleridir. Dört büyükşehrin (İstanbul, Ankara, İzmir, Bursa)
+ * listesi bunlardan önce, kalabalık semtleri de kapsayan ve her birinin yaklaşık konumunu taşıyan
+ * elle hazırlanmış listeyle başlar (CURATED); kalan resmî ilçeler arkasından gelir. Konumu
+ * bilinmeyen ilçeler il merkezinin konumunu taşır ve `approx` ile işaretlidir: bu ilçelerde
+ * mesafe gösterilmez, en yakın işletme sıralaması yapılmaz.
  *
  * Önemli: işletmelerin `district` alanı buradaki adlarla birebir eşleşir. Var olan bir semtin
  * adını değiştirmek o semtteki işletmelerin eşleşmesini bozar; yeni semt eklemek güvenlidir.
  */
 import { distanceKm, type District } from './geo';
+import { PROVINCES } from './provinces';
 
 /**
- * - `open`: müşteriler konum seçip randevu alabilir, işletmeler kayıt olabilir.
- * - `soon`: işletmeler kayıt olabilir; müşterilere "Çok yakında" mesajı gösterilir ve şehirde
- *   onaylı ilk gerçek işletme yayına girdiği an müşterilere kendiliğinden açılır
- *   (src/lib/useOpenCities.ts).
+ * - `open`: pilot şehir, her zaman işletmeleri listelenir.
+ * - `soon`: işletmeler kayıt olabilir, müşteriler şehri seçebilir. Şehirde henüz yayında işletme
+ *   yoksa "çok yakında" mesajı görülür; onaylı ilk gerçek işletme yayına girdiği an şehir
+ *   kendiliğinden açılır (src/lib/useOpenCities.ts).
  */
 export type CityStatus = 'open' | 'soon';
 
@@ -22,28 +26,19 @@ export interface City {
   name: string;
   /** Plaka kodu. */
   plate: number;
-  /** Nüfus, milyon (yaklaşık). */
-  population: number;
   status: CityStatus;
-  /**
-   * İl sınırlarını kaba olarak kapsayan kutu: bir konumun hangi şehirde olduğunu anlamak ve
-   * işletme sahibinin işaretlediği noktayı denetlemek için. Kutular birbiriyle çakışmaz.
-   */
-  bounds: { minLat: number; maxLat: number; minLng: number; maxLng: number };
-  /** Şehir merkezi: konum seçilmemişken kullanılan nokta. */
+  /** Şehir merkezi: konum seçilmemişken ve konumu bilinmeyen ilçelerde kullanılan nokta. */
   center: District;
   districts: District[];
 }
 
 const d = (name: string, lat: number, lng: number): District => ({ name, lat, lng });
 
-export const CITY_LIST: City[] = [
-  {
-    name: 'İstanbul',
-    plate: 34,
-    population: 15.7,
-    status: 'soon',
-    bounds: { minLat: 40.8, maxLat: 41.6, minLng: 27.95, maxLng: 29.95 },
+/** Pilot şehir: müşterilere her zaman açık. */
+const ALWAYS_OPEN = new Set(['İzmir']);
+
+const CURATED: Record<string, { center: District; districts: District[] }> = {
+  'İstanbul': {
     center: d('Şişli', 41.06, 28.987),
     districts: [
       d('Kadıköy', 40.9906, 29.029),
@@ -70,12 +65,7 @@ export const CITY_LIST: City[] = [
       d('Esenyurt', 41.034, 28.68),
     ],
   },
-  {
-    name: 'Ankara',
-    plate: 6,
-    population: 5.86,
-    status: 'soon',
-    bounds: { minLat: 38.7, maxLat: 40.7, minLng: 31.25, maxLng: 33.95 },
+  'Ankara': {
     center: d('Kızılay', 39.9208, 32.8541),
     districts: [
       d('Kızılay', 39.9208, 32.8541),
@@ -95,12 +85,7 @@ export const CITY_LIST: City[] = [
       d('Pursaklar', 40.035, 32.9),
     ],
   },
-  {
-    name: 'İzmir',
-    plate: 35,
-    population: 4.49,
-    status: 'open',
-    bounds: { minLat: 37.8, maxLat: 39.4, minLng: 26.0, maxLng: 28.6 },
+  'İzmir': {
     center: d('Konak', 38.4189, 27.1287),
     // Pilot şehrin listesi: kayıtlı işletmeler bu adları kullanıyor, sıra ve adlar korunmalı.
     districts: [
@@ -122,12 +107,7 @@ export const CITY_LIST: City[] = [
       d('Çeşme', 38.3236, 26.3036),
     ],
   },
-  {
-    name: 'Bursa',
-    plate: 16,
-    population: 3.24,
-    status: 'soon',
-    bounds: { minLat: 39.55, maxLat: 40.65, minLng: 28.15, maxLng: 29.95 },
+  'Bursa': {
     center: d('Osmangazi', 40.195, 29.06),
     districts: [
       d('Nilüfer', 40.215, 28.985),
@@ -140,10 +120,40 @@ export const CITY_LIST: City[] = [
       d('İnegöl', 40.078, 29.51),
     ],
   },
-];
+};
 
-/** Cities where businesses can sign up: all of them, including those opening soon. */
-export const REGISTRATION_CITIES = CITY_LIST;
+export const CITY_LIST: City[] = PROVINCES.map(([plate, name, lat, lng, list]) => {
+  const curated = CURATED[name];
+  const center = curated?.center ?? d(name, lat, lng);
+  const known = curated?.districts ?? [];
+  const listed = new Set(known.map((x) => x.name));
+  const rest = list
+    .split('|')
+    .filter((n) => !listed.has(n))
+    .map((n): District => ({ name: n, lat: center.lat, lng: center.lng, approx: true }));
+  return { name, plate, status: ALWAYS_OPEN.has(name) ? 'open' : 'soon', center, districts: [...known, ...rest] };
+});
+
+const collator = new Intl.Collator('tr-TR');
+
+/** The 81 cities in alphabetical order, for lists people pick from. */
+export const CITIES_BY_NAME: City[] = [...CITY_LIST].sort((a, b) => collator.compare(a.name, b.name));
+
+/** A city's districts in alphabetical order, for drop-downs. */
+export function districtsByName(city: City): District[] {
+  return [...city.districts].sort((a, b) => collator.compare(a.name, b.name));
+}
+
+/** The districts whose own position is known, in the city's order: the ones a customer can pick as their area. */
+export function knownDistricts(city: City): District[] {
+  return city.districts.filter((x) => !x.approx);
+}
+
+/** The most populous cities, offered first where people pick a city. */
+export const POPULAR_CITY_NAMES = ['İstanbul', 'Ankara', 'İzmir', 'Bursa', 'Antalya', 'Konya', 'Adana', 'Gaziantep'] as const;
+
+/** Cities where businesses can sign up: all 81. */
+export const REGISTRATION_CITIES = CITIES_BY_NAME;
 
 export function acceptsBusinesses(city: City | undefined): boolean {
   return !!city;
@@ -152,9 +162,11 @@ export function acceptsBusinesses(city: City | undefined): boolean {
 /** Pilot şehir: eski kayıtlarda şehir bilgisi yoksa bu kabul edilir. */
 export const DEFAULT_CITY_NAME = 'İzmir';
 
+const BY_NAME = new Map(CITY_LIST.map((c) => [c.name.toLocaleLowerCase('tr-TR'), c]));
+
 export function cityByName(name: string | null | undefined): City | undefined {
   if (!name) return undefined;
-  return CITY_LIST.find((c) => c.name.toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'));
+  return BY_NAME.get(name.trim().toLocaleLowerCase('tr-TR'));
 }
 
 /** The city, falling back to the pilot city for records saved before cities existed. */
@@ -170,26 +182,67 @@ export function findCityDistrict(cityName: string | null | undefined, districtNa
 /** Every district of every city, with its city: for search and nearest-area lookups. */
 export const ALL_DISTRICTS: { city: City; district: District }[] = CITY_LIST.flatMap((city) => city.districts.map((district) => ({ city, district })));
 
-export function isInCityBounds(city: City, lat: number, lng: number): boolean {
-  const b = city.bounds;
-  return lat >= b.minLat && lat <= b.maxLat && lng >= b.minLng && lng <= b.maxLng;
+/**
+ * How far from its centre a point may lie and still be taken as being in a city. Provinces are
+ * not circles; this is generous on purpose (the farthest town of Antalya or Mersin is under 200 km
+ * from the centre) and only catches a pin dropped in the wrong part of the country.
+ */
+const CITY_REACH_KM = 230;
+
+/** True when the point is within reach of the city (see CITY_REACH_KM). */
+export function isNearCity(city: City, lat: number, lng: number): boolean {
+  return distanceKm(lat, lng, city.center.lat, city.center.lng) <= CITY_REACH_KM;
 }
 
-/** The city a point lies in, if it is one of ours. */
+/** How far a point is from a city: from its centre or its nearest district whose position is known. */
+function kmToCity(city: City, lat: number, lng: number): number {
+  let best = distanceKm(lat, lng, city.center.lat, city.center.lng);
+  for (const x of city.districts) if (!x.approx) best = Math.min(best, distanceKm(lat, lng, x.lat, x.lng));
+  return best;
+}
+
+/**
+ * No point in Turkey is farther than this from every city centre; a point farther than this from
+ * all of them is taken as being outside the country.
+ */
+const OUTSIDE_KM = 150;
+
+/**
+ * The city a point most likely lies in: the one whose centre (or known district) is closest.
+ * Provinces are not circles: near a provincial border, and in the far corners of large provinces,
+ * this can name the neighbour, so it is only ever a suggestion the person can change. Undefined
+ * well outside Turkey.
+ */
 export function cityAt(lat: number, lng: number): City | undefined {
-  return CITY_LIST.find((c) => isInCityBounds(c, lat, lng));
+  let best: City | undefined;
+  let bestKm = Infinity;
+  for (const c of CITY_LIST) {
+    const km = kmToCity(c, lat, lng);
+    if (km < bestKm) {
+      best = c;
+      bestKm = km;
+    }
+  }
+  return best && bestKm <= OUTSIDE_KM ? best : undefined;
 }
 
-/** The city a point lies in and that city's closest listed district. */
-export function areaAt(lat: number, lng: number): { city: City; district: District } | undefined {
+/** A known district within this distance of a point is taken as the point's district. */
+const DISTRICT_REACH_KM = 12;
+
+/**
+ * The city a point lies in and, where one is close enough, that city's nearest district whose
+ * position is known. Districts that only carry the city centre are never guessed.
+ */
+export function areaAt(lat: number, lng: number): { city: City; district?: District } | undefined {
   const city = cityAt(lat, lng);
   if (!city) return undefined;
-  let best = city.districts[0];
-  let bestKm = Infinity;
-  for (const d of city.districts) {
-    const km = distanceKm(lat, lng, d.lat, d.lng);
+  let best: District | undefined;
+  let bestKm = DISTRICT_REACH_KM;
+  for (const x of city.districts) {
+    if (x.approx) continue;
+    const km = distanceKm(lat, lng, x.lat, x.lng);
     if (km < bestKm) {
-      best = d;
+      best = x;
       bestKm = km;
     }
   }

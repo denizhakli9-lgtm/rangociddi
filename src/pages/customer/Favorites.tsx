@@ -14,7 +14,7 @@ import { tx } from '@/i18n/locale';
 
 export default function Favorites() {
   const navigate = useNavigate();
-  const { location } = useUserLocation();
+  const { location, hasArea } = useUserLocation();
   const { ids, toggle } = useFavorites();
   const { data, loading, error, reload } = useAsync(async () => {
     const { data: rows, error: err } = await supabase.from('favorites').select(`created_at, businesses(${PUBLIC_BUSINESS_COLUMNS})`).order('created_at', { ascending: false });
@@ -39,7 +39,7 @@ export default function Favorites() {
             <BusinessCard
               key={b.id}
               business={b}
-              distance={b.latitude != null && b.longitude != null ? distanceKm(location.lat, location.lng, b.latitude, b.longitude) : null}
+              distance={hasArea && b.latitude != null && b.longitude != null ? distanceKm(location.lat, location.lng, b.latitude, b.longitude) : null}
               favorite
               onToggleFavorite={toggle}
             />

@@ -1,214 +1,149 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Check, Clock, LocateFixed, MapPin, Search, Settings, Sparkles } from 'lucide-react';
-import { ALL_DISTRICTS, CITY_LIST, areaAt, cityOrDefault, type City } from '@/lib/cities';
+import { ArrowLeft, Check, MapPin, Search, Settings } from 'lucide-react';
+import { cityByName, knownDistricts, type City } from '@/lib/cities';
+import type { District } from '@/lib/geo';
 import { useOpenCities } from '@/lib/useOpenCities';
-import { locativeTr } from '@/lib/seo/places';
-import { useUserLocation } from '@/contexts/LocationContext';
+import { useDeviceArea } from '@/lib/useDeviceArea';
+import { dativeTr, locativeQuestionTr, locativeTr } from '@/lib/seo/places';
+import { cityLocation, useUserLocation, type UserLocation } from '@/contexts/LocationContext';
 import { useToast } from '@/contexts/ToastContext';
+import { CityPicker, type CityPick } from '@/components/location/CityPicker';
+import { foldSearch as fold } from '@/lib/serviceCategories';
 import { Button } from '@/components/ui/Button';
-import { canOpenAppSettings, getDevicePosition, isIOS, openAppSettings } from '@/lib/platform';
+import { canOpenAppSettings, openAppSettings } from '@/lib/platform';
 import { tx } from '@/i18n/locale';
 
-const FOLD: Record<string, string> = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' };
-const fold = (s: string) => s.toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g, (c) => FOLD[c] ?? c);
-
-/** "İstanbul, Ankara ve Bursa" */
-function joinNames(cities: City[], and: string): string {
-  const names = cities.map((c) => c.name);
-  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} ${and} ${names[names.length - 1]}`;
-}
-
-type Availability = 'open' | 'soon';
-
-function CityChip({ city, availability, selected, current, onClick }: { city: City; availability: Availability; selected: boolean; current: boolean; onClick: () => void }) {
-  const look = selected
-    ? 'border-gold-500/70 bg-gold-500/10 text-white'
-    : availability === 'open'
-      ? 'border-line bg-coal text-mist hover:border-white/40 hover:text-white'
-      : 'border-dashed border-gold-500/40 text-mist hover:border-gold-500/70 hover:text-white';
-  return (
-    <button type="button" aria-pressed={selected} onClick={onClick} className={`flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm transition-colors ${look}`}>
-      {city.name}
-      {current && <span className="h-1.5 w-1.5 rounded-full bg-gold-400" aria-label={tx('seçili konum', 'current location')} />}
-    </button>
-  );
-}
-
+/**
+ * Choosing the location: first the city (any of the 81), then, in cities whose districts have
+ * known positions, optionally the district, which lets lists show the nearest businesses first.
+ */
 export default function LocationSelect() {
-  const { location, setLocation } = useUserLocation();
+  const { location, hasChosen, setLocation } = useUserLocation();
   const { toast } = useToast();
   const navigate = useNavigate();
-  const [query, setQuery] = useState('');
-  const [locating, setLocating] = useState(false);
-  const [cityName, setCityName] = useState(() => cityOrDefault(location.city).name);
-  const city = cityOrDefault(cityName);
   const { isOpen } = useOpenCities();
-  // A "soon" city opens by itself once its first business is live (src/lib/useOpenCities.ts).
-  const availability = (c: City): Availability => (isOpen(c) ? 'open' : 'soon');
-  const open = CITY_LIST.filter((c) => availability(c) === 'open');
-  const soon = CITY_LIST.filter((c) => availability(c) === 'soon');
-  const openTr = joinNames(open, 've');
-  const openEn = joinNames(open, 'and');
-  const cityAvailability = availability(city);
+  const { locate, locating } = useDeviceArea();
   // iOS asks for location only once; after "Don't Allow" it can only be turned on in Settings.
   const [denied, setDenied] = useState(false);
+  // The city whose districts are being shown (step 2), if any.
+  const [areaCity, setAreaCity] = useState<City | null>(null);
+  const [query, setQuery] = useState('');
 
-  const choose = async (label: string, cityLabel: string, lat: number, lng: number) => {
-    await setLocation({ label, city: cityLabel, lat, lng });
-    toast(tx(`Konum ${label}, ${cityLabel} olarak ayarlandı`, `Location set to ${label}, ${cityLabel}`), 'success');
+  const choose = async (loc: UserLocation) => {
+    await setLocation(loc);
+    toast(loc.label === loc.city ? tx(`Şehriniz ${loc.city} olarak ayarlandı`, `Your city is set to ${loc.city}`) : tx(`Konum ${loc.label}, ${loc.city} olarak ayarlandı`, `Location set to ${loc.label}, ${loc.city}`), 'success');
     // Opened directly (shared link, new tab): there is no in-app page to go back to.
     if ((window.history.state?.idx ?? 0) > 0) navigate(-1);
     else navigate('/kesfet', { replace: true });
   };
 
-  const useDevice = () => {
-    setLocating(true);
+  const pickDistrict = (city: City, d: District) => choose({ label: d.name, city: city.name, lat: d.lat, lng: d.lng, precise: true });
+
+  const pickCity = ({ city, district }: CityPick) => {
+    if (district) return pickDistrict(city, district);
+    // Cities whose districts have known positions offer them next; elsewhere the city is the choice.
+    if (knownDistricts(city).length) {
+      setAreaCity(city);
+      setQuery('');
+      window.scrollTo({ top: 0 });
+    } else {
+      choose(cityLocation(city.name));
+    }
+  };
+
+  const useDevice = async () => {
     setDenied(false);
-    getDevicePosition({ highAccuracy: false, timeout: 10000 }).then(
-      ({ latitude, longitude }) => {
-        setLocating(false);
-        const nearest = areaAt(latitude, longitude);
-        // Only the matched district centre is kept, never the exact device fix,
-        // so a precise home address is never stored on the account.
-        if (nearest && !isOpen(nearest.city)) {
-          setCityName(nearest.city.name);
-          setQuery('');
-          toast(tx(`Rango ${locativeTr(nearest.city.name)} çok yakında! Şimdilik ${locativeTr(openTr)} randevu alabilirsiniz.`, `Rango is coming to ${nearest.city.name} very soon! For now you can book in ${openEn}.`), 'info');
-        } else if (nearest) {
-          choose(`${nearest.district.name} (${tx('Konumum', 'My location')})`, nearest.city.name, nearest.district.lat, nearest.district.lng);
-        } else {
-          toast(tx('Konumunuz hizmet verdiğimiz şehirlerin dışında görünüyor. Lütfen listeden bir şehir ve semt seçin.', 'You seem to be outside the cities we serve. Please choose a city and area from the list.'), 'error');
-        }
-      },
-      (err) => {
-        setLocating(false);
-        if (err === 'denied') setDenied(true);
-        toast(
-          err === 'unsupported'
-            ? tx('Tarayıcınız konum özelliğini desteklemiyor.', 'Your browser does not support location.')
-            : err === 'denied'
-              ? isIOS
-                ? tx('Konum izni kapalı. Ayarlar > Rango > Konum’dan izin verebilir ya da listeden bir semt seçebilirsiniz.', 'Location access is off. You can allow it in Settings > Rango > Location, or choose an area from the list.')
-                : tx('Konum izni alınamadı. Lütfen listeden bir semt seçin.', 'Location permission was not granted. Please choose an area from the list.')
-              : err === 'off'
-                ? isIOS
-                  ? tx('Telefonunuzun konum servisleri kapalı. Ayarlar > Gizlilik ve Güvenlik > Konum Servisleri’nden açabilir ya da listeden bir semt seçebilirsiniz.', 'Location Services are off on your phone. You can turn them on in Settings > Privacy & Security > Location Services, or choose an area from the list.')
-                  : tx('Telefonunuzun konum özelliği kapalı. Hızlı ayarlardan Konum’u açabilir ya da listeden bir semt seçebilirsiniz.', 'Location is turned off on your phone. You can turn it on in quick settings, or choose an area from the list.')
-              : tx('Konumunuz şu an alınamadı. Lütfen listeden bir semt seçin.', 'Your location could not be found right now. Please choose an area from the list.'),
-          'error',
-        );
-      },
-    );
+    const result = await locate();
+    if (result.ok) return choose(result.location);
+    if (result.denied) setDenied(true);
+    toast(result.message, 'error');
   };
 
-  // Accent-insensitive, so "karsiyaka" also finds Karşıyaka. A search looks through every city
-  // (by district or city name); without one, the chosen city's districts are listed.
-  const q = fold(query.trim());
-  const list = q
-    ? ALL_DISTRICTS.filter((e) => fold(e.district.name).includes(q) || fold(e.city.name).includes(q))
-    : cityAvailability === 'open'
-      ? city.districts.map((district) => ({ city, district }))
-      : [];
-  const selectCity = (c: City) => {
-    setCityName(c.name);
-    setQuery('');
-  };
+  const districts = useMemo(() => {
+    if (!areaCity) return [];
+    const q = fold(query.trim());
+    const list = knownDistricts(areaCity);
+    return q ? list.filter((d) => fold(d.name).includes(q)) : list;
+  }, [areaCity, query]);
 
-  return (
-    <div className="mx-auto max-w-xl animate-fade-up">
-      <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px] text-white">{tx('Konumunuzu seçin', 'Choose your location')}</h1>
-      <p className="mt-2 text-sm text-mist">{tx(
-          `Size en yakın işletmeleri göstermek için konumunuzu seçin. Rango şu an ${locativeTr(openTr)} hizmet veriyor${soon.length ? `; ${joinNames(soon, 've')} çok yakında` : ''}.`,
-          `Choose your location to see the businesses nearest to you. Rango currently serves ${openEn}${soon.length ? `; ${joinNames(soon, 'and')} ${soon.length === 1 ? 'is' : 'are'} coming very soon` : ''}.`,
-        )}</p>
+  if (areaCity) {
+    const wholeActive = hasChosen && location.city === areaCity.name && location.precise === false;
+    return (
+      <div className="mx-auto max-w-xl animate-fade-up">
+        <button type="button" onClick={() => setAreaCity(null)} className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-sm font-medium text-mist transition-colors hover:text-white">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {tx('Şehri değiştir', 'Change city')}
+        </button>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-[28px]">{tx(`${locativeTr(areaCity.name)} semtiniz`, `Your area in ${areaCity.name}`)}</h1>
+        <p className="mt-2 text-sm text-mist">{tx('Semtinizi seçerseniz size en yakın işletmeleri önce gösteririz. İsterseniz şehrin tamamını da seçebilirsiniz.', 'Choose your area to see the nearest businesses first, or choose the whole city.')}</p>
 
-      <Button variant="outline" full size="lg" className="mt-8" loading={locating} icon={<LocateFixed className="h-4 w-4" />} onClick={useDevice}>
-        {tx('Mevcut konumumu kullan', 'Use my current location')}
-      </Button>
-      {denied && canOpenAppSettings && (
-        <Button variant="ghost" full className="mt-2" icon={<Settings className="h-4 w-4" />} onClick={openAppSettings}>
-          {tx('Ayarlar’da konum iznini aç', 'Turn on location in Settings')}
-        </Button>
-      )}
-      <p className="mt-2 text-xs leading-relaxed text-mist-2">{tx('Konumunuz yalnızca size en yakın semti bulmak için cihazınızda kullanılır; tam konumunuz saklanmaz, yalnızca seçilen semt kaydedilir.', 'Your location is only used on your device to find the nearest area; your exact position is never stored, only the chosen area.')}</p>
-
-      <div role="group" aria-label={tx('Şehir', 'City')} className="mt-8">
-        <p className="text-[13px] font-medium text-mist-2">{open.length > 1 ? tx('Hizmet verdiğimiz şehirler', 'Cities we serve') : tx('Hizmet verdiğimiz şehir', 'City we serve')}</p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {open.map((c) => <CityChip key={c.name} city={c} availability="open" selected={c.name === city.name} current={location.city === c.name} onClick={() => selectCity(c)} />)}
+        <div className="relative mt-6">
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-mist-2" aria-hidden="true" />
+          <input type="search" aria-label={tx('Semt ara', 'Search areas')} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tx(`${areaCity.name} içinde semt ara`, `Search areas in ${areaCity.name}`)} className="h-12 w-full rounded-xl border border-line-strong bg-coal pl-11 pr-4 text-sm text-white placeholder:text-mist-3 focus:border-white/60 focus:outline-none" />
         </div>
-        {soon.length > 0 && (
-          <>
-            <p className="mt-5 flex items-center gap-1.5 text-[13px] font-medium text-gold-400"><Clock className="h-3.5 w-3.5" />{tx('Çok yakında', 'Coming very soon')}</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {soon.map((c) => <CityChip key={c.name} city={c} availability="soon" selected={c.name === city.name} current={false} onClick={() => selectCity(c)} />)}
-            </div>
-          </>
-        )}
-      </div>
 
-      <div className="relative mt-5">
-        <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-mist-2" />
-        <input aria-label={tx('Semt veya şehir ara', 'Search areas or cities')} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={cityAvailability === 'open' ? tx(`${city.name} içinde semt ara`, `Search areas in ${city.name}`) : tx('Semt veya şehir ara', 'Search areas or cities')} className="h-12 w-full rounded-xl border border-line bg-coal pl-11 pr-4 text-sm text-white placeholder:text-mist-3 focus:border-gold-500/60 focus:outline-none" />
-      </div>
-
-      {!q && cityAvailability === 'soon' ? (
-        <div className="mt-4 overflow-hidden rounded-2xl border border-gold-500/40 bg-gold-500/[0.06] px-6 py-9 text-center">
-          <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-gold-500/15">
-            <Sparkles className="h-6 w-6 text-gold-400" />
-          </span>
-          <p className="mt-4 text-[13px] font-semibold uppercase tracking-[0.14em] text-gold-400">{tx('Çok yakında', 'Coming very soon')}</p>
-          <h2 className="mt-1.5 font-display text-[26px] leading-tight text-white">{tx(`Rango ${locativeTr(city.name)} çok yakında!`, `Rango is coming to ${city.name}!`)}</h2>
-          <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-mist">
-            {tx(
-              `${locativeTr(city.name)}ki kuaför, berber ve güzellik salonlarını Rango’ya taşıyoruz. Çok yakında buradan birkaç dokunuşla randevu alabileceksiniz.`,
-              `We are bringing ${city.name}’s hair, barber and beauty salons to Rango. Very soon you will be able to book them here in a few taps.`,
-            )}
-          </p>
-          <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-mist-2">{tx(`O zamana kadar ${locativeTr(openTr)} randevu alabilirsiniz.`, `Until then, you can book in ${openEn}.`)}</p>
-          <div className="mt-6 flex flex-col items-center gap-1">
-            {open[0] && (
-              <Button variant="outline" onClick={() => selectCity(open[0])}>
-                {tx(`${open[0].name} semtlerini gör`, `See areas in ${open[0].name}`)}
-              </Button>
-            )}
-            <Link to="/isletmeler-icin" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-white underline-offset-4 hover:underline">
-              {tx(`İşletmeniz ${locativeTr(city.name)} ${locativeTr(city.name).endsWith('a') ? 'mı' : 'mi'}? Şimdiden katılın`, `Business in ${city.name}? Join now`)} <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-        </div>
-      ) : (
-      <div className="mt-4 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-coal">
-        {list.map(({ city: c, district: d }) => {
-          const active = location.city === c.name && location.label === d.name;
-          const state = availability(c);
-          if (state !== 'open') {
-            return (
-              <div key={`${c.name}/${d.name}`} aria-disabled="true" className="flex w-full items-center gap-3 px-5 py-4 opacity-60">
-                <MapPin className="h-4 w-4 text-mist-3" />
-                <span className="flex-1">
-                  <span className="block text-sm text-white">{d.name}</span>
-                  <span className="text-xs text-mist-2">{c.name}</span>
-                </span>
-                <span className="rounded-full border border-line px-2.5 py-0.5 text-[11px] font-medium text-mist-2">{tx('Çok yakında', 'Very soon')}</span>
-              </div>
-            );
-          }
-          return (
-            <button key={`${c.name}/${d.name}`} type="button" aria-current={active ? 'true' : undefined} onClick={() => choose(d.name, c.name, d.lat, d.lng)} className="flex w-full items-center gap-3 px-5 py-4 text-left transition hover:bg-white/[0.03]">
-              <MapPin className={`h-4 w-4 ${active ? 'text-gold-400' : 'text-mist-2'}`} />
+        <div className="mt-4 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-coal">
+          {!query.trim() && (
+            <button type="button" aria-current={wholeActive ? 'true' : undefined} onClick={() => choose(cityLocation(areaCity.name))} className="flex w-full items-center gap-3 px-5 py-4 text-left transition-colors hover:bg-soft">
+              <MapPin className="h-4 w-4 text-white" aria-hidden="true" />
               <span className="flex-1">
-                <span className="block text-sm text-white">{d.name}</span>
-                <span className="text-xs text-mist-2">{c.name}</span>
+                <span className="block text-sm font-semibold text-white">{tx(`Tüm ${areaCity.name}`, `All of ${areaCity.name}`)}</span>
+                <span className="text-xs text-mist-2">{tx('Şehrin tüm işletmeleri, en popülerler önce', 'Every business in the city, most popular first')}</span>
               </span>
-              {active && <Check className="h-4 w-4 text-gold-400" />}
+              {wholeActive && <Check className="h-4 w-4 text-white" aria-hidden="true" />}
             </button>
-          );
-        })}
-        {!list.length && <p className="px-5 py-6 text-center text-sm text-mist-2">{tx('Bu isimde bir semt veya şehir bulunamadı.', 'No area or city found with this name.')}</p>}
+          )}
+          {districts.map((d) => {
+            const active = hasChosen && location.city === areaCity.name && location.label === d.name;
+            return (
+              <button key={d.name} type="button" aria-current={active ? 'true' : undefined} onClick={() => pickDistrict(areaCity, d)} className="flex w-full items-center gap-3 px-5 py-4 text-left transition-colors hover:bg-soft">
+                <MapPin className={`h-4 w-4 ${active ? 'text-white' : 'text-mist-2'}`} aria-hidden="true" />
+                <span className="flex-1 text-sm text-white">{d.name}</span>
+                {active && <Check className="h-4 w-4 text-white" aria-hidden="true" />}
+              </button>
+            );
+          })}
+          {query.trim() && !districts.length && <p className="px-5 py-6 text-center text-sm text-mist-2">{tx('Bu isimde bir semt bulunamadı.', 'No area found with this name.')}</p>}
+        </div>
+        {!isOpen(areaCity) && <SoonNote city={areaCity} />}
       </div>
+    );
+  }
+
+  const current = hasChosen ? cityByName(location.city) : undefined;
+  return (
+    <div className="mx-auto max-w-2xl animate-fade-up">
+      <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-[28px]">{tx('Hangi şehirdesiniz?', 'Which city are you in?')}</h1>
+      <p className="mt-2 text-sm text-mist">{tx('Seçtiğiniz şehrin işletmelerini listeleriz. Türkiye’nin 81 ilinden birini seçin ya da konumunuzu kullanın.', 'We list the businesses of the city you choose. Pick one of Türkiye’s 81 provinces or use your location.')}</p>
+      {hasChosen && (
+        <p className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-soft px-3 py-1.5 text-[13px] text-white">
+          <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+          {tx('Şu an:', 'Now:')} <span className="font-semibold">{location.label === location.city ? location.city : `${location.label}, ${location.city}`}</span>
+        </p>
       )}
+
+      <div className="mt-6">
+        {denied && canOpenAppSettings && (
+          <Button variant="ghost" full className="mb-2" icon={<Settings className="h-4 w-4" />} onClick={openAppSettings}>
+            {tx('Ayarlar’da konum iznini aç', 'Turn on location in Settings')}
+          </Button>
+        )}
+        <CityPicker current={current?.name} onPick={pickCity} onUseDevice={useDevice} locating={locating} />
+      </div>
+      <p className="mt-4 text-xs leading-relaxed text-mist-2">{tx('Konumunuz yalnızca size en yakın semti bulmak için cihazınızda kullanılır; tam konumunuz saklanmaz, yalnızca seçilen semt kaydedilir.', 'Your location is only used on your device to find the nearest area; your exact position is never stored, only the chosen area.')}</p>
+    </div>
+  );
+}
+
+/** Under the district list of a city that has no bookable business yet. */
+function SoonNote({ city }: { city: City }) {
+  return (
+    <div className="mt-5 rounded-2xl bg-soft px-5 py-4 text-sm leading-relaxed text-mist">
+      <p className="font-semibold text-white">{tx(`Rango ${dativeTr(city.name)} yeni geliyor`, `Rango is just arriving in ${city.name}`)}</p>
+      <p className="mt-1">{tx(`${locativeTr(city.name)} henüz randevu alınabilen işletme yok; işletmeler katıldıkça burada listelenecek.`, `There are no bookable businesses in ${city.name} yet; they will be listed here as they join.`)}</p>
+      <Link to="/isletmeler-icin" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-white underline-offset-4 hover:underline">
+        {tx(`İşletmeniz ${locativeQuestionTr(city.name)}? Rango’ya katılın`, `Business in ${city.name}? Join Rango`)}
+      </Link>
     </div>
   );
 }

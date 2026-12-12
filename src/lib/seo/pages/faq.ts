@@ -59,7 +59,11 @@ function bookingGroup(lang: SeoLang): FaqItem[] {
     },
     {
       q: pick(lang, 'Rango hangi şehirde hizmet veriyor?', 'Where is Rango available?'),
-      a: pick(lang, 'Rango şu anda İzmir’de hizmet veriyor.', 'Rango currently serves İzmir, Türkiye.'),
+      a: pick(
+        lang,
+        'Rango İzmir’de başladı ve Türkiye’nin 81 iline açık: her ildeki işletmeler kayıt olabiliyor. Sitede şehrinizi seçtiğinizde o şehirdeki işletmeleri görürsünüz.',
+        'Rango started in İzmir and is open across all 81 provinces of Türkiye: businesses in any province can join. Choose your city on the site to see the businesses there.',
+      ),
       link: { label: pick(lang, 'İzmir’deki işletmeler', 'Businesses in İzmir'), path: '/izmir' },
     },
   ];

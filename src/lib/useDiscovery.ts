@@ -11,6 +11,8 @@ export interface DiscoveryItem {
   distance: number | null;
   /** From working hours: open at this moment. */
   openNow: boolean;
+  /** From working hours: open now or still opening later today (whether or not any time is free). */
+  worksToday: boolean;
   /** Free time left today: from the first free slot when known, otherwise from working hours. */
   availableToday: boolean;
   /** Search results only: the service the query matched and its exact price. */
@@ -51,7 +53,7 @@ async function loadPage(query: DiscoveryQuery) {
       : firstSlot === null
         ? false
         : hasTimeLeftToday(h);
-    return { business, distance, match, firstSlot, openNow: isOpenNow(h), availableToday };
+    return { business, distance, match, firstSlot, openNow: isOpenNow(h), worksToday: isOpenNow(h) || hasTimeLeftToday(h, 0), availableToday };
   });
   return { items, total: page.total, fetched: page.fetched, serverTotal: page.serverTotal };
 }

@@ -5,9 +5,11 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 ---
 
-## Müşteri testi düzeltmeleri: aranan hizmetin fiyatı, gerçek ilk boş saat, paket önerisi, tarih/saat araması (14 Aralık 2026) – ⏳ Veritabanı yayında, site ve mağaza sürümleri bekliyor
+## Müşteri testi düzeltmeleri: aranan hizmetin fiyatı, gerçek ilk boş saat, paket önerisi, tarih/saat araması (14 Aralık 2026) – ✅ YAYINDA (site ve veritabanı; mağaza sürümleri bekliyor)
 
 **Canlı yayın kaydı – veritabanı (14 Aralık 2026):** iki değişiklik canlıya uygulandı (Supabase → Database → Migrations: `search_businesses_v2`, `service_packages`). Kontrol edildi: canlıdaki fonksiyon tanımları ve yetkileri (anon, authenticated, service_role) yerelde test edilenlerle birebir aynı; yalnızca 17 parametreli `search_businesses` kaldı. Eski uygulamaların 12 parametreli çağrısı 6 gerçek işletme döndürüyor (önceden 28: 19 örnek işletme, Black Blade ve Rango Demo Kuaför artık listede yok). "Saç kesimi" + İzmir: 4 işletme, aranan hizmetin fiyatıyla (Sosa Barber Club ₺550); ₺500 sınırıyla 0. "demo" araması demo salonu buluyor. `first_free_slots` 6 işletmenin hepsine ilk boş saat veriyor. `services.package_items` eklendi (310 hizmetin hiçbiri henüz paket değil).
+
+**Canlı yayın kaydı – site (14 Aralık 2026):** `main`'e birleştirildi (PR 56), Hostinger yayınladı. Canlıda iPhone 13 görünümüyle kontrol edildi: "Saç kesimi" araması 4 kart, Sosa Barber Club kartında "İlk müsait: Yarın 13:00 · Saç Kesimi ₺550"; ₺500 sınırıyla "₺500 ve altında “Saç kesimi” bulunamadı", "En uygun fiyat: ₺550." ve "Fiyat filtresini kaldır"; yarın 17:00–20:00 araması 5 işletme; "demo" araması Rango Demo Kuaför'ü buluyor; ana sayfada "Örnek profiller" yok, 6 kartta ilk boş saat var; sayfada hata ve başarısız istek yok. Android: GitHub Actions imzalı `rango-1.156.aab` (sürüm kodu 100156) üretti; Play'e elle yüklenecek (`PLAY_SERVICE_ACCOUNT_JSON` tanımlı değil).
 
 **Mağaza sürümleri:** iPhone için `APP-STORE-REHBERI.md` → "Yeni sürüm … (14 Aralık 2026)", Android için `MOBIL-REHBERI.md` → "3d".
 
@@ -51,6 +53,7 @@ Mağazadaki eski uygulama sürümleri yeni veritabanıyla çalışır: arama ayn
 - Fiyatlar liste fiyatıdır; kampanya indirimi kartta ve filtrede hesaba katılmaz (işletme sayfasında ve ödemede katılır).
 - İlk boş saat en çok 7 gün ileriye bakar; aranan hizmet yoksa her uzmanın en kısa hizmetine bakar (en çok 6 hizmet).
 - Tarih/saat filtresi her aramada işletmelerin boş saatini tek tek hesaplar. Bugünkü işletme sayısında hızlıdır; bir şehirde yüzlerce işletme olduğunda hızlandırılması gerekir.
+- Kategori çipleri, aramaya uyan işletmelerin bütün kategorilerini gösterir ("Saç kesimi" → Kuaför, Berber, Güzellik Merkezi ama o salonlar ek kategori olarak seçtiyse Masaj, Manikür gibi kategoriler de). Hizmetlerin platform kategorisi olmadığı için daha dar süzülemez.
 - Gizlilik metninde Pexels'ten bahseden cümleler şimdilik duruyor: mağazadaki eski uygulama sürümleri veritabanındaki örnek Pexels adreslerini hâlâ gösterebilir.
 
 ### Testler

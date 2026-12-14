@@ -89,8 +89,12 @@ export type Block =
   | { kind: 'businesses'; title?: string; text?: string; items: BusinessSummary[]; tone?: 'soft'; action?: BlockLink }
   /** Pills that lead to sibling pages; the page's own pill is marked `current`. `sector` colours the current one. */
   | { kind: 'chips'; label: string; sector?: SectorId; items: (BlockLink & { current?: boolean })[] }
-  /** Sector cards. `compact` draws them as one-line rows (the "other sectors" list). */
-  | { kind: 'sectors'; title: string; text?: string; id?: string; compact?: boolean; items: SectorItem[] }
+  /**
+   * Sector cards. `compact` draws them as one-line rows (the "other sectors" list). When `soonLabel`
+   * is set and the block has both open sectors (with a `path`) and not-yet-open ones, the open ones
+   * are drawn as slim cards and the others are only named on one line after this label (see `splitSectors`).
+   */
+  | { kind: 'sectors'; title: string; text?: string; id?: string; compact?: boolean; soonLabel?: string; items: SectorItem[] }
   | { kind: 'table'; title: string; text?: string; head: string[]; rows: string[][]; note?: string }
   | { kind: 'links'; title: string; text?: string; items: BlockLink[] }
   | { kind: 'steps'; title: string; text?: string; items: { title: string; text: string }[] }
@@ -122,6 +126,18 @@ export function breadcrumbItems(blocks: Block[]): { name: string; path?: string 
     if (b.kind === 'hero' && b.band?.crumbs) return b.band.crumbs;
   }
   return [];
+}
+
+/**
+ * A sectors block with a `soonLabel`, split for the slim view: the open sectors (cards) and the
+ * ones still to come (named on one line). Null when the block is drawn as full cards, i.e. without
+ * a label, as rows, or when every sector is open or none is.
+ */
+export function splitSectors(block: Extract<Block, { kind: 'sectors' }>): { open: SectorItem[]; soon: SectorItem[] } | null {
+  if (!block.soonLabel || block.compact) return null;
+  const open = block.items.filter((item) => item.path);
+  const soon = block.items.filter((item) => !item.path);
+  return open.length && soon.length ? { open, soon } : null;
 }
 
 /** The rating as it is written on a card: "4.8 (12)". Empty for a business without reviews. */

@@ -621,7 +621,217 @@ SELECT t.ok((SELECT max(total_count) FROM search_businesses(p_limit := 50)) = (S
 SELECT t.ok(EXISTS (SELECT 1 FROM search_businesses(p_lat := 38.42, p_lng := 27.14, p_category := NULL, p_query := NULL, p_max_price := NULL, p_min_rating := NULL,
   p_gender := NULL, p_available_today := false, p_featured := false, p_sort := 'mesafe', p_limit := 24, p_offset := 0) WHERE business->>'city' = 'Antalya'), 'p_city olmadan bütün şehirler listelenir (eski sürümler)');
 RESET ROLE;
-SELECT t.ok((SELECT count(*) FROM pg_proc WHERE proname = 'search_businesses') = 2, 'search_businesses: yalnızca yeni (13 parametreli) public ve private sürüm kalır');
+SELECT t.ok((SELECT count(*) FROM pg_proc WHERE proname = 'search_businesses') = 2, 'search_businesses: yalnızca yeni public ve private sürüm kalır');
 UPDATE businesses SET city = 'İzmir' WHERE id = '00000000-0000-0000-0000-0000000000b2';
+
+-- ---------------------------------------------------------------- arama v2: hizmet fiyatı, örnek/deneme işletmeleri, gerçek müsaitlik
+INSERT INTO auth.users (id, email, raw_user_meta_data, raw_app_meta_data, email_confirmed_at) VALUES
+ ('00000000-0000-0000-0000-0000000000a3', 'owner3@example.com', '{"account_type":"business","full_name":"Berber Sahibi"}', '{"provider":"email"}', now()),
+ ('00000000-0000-0000-0000-0000000000a4', 'owner4@example.com', '{"account_type":"business","full_name":"Kuaför Sahibi"}', '{"provider":"email"}', now()),
+ ('00000000-0000-0000-0000-0000000000a5', 'owner5@example.com', '{"account_type":"business","full_name":"Boş Salon Sahibi"}', '{"provider":"email"}', now()),
+ ('00000000-0000-0000-0000-0000000000a6', 'owner6@example.com', '{"account_type":"business","full_name":"Demo Sahibi"}', '{"provider":"email"}', now());
+INSERT INTO businesses (id, owner_id, category_id, name, slug, status, city)
+SELECT v.id::uuid, v.owner::uuid, c.id, v.name, v.slug, 'approved', 'Testili'
+FROM (VALUES
+  ('00000000-0000-0000-0000-0000000000b3', '00000000-0000-0000-0000-0000000000a3', 'Arama Berber', 'arama-berber'),
+  ('00000000-0000-0000-0000-0000000000b4', '00000000-0000-0000-0000-0000000000a4', 'Ucuz Kuaför', 'ucuz-kuafor'),
+  ('00000000-0000-0000-0000-0000000000b5', NULL, 'Örnek Berber', 'ornek-berber-test'),
+  ('00000000-0000-0000-0000-0000000000b6', '00000000-0000-0000-0000-0000000000a5', 'Boş Salon', 'bos-salon'),
+  ('00000000-0000-0000-0000-0000000000b7', '00000000-0000-0000-0000-0000000000a6', 'Rango Demo Kuaför', 'rango-demo-kuafor')
+) v(id, owner, name, slug) CROSS JOIN categories c WHERE c.slug = 'berber';
+INSERT INTO working_hours (business_id, weekday, open_time, close_time)
+SELECT b, d, '09:00', '18:00' FROM unnest(ARRAY['00000000-0000-0000-0000-0000000000b3', '00000000-0000-0000-0000-0000000000b4',
+  '00000000-0000-0000-0000-0000000000b5', '00000000-0000-0000-0000-0000000000b7']::uuid[]) b, generate_series(1,7) d;
+INSERT INTO employees (id, business_id, full_name) VALUES
+ ('00000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-0000000000b3', 'Usta 3'),
+ ('00000000-0000-0000-0000-0000000000e4', '00000000-0000-0000-0000-0000000000b4', 'Usta 4'),
+ ('00000000-0000-0000-0000-0000000000e5', '00000000-0000-0000-0000-0000000000b5', 'Usta 5'),
+ ('00000000-0000-0000-0000-0000000000e7', '00000000-0000-0000-0000-0000000000b7', 'Usta 7');
+INSERT INTO services (id, business_id, name, price, duration_minutes, sort_order) VALUES
+ ('00000000-0000-0000-0000-00000000d301', '00000000-0000-0000-0000-0000000000b3', 'Saç Kesimi', 550, 30, 0),
+ ('00000000-0000-0000-0000-00000000d302', '00000000-0000-0000-0000-0000000000b3', 'Sakal Kesimi', 350, 30, 1),
+ ('00000000-0000-0000-0000-00000000d303', '00000000-0000-0000-0000-0000000000b3', 'Saç ve Sakal Tıraşı', 700, 30, 2),
+ ('00000000-0000-0000-0000-00000000d304', '00000000-0000-0000-0000-0000000000b3', 'Fön', 100, 30, 3),
+ ('00000000-0000-0000-0000-00000000d401', '00000000-0000-0000-0000-0000000000b4', 'Saç Kesimi', 450, 30, 0),
+ ('00000000-0000-0000-0000-00000000d501', '00000000-0000-0000-0000-0000000000b5', 'Saç Kesimi', 100, 30, 0),
+ ('00000000-0000-0000-0000-00000000d701', '00000000-0000-0000-0000-0000000000b7', 'Saç Kesimi', 200, 30, 0);
+INSERT INTO employee_services (employee_id, service_id)
+SELECT v.e::uuid, v.s::uuid FROM (VALUES
+ ('00000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-00000000d301'), ('00000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-00000000d302'),
+ ('00000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-00000000d303'), ('00000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-00000000d304'),
+ ('00000000-0000-0000-0000-0000000000e4', '00000000-0000-0000-0000-00000000d401'), ('00000000-0000-0000-0000-0000000000e5', '00000000-0000-0000-0000-00000000d501'),
+ ('00000000-0000-0000-0000-0000000000e7', '00000000-0000-0000-0000-00000000d701')) v(e, s);
+SELECT ((now() AT TIME ZONE 'Europe/Istanbul')::date + 3) AS d3 \gset
+
+SET ROLE anon;
+SELECT t.ok((SELECT string_agg(business->>'slug', ',' ORDER BY business->>'slug') FROM search_businesses(p_query := 'Saç kesimi', p_city := 'Testili', p_limit := 50))
+  = 'arama-berber,ucuz-kuafor', 'aramada örnek, deneme ve hizmeti olmayan işletmeler yok');
+SELECT t.ok((SELECT max(total_count) FROM search_businesses(p_query := 'Saç kesimi', p_city := 'Testili', p_limit := 50)) = 2, 'toplam sayı yalnızca listelenebilir işletmeleri sayar');
+SELECT t.ok((SELECT business->>'match_service' = 'Saç Kesimi' AND (business->>'match_price')::numeric = 550 AND (business->>'min_price')::numeric = 100
+  AND business->>'match_service_id' = '00000000-0000-0000-0000-00000000d301'
+  FROM search_businesses(p_query := 'Saç kesimi', p_city := 'Testili') WHERE business->>'slug' = 'arama-berber'), 'kartta aranan hizmet ve fiyatı (₺550), işletmenin en ucuz hizmeti (₺100) değil');
+SELECT t.ok((SELECT string_agg(business->>'slug', ',') FROM search_businesses(p_query := 'Saç kesimi', p_city := 'Testili', p_max_price := 500)) = 'ucuz-kuafor',
+  '₺500 ve altı: saç kesimi ₺550 olan işletme çıkmaz');
+SELECT t.ok((SELECT count(*) FROM search_businesses(p_query := 'Saç kesimi', p_city := 'Testili', p_max_price := 550)) = 2, '₺550 sınırı ikisini de getirir');
+SELECT t.ok((SELECT bool_and(business->>'match_service' = 'Saç Kesimi') AND count(*) = 3 FROM (
+  SELECT business FROM search_businesses(p_query := 'SAÇ KESİMİ', p_city := 'Testili') WHERE business->>'slug' = 'arama-berber'
+  UNION ALL SELECT business FROM search_businesses(p_query := 'sac kesimi', p_city := 'Testili') WHERE business->>'slug' = 'arama-berber'
+  UNION ALL SELECT business FROM search_businesses(p_query := '  saç   KESİMİ ', p_city := 'Testili') WHERE business->>'slug' = 'arama-berber') x),
+  'büyük/küçük harf, Türkçe karakter ve boşluk farkı yok sayılır');
+SELECT t.ok((SELECT business->>'match_service' FROM search_businesses(p_query := 'sakal', p_city := 'Testili') WHERE business->>'slug' = 'arama-berber') = 'Sakal Kesimi',
+  'birden fazla hizmet eşleşirse adı sorguyla başlayan seçilir');
+SELECT t.ok((SELECT business->>'match_service' FROM search_businesses(p_query := 'saç', p_city := 'Testili') WHERE business->>'slug' = 'arama-berber') = 'Saç Kesimi',
+  'eşit eşleşmede en ucuz hizmet seçilir');
+SELECT t.ok((SELECT business->>'match_service' FROM search_businesses(p_query := 'saç', p_city := 'Testili', p_max_price := 300) WHERE business->>'slug' = 'arama-berber') IS NULL,
+  'fiyat sınırına uyan eşleşen hizmet yoksa işletme listelenmez');
+SELECT t.ok((SELECT business->>'match_service' FROM search_businesses(p_query := 'saç', p_city := 'Testili', p_max_price := 600) WHERE business->>'slug' = 'arama-berber') = 'Saç Kesimi',
+  'gösterilen hizmet fiyat sınırının içindedir');
+SELECT t.ok((SELECT (business->'match_service') = 'null'::jsonb FROM search_businesses(p_query := 'Arama', p_city := 'Testili', p_max_price := 400)) IS TRUE,
+  'adıyla bulunan işletmede en düşük hizmet fiyatı kullanılır');
+SELECT t.ok((SELECT string_agg(business->>'slug', ',' ORDER BY ord) FROM (SELECT business, row_number() OVER () ord FROM search_businesses(p_query := 'saç kesimi', p_city := 'Testili', p_sort := 'fiyat')) x)
+  = 'ucuz-kuafor,arama-berber', 'En uygun fiyat sıralaması aranan hizmetin fiyatına göre');
+SELECT t.ok(EXISTS (SELECT 1 FROM search_businesses(p_query := 'demo', p_city := 'Testili') WHERE business->>'slug' = 'rango-demo-kuafor'), 'demo işletme "demo" aramasıyla bulunur (App Store incelemesi)');
+SELECT t.ok(NOT EXISTS (SELECT 1 FROM search_businesses(p_query := 'kuaför', p_city := 'Testili') WHERE business->>'slug' = 'rango-demo-kuafor')
+  AND EXISTS (SELECT 1 FROM search_businesses(p_query := 'kuaför', p_city := 'Testili') WHERE business->>'slug' = 'ucuz-kuafor'), 'demo işletme sıradan aramalarda çıkmaz');
+SELECT t.ok((SELECT business->'categories'->>'sector' FROM search_businesses(p_city := 'Testili') WHERE business->>'slug' = 'arama-berber') = 'guzellik', 'kategori nesnesinde sektör var');
+SELECT t.ok(EXISTS (SELECT 1 FROM search_businesses(p_lat := NULL, p_lng := NULL, p_category := NULL, p_query := 'Saç kesimi', p_max_price := 500, p_min_rating := NULL,
+  p_gender := NULL, p_available_today := false, p_featured := false, p_sort := 'mesafe', p_limit := 50, p_offset := 0) WHERE business->>'slug' = 'ucuz-kuafor' AND business ? 'match_price')
+  AND NOT EXISTS (SELECT 1 FROM search_businesses(p_lat := NULL, p_lng := NULL, p_category := NULL, p_query := 'Saç kesimi', p_max_price := 500, p_min_rating := NULL,
+  p_gender := NULL, p_available_today := false, p_featured := false, p_sort := 'mesafe', p_limit := 50, p_offset := 0) WHERE business->>'slug' = 'arama-berber'),
+  'eski 12 parametreli çağrı yeni fiyat kuralını kullanır');
+SELECT t.ok((SELECT count(*) FROM search_businesses(p_query := '%', p_city := 'Testili')) = 0 AND (SELECT count(*) FROM search_businesses(p_query := '_', p_city := 'Testili')) = 0,
+  '% ve _ harf olarak aranır');
+
+-- İlk boş saat
+SELECT t.ok((SELECT count(*) = 1 AND bool_and(business_id = '00000000-0000-0000-0000-0000000000b3' AND slot_start = ((:'d3'::date + time '09:00') AT TIME ZONE 'Europe/Istanbul')
+  AND cardinality(slots) = 3 AND duration_minutes = 30)
+  FROM first_free_slots(ARRAY['00000000-0000-0000-0000-0000000000b3', '00000000-0000-0000-0000-0000000000b5', '00000000-0000-0000-0000-0000000000b6']::uuid[], :'d3', 1)),
+  'ilk boş saat: örnek ve hizmeti olmayan işletme dönmez');
+SELECT t.ok((SELECT service_id = '00000000-0000-0000-0000-00000000d302' AND service_name = 'Sakal Kesimi' AND price = 350
+  FROM first_free_slots(ARRAY['00000000-0000-0000-0000-0000000000b3']::uuid[], :'d3', 1, NULL, NULL, ARRAY['00000000-0000-0000-0000-00000000d302', '00000000-0000-0000-0000-00000000d401']::uuid[])),
+  'aranan hizmet verilirse ilk boş saat o hizmet için');
+SELECT t.ok((SELECT slot_start = ((:'d3'::date + time '17:00') AT TIME ZONE 'Europe/Istanbul')
+  FROM first_free_slots(ARRAY['00000000-0000-0000-0000-0000000000b3']::uuid[], :'d3', 1, '17:00', '20:00')), 'saat aralığı: 17:00–20:00 arasındaki ilk saat');
+SELECT t.ok(NOT EXISTS (
+  SELECT 1 FROM first_free_slots(ARRAY['00000000-0000-0000-0000-0000000000b3']::uuid[], :'d3', 1) f
+  WHERE f.slot_start NOT IN (SELECT g.slot_start FROM get_available_slots(f.service_id, NULL, :'d3') g)), 'ilk boş saat get_available_slots ile aynı');
+RESET ROLE;
+INSERT INTO time_slots (business_id, starts_at, ends_at) VALUES
+ ('00000000-0000-0000-0000-0000000000b3', (:'d3'::date + time '00:00') AT TIME ZONE 'Europe/Istanbul', (:'d3'::date + 1 + time '00:00') AT TIME ZONE 'Europe/Istanbul');
+SET ROLE anon;
+SELECT t.ok((SELECT slot_start IS NULL AND slots IS NULL FROM first_free_slots(ARRAY['00000000-0000-0000-0000-0000000000b3']::uuid[], :'d3', 1)), 'dolu günde slot_start boş döner');
+SELECT t.ok((SELECT slot_start = ((:'d3'::date + 1 + time '09:00') AT TIME ZONE 'Europe/Istanbul') FROM first_free_slots(ARRAY['00000000-0000-0000-0000-0000000000b3']::uuid[], :'d3', 2)),
+  'dolu günden sonraki ilk boş gün');
+SELECT t.ok((SELECT string_agg(business->>'slug', ',') FROM search_businesses(p_city := 'Testili', p_free_from := :'d3')) = 'ucuz-kuafor', 'tarih filtresi: o gün dolu işletme çıkmaz');
+SELECT t.ok((SELECT count(*) = 2 AND max(total_count) = 2 FROM search_businesses(p_city := 'Testili', p_free_from := :'d3', p_free_to := :'d3'::date + 1)), 'iki günlük aralıkta ikisi de var');
+SELECT t.ok((SELECT count(*) FROM search_businesses(p_city := 'Testili', p_free_from := :'d3', p_free_to := :'d3'::date + 1, p_free_time_from := '18:00', p_free_time_to := '20:00')) = 0,
+  'kapanıştan sonraki saat aralığında işletme yok');
+SELECT t.ok((SELECT count(*) FROM first_free_slots(ARRAY['00000000-0000-0000-0000-0000000000b3']::uuid[], :'d3', 30)) = 1, '30 gün istenince 7 güne kısılır, hata vermez');
+RESET ROLE;
+INSERT INTO time_slots (business_id, starts_at, ends_at)
+SELECT b, ((now() AT TIME ZONE 'Europe/Istanbul')::date + time '00:00') AT TIME ZONE 'Europe/Istanbul', ((now() AT TIME ZONE 'Europe/Istanbul')::date + 1 + time '00:00') AT TIME ZONE 'Europe/Istanbul'
+FROM unnest(ARRAY['00000000-0000-0000-0000-0000000000b3', '00000000-0000-0000-0000-0000000000b4']::uuid[]) b;
+SET ROLE anon;
+SELECT t.ok((SELECT count(*) FROM search_businesses(p_city := 'Testili', p_available_today := true)) = 0, 'Bugün müsait: bugünü dolu işletme çıkmaz (çalışma saati açık olsa da)');
+SELECT t.err($$SELECT * FROM private.business_first_slot('00000000-0000-0000-0000-0000000000b3', current_date, current_date)$$, 'permission denied', 'yardımcı fonksiyon ziyaretçiye kapalı');
+RESET ROLE;
+SELECT t.ok((SELECT count(*) FROM pg_proc WHERE proname = 'first_free_slots') = 2, 'first_free_slots: public ve private');
+
+-- Uzmanlara göre: kısa hizmetleri yapan uzman izinliyken işletme "dolu" sayılmaz; aranan hizmetin uzmanı
+-- yoksa başka bir hizmetin saati onun yerine gösterilmez.
+INSERT INTO auth.users (id, email, raw_user_meta_data, raw_app_meta_data, email_confirmed_at) VALUES
+ ('00000000-0000-0000-0000-0000000000a8', 'owner8@example.com', '{"account_type":"business","full_name":"Uzman Salon Sahibi"}', '{"provider":"email"}', now());
+INSERT INTO businesses (id, owner_id, category_id, name, slug, status, city)
+SELECT '00000000-0000-0000-0000-0000000000b8', '00000000-0000-0000-0000-0000000000a8', c.id, 'Uzman Salon', 'uzman-salon', 'approved', 'Testili2'
+FROM categories c WHERE c.slug = 'berber';
+INSERT INTO working_hours (business_id, weekday, open_time, close_time)
+SELECT '00000000-0000-0000-0000-0000000000b8', d, '09:00', '18:00' FROM generate_series(1,7) d;
+INSERT INTO employees (id, business_id, full_name) VALUES
+ ('00000000-0000-0000-0000-0000000000e8', '00000000-0000-0000-0000-0000000000b8', 'Kaş Uzmanı'),
+ ('00000000-0000-0000-0000-0000000000e9', '00000000-0000-0000-0000-0000000000b8', 'Saç Uzmanı');
+INSERT INTO services (id, business_id, name, price, duration_minutes, sort_order) VALUES
+ ('00000000-0000-0000-0000-00000000d801', '00000000-0000-0000-0000-0000000000b8', 'Kaş Alımı', 150, 15, 0),
+ ('00000000-0000-0000-0000-00000000d802', '00000000-0000-0000-0000-0000000000b8', 'Bıyık Alımı', 100, 10, 1),
+ ('00000000-0000-0000-0000-00000000d803', '00000000-0000-0000-0000-0000000000b8', 'Saç Kesimi', 500, 30, 2),
+ ('00000000-0000-0000-0000-00000000d804', '00000000-0000-0000-0000-0000000000b8', 'Erkek Saç Kesimi', 550, 30, 3),
+ ('00000000-0000-0000-0000-00000000d805', '00000000-0000-0000-0000-0000000000b8', 'Sakal', 200, 30, 4),
+ ('00000000-0000-0000-0000-00000000d806', '00000000-0000-0000-0000-0000000000b8', 'Sakal Uzun', 300, 30, 5);
+INSERT INTO employee_services (employee_id, service_id)
+SELECT v.e::uuid, v.s::uuid FROM (VALUES
+ ('00000000-0000-0000-0000-0000000000e8', '00000000-0000-0000-0000-00000000d801'), ('00000000-0000-0000-0000-0000000000e8', '00000000-0000-0000-0000-00000000d802'),
+ ('00000000-0000-0000-0000-0000000000e9', '00000000-0000-0000-0000-00000000d803'), ('00000000-0000-0000-0000-0000000000e9', '00000000-0000-0000-0000-00000000d806')) v(e, s);
+-- Kaş uzmanı o gün izinli (uzmana özel kapalı zaman).
+INSERT INTO time_slots (business_id, employee_id, starts_at, ends_at) VALUES
+ ('00000000-0000-0000-0000-0000000000b8', '00000000-0000-0000-0000-0000000000e8',
+  (:'d3'::date + time '00:00') AT TIME ZONE 'Europe/Istanbul', (:'d3'::date + 1 + time '00:00') AT TIME ZONE 'Europe/Istanbul');
+SET ROLE anon;
+SELECT t.ok((SELECT slot_start = ((:'d3'::date + time '09:00') AT TIME ZONE 'Europe/Istanbul') AND service_name = 'Saç Kesimi'
+  FROM first_free_slots(ARRAY['00000000-0000-0000-0000-0000000000b8']::uuid[], :'d3', 1)),
+  'kısa hizmetlerin uzmanı izinliyken diğer uzmanın ilk boş saati gelir');
+SELECT t.ok((SELECT count(*) FROM search_businesses(p_city := 'Testili2', p_free_from := :'d3')) = 1, 'tarih filtresi: bir uzmanı boş olan işletme listelenir');
+SELECT t.ok((SELECT slot_start IS NULL AND slots IS NULL AND service_name = 'Erkek Saç Kesimi'
+  FROM first_free_slots(ARRAY['00000000-0000-0000-0000-0000000000b8']::uuid[], :'d3', 7, NULL, NULL, ARRAY['00000000-0000-0000-0000-00000000d804']::uuid[])),
+  'uzmanı olmayan aranan hizmet: başka hizmetin saati gösterilmez, boş saat yok döner');
+SELECT t.ok((SELECT count(*) FROM search_businesses(p_city := 'Testili2', p_query := 'erkek saç kesimi', p_free_from := :'d3', p_free_to := :'d3'::date + 1)) = 0,
+  'tarih filtresi: aranan hizmet randevuya kapalıysa işletme çıkmaz');
+SELECT t.ok((SELECT business->>'match_service' = 'Erkek Saç Kesimi' FROM search_businesses(p_city := 'Testili2', p_query := 'erkek saç kesimi')),
+  'tarih filtresi olmadan aranan hizmet yine eşleşir (fiyatı görünür)');
+-- "Sakal" (₺200) adı tam eşleşir ama uzmanı yok; "Sakal Uzun" (₺300) randevuya açık: o seçilir, işletme listelenir.
+SELECT t.ok((SELECT business->>'match_service' = 'Sakal Uzun' AND (business->>'match_price')::numeric = 300
+  FROM search_businesses(p_city := 'Testili2', p_query := 'sakal')), 'randevuya açık eşleşen hizmet, uzmanı olmayan tam eşleşmeden önce gelir');
+SELECT t.ok((SELECT count(*) FROM search_businesses(p_city := 'Testili2', p_query := 'sakal', p_free_from := :'d3')) = 1,
+  'tarih filtresi: başka bir eşleşen hizmeti randevuya açık işletme listelenir');
+RESET ROLE;
+-- today_open: "Bugün dolu" yalnızca bugün hâlâ bir randevu başlatılabilecekken söylenir.
+SELECT (now() AT TIME ZONE 'Europe/Istanbul')::time < time '20:00' AS early,
+       (now() AT TIME ZONE 'Europe/Istanbul')::time < time '23:00' AS before23 \gset
+UPDATE working_hours SET open_time = '00:00', close_time = ((now() AT TIME ZONE 'Europe/Istanbul') + interval '3 hours')::time, is_closed = false
+WHERE business_id = '00000000-0000-0000-0000-0000000000b8' AND weekday = extract(isodow FROM (now() AT TIME ZONE 'Europe/Istanbul')::date)::int AND :'early';
+SET ROLE anon;
+SELECT t.ok(NOT :'early' OR (SELECT today_open FROM first_free_slots(ARRAY['00000000-0000-0000-0000-0000000000b8']::uuid[])),
+  'today_open: kapanışa 3 saat varken bugün randevu başlatılabilir');
+RESET ROLE;
+-- Kalan sürenin tamamı molada: bugün başlatılabilecek saat yok (dolu değil).
+UPDATE working_hours SET break_start = ((now() AT TIME ZONE 'Europe/Istanbul') + interval '30 minutes')::time,
+  break_end = ((now() AT TIME ZONE 'Europe/Istanbul') + interval '3 hours')::time
+WHERE business_id = '00000000-0000-0000-0000-0000000000b8' AND weekday = extract(isodow FROM (now() AT TIME ZONE 'Europe/Istanbul')::date)::int AND :'early';
+SET ROLE anon;
+SELECT t.ok(NOT :'early' OR (SELECT NOT today_open FROM first_free_slots(ARRAY['00000000-0000-0000-0000-0000000000b8']::uuid[])),
+  'today_open: kalan başlangıçların hepsi moladaysa false');
+RESET ROLE;
+UPDATE working_hours SET break_start = NULL, break_end = NULL
+WHERE business_id = '00000000-0000-0000-0000-0000000000b8' AND weekday = extract(isodow FROM (now() AT TIME ZONE 'Europe/Istanbul')::date)::int;
+UPDATE working_hours SET open_time = '00:00', close_time = ((now() AT TIME ZONE 'Europe/Istanbul') + interval '30 minutes')::time, is_closed = false
+WHERE business_id = '00000000-0000-0000-0000-0000000000b8' AND weekday = extract(isodow FROM (now() AT TIME ZONE 'Europe/Istanbul')::date)::int AND :'before23';
+SET ROLE anon;
+SELECT t.ok(NOT :'before23' OR (SELECT NOT today_open AND (slot_start IS NULL OR slot_start::date >= (now() AT TIME ZONE 'Europe/Istanbul')::date)
+  FROM first_free_slots(ARRAY['00000000-0000-0000-0000-0000000000b8']::uuid[])),
+  'today_open: kapanışa en erken rezervasyon süresinden az kaldıysa bugün sayılmaz (dolu değil, geç)');
+RESET ROLE;
+UPDATE working_hours SET is_closed = true
+WHERE business_id = '00000000-0000-0000-0000-0000000000b8' AND weekday = extract(isodow FROM (now() AT TIME ZONE 'Europe/Istanbul')::date)::int;
+SET ROLE anon;
+SELECT t.ok((SELECT NOT today_open FROM first_free_slots(ARRAY['00000000-0000-0000-0000-0000000000b8']::uuid[])), 'today_open: kapalı günde false');
+RESET ROLE;
+
+-- ---------------------------------------------------------------- paket hizmetler
+SELECT t.login('00000000-0000-0000-0000-0000000000a3'); SET ROLE authenticated;
+UPDATE services SET package_items = ARRAY['00000000-0000-0000-0000-00000000d301', '00000000-0000-0000-0000-00000000d302']::uuid[] WHERE id = '00000000-0000-0000-0000-00000000d303';
+SELECT t.ok((SELECT cardinality(package_items) FROM services WHERE id = '00000000-0000-0000-0000-00000000d303') = 2, 'sahip paket içeriğini seçer');
+SELECT t.err($$UPDATE services SET package_items = ARRAY['00000000-0000-0000-0000-00000000d301']::uuid[] WHERE id = '00000000-0000-0000-0000-00000000d304'$$, 'services_package_items_check', 'tek hizmetlik paket olmaz');
+SELECT t.err($$UPDATE services SET package_items = ARRAY['00000000-0000-0000-0000-00000000d304', '00000000-0000-0000-0000-00000000d301']::uuid[] WHERE id = '00000000-0000-0000-0000-00000000d304'$$, 'services_package_items_check', 'paket kendini içeremez');
+SELECT t.err($$UPDATE services SET package_items = ARRAY['00000000-0000-0000-0000-00000000d302', '00000000-0000-0000-0000-00000000d302']::uuid[] WHERE id = '00000000-0000-0000-0000-00000000d304'$$, 'VEYRA_INVALID_INPUT_PACKAGE', 'aynı hizmet iki kez yazılamaz');
+SELECT t.err($$UPDATE services SET package_items = ARRAY['00000000-0000-0000-0000-00000000d302', '00000000-0000-0000-0000-00000000d401']::uuid[] WHERE id = '00000000-0000-0000-0000-00000000d304'$$, 'VEYRA_INVALID_INPUT_PACKAGE', 'başka işletmenin hizmeti pakete giremez');
+SELECT t.err($$UPDATE services SET package_items = ARRAY['00000000-0000-0000-0000-00000000d303', '00000000-0000-0000-0000-00000000d302']::uuid[] WHERE id = '00000000-0000-0000-0000-00000000d304'$$, 'VEYRA_INVALID_INPUT_PACKAGE', 'paket başka paketi içeremez');
+SELECT t.err($$UPDATE services SET package_items = ARRAY['00000000-0000-0000-0000-00000000d302', '00000000-0000-0000-0000-00000000d304']::uuid[] WHERE id = '00000000-0000-0000-0000-00000000d301'$$, 'VEYRA_INVALID_INPUT_PACKAGE', 'paketin içindeki hizmet paket yapılamaz');
+INSERT INTO services (business_id, name, price, duration_minutes) VALUES ('00000000-0000-0000-0000-0000000000b3', 'Eski sürüm hizmeti', 100, 30);
+SELECT t.ok((SELECT package_items = '{}' FROM services WHERE name = 'Eski sürüm hizmeti'), 'package_items gönderilmeden eklenen hizmet normal hizmettir');
+RESET ROLE; SELECT t.login('00000000-0000-0000-0000-0000000000a4'); SET ROLE authenticated;
+UPDATE services SET package_items = '{}' WHERE id = '00000000-0000-0000-0000-00000000d303';
+RESET ROLE; SELECT t.login(NULL);
+SELECT t.ok((SELECT cardinality(package_items) FROM services WHERE id = '00000000-0000-0000-0000-00000000d303') = 2, 'başka işletme paketi değiştiremez');
+DELETE FROM services WHERE id = '00000000-0000-0000-0000-00000000d302';
+UPDATE services SET price = 650 WHERE id = '00000000-0000-0000-0000-00000000d303';
+SELECT t.ok((SELECT price = 650 AND cardinality(package_items) = 2 FROM services WHERE id = '00000000-0000-0000-0000-00000000d303'), 'içindeki hizmet silinen paket yine kaydedilebilir');
 
 \echo 'TÜM TESTLER GEÇTİ'

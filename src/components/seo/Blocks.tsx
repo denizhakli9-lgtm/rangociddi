@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ARROW_PATHS, BLOCK_STYLES as S, CHECK_PATH, SEARCH_PATHS, STAR_PATH } from '@/lib/seo/blockStyles';
-import { businessRatingText, isExternalPath, type Block, type BlockAction, type BlockLink, type BusinessSummary, type HeroBand } from '@/lib/seo/blocks';
+import { ARROW_PATHS, BLOCK_STYLES as S, CHECK_PATH, SEARCH_PATHS, STAR_PATH, sectorCardStyles } from '@/lib/seo/blockStyles';
+import { businessRatingText, isExternalPath, splitSectors, type Block, type BlockAction, type BlockLink, type BusinessSummary, type HeroBand } from '@/lib/seo/blocks';
 import { calendarMockHtml } from '@/lib/seo/homeArt';
 import { newTabClick, systemLinkClick } from '@/lib/platform';
 import { useHomePath } from '@/lib/homePath';
@@ -232,7 +232,10 @@ function BlockView({ block, renderBusiness }: { block: Block; renderBusiness?: P
           </ul>
         </nav>
       );
-    case 'sectors':
+    case 'sectors': {
+      // On the home page the open sectors are slim cards and the others one line under them.
+      const split = splitSectors(block);
+      const C = sectorCardStyles(!!split);
       return (
         <section id={block.id}>
           <Heading title={block.title} text={block.text} />
@@ -257,18 +260,18 @@ function BlockView({ block, renderBusiness }: { block: Block; renderBusiness?: P
               })}
             </ul>
           ) : (
-            <ul className={S.sectorGrid}>
-              {block.items.map((item) => {
+            <ul className={C.grid}>
+              {(split?.open ?? block.items).map((item) => {
                 const inner = (
                   <>
-                    <span className={S.sectorMedia}><img src={item.image.src} alt={item.image.alt} width={640} height={427} loading="lazy" decoding="async" className={S.sectorImage} /></span>
-                    <span className={S.sectorName}>
+                    <span className={C.media}><img src={item.image.src} alt={item.image.alt} width={640} height={427} loading="lazy" decoding="async" className={C.image} /></span>
+                    <span className={C.name}>
                       <span className={S.sectorNameShort}>{item.short ?? item.name}</span>
                       <span className={S.sectorNameFull}>{item.name}</span>
                     </span>
-                    {item.text && <span className={S.sectorText}>{item.text}</span>}
+                    {item.text && <span className={C.text}>{item.text}</span>}
                     {item.path ? (
-                      <span className={S.sectorMore}>{item.more}<Arrow /></span>
+                      <span className={C.more}>{item.more}<Arrow /></span>
                     ) : (
                       item.note && <span className={S.sectorNote}><span className={S.sectorNoteLabel}>{item.note}</span></span>
                     )}
@@ -276,14 +279,27 @@ function BlockView({ block, renderBusiness }: { block: Block; renderBusiness?: P
                 );
                 return (
                   <li key={item.id} className={S.sectorCell} data-sector={item.id}>
-                    {item.path ? <Anchor link={{ label: item.name, path: item.path }} className={S.sectorCard}>{inner}</Anchor> : <div className={S.sectorCard}>{inner}</div>}
+                    {item.path ? <Anchor link={{ label: item.name, path: item.path }} className={C.card}>{inner}</Anchor> : <div className={C.card}>{inner}</div>}
                   </li>
                 );
               })}
             </ul>
           )}
+          {split && (
+            <p className={S.sectorSoonLine}>
+              <span className={S.sectorSoonLabel}>{`${block.soonLabel}:`}</span>
+              {split.soon.map((item) => (
+                <span key={item.id} className={S.sectorSoonItem} data-sector={item.id}>
+                  <span aria-hidden="true" className={S.sectorSoonDot} />
+                  <span className={S.sectorSoonShort}>{item.short ?? item.name}</span>
+                  <span className={S.sectorSoonFull}>{item.name}</span>
+                </span>
+              ))}
+            </p>
+          )}
         </section>
       );
+    }
     case 'table':
       return (
         <section>

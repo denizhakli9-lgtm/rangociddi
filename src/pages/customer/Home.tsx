@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState, type FormEvent, type MouseEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, MapPin, Search, Store } from 'lucide-react';
-import { useBusinessSearch } from '@/lib/useDiscovery';
+import { ArrowRight, Clock, MapPin, Search, Store } from 'lucide-react';
+import { useBusinessSearch, type DiscoveryItem } from '@/lib/useDiscovery';
 import { useCategories, useCityListing } from '@/lib/landingApi';
-import { checkTodayAvailability, fetchUpcomingAppointment } from '@/lib/homeData';
+import { fetchFirstSlots, type FirstSlot } from '@/lib/api';
+import { fetchUpcomingAppointment } from '@/lib/homeData';
 import { formatDate, formatTime } from '@/lib/format';
 import { isDemoBusiness } from '@/lib/demo';
+import { isSlotToday } from '@/lib/firstSlot';
 import { businessCover } from '@/lib/placeholderImages';
 import { SECTORS, categorySector, type SectorId } from '@/lib/sectors';
 import { isTestBusiness } from '@/lib/seo/config';
@@ -28,10 +30,12 @@ import { collageLinks, sectorItems } from '@/lib/seo/pages/sectorBlocks';
 import { useSeo } from '@/lib/seo/useSeo';
 import { Blocks } from '@/components/seo/Blocks';
 
-/** How many businesses the home page asks for; it shows the bookable ones first and a few samples after them. */
+/** How many businesses the home page asks for; only bookable ones are listed (no sample or test businesses). */
 const HOME_PAGE_SIZE = 36;
 const MAX_BOOKABLE = 9;
-const MAX_SAMPLES = 6;
+
+/** How often the first free times on the cards are refreshed while the page is visible. */
+const SLOTS_REFRESH_MS = 5 * 60000;
 
 export default function Home() {
   const { profile } = useAuth();
@@ -48,18 +52,32 @@ export default function Home() {
     () => inCity.filter((i) => !isDemoBusiness(i.business) && !isTestBusiness(i.business.slug) && Number(i.business.min_price) > 0).slice(0, MAX_BOOKABLE),
     [inCity],
   );
-  const samples = useMemo(() => inCity.filter((i) => isDemoBusiness(i.business)).slice(0, MAX_SAMPLES), [inCity]);
   const upcomingQ = useAsync(() => fetchUpcomingAppointment(profile?.role === 'customer' ? profile.id : undefined), [profile?.id, profile?.role]);
-  const [availabilityVersion, setAvailabilityVersion] = useState(0);
+  // Each card's first free time comes with the list (one first_free_slots request). Every 5 minutes
+  // while the page is visible, and when it is shown again, only those times are asked for again,
+  // quietly: the cards keep what they show until the answer arrives, and keep it if the request fails.
+  const [freshSlots, setFreshSlots] = useState<{ of: DiscoveryItem[]; slots: Map<string, FirstSlot | null> } | null>(null);
   useEffect(() => {
-    // Refresh "free today" every 5 minutes, and only while the tab is visible (each refresh costs slot RPCs).
-    const refresh = () => { if (document.visibilityState === 'visible') setAvailabilityVersion((v) => v + 1); };
-    const timer = window.setInterval(refresh, 300000);
+    if (!bookable.length) return;
+    const ids = bookable.map((i) => i.business.id);
+    let live = true;
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      fetchFirstSlots(ids)
+        .then((found) => { if (live) setFreshSlots({ of: bookable, slots: new Map(ids.map((id) => [id, found.get(id) ?? null])) }); })
+        .catch((e) => console.error(e));
+    };
+    const timer = window.setInterval(refresh, SLOTS_REFRESH_MS);
     document.addEventListener('visibilitychange', refresh);
-    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
-  }, []);
-  // Today's next free times, shown on the card of each bookable business that still has one.
-  const availabilityQ = useAsync(async () => (discoveryQ.loading ? null : checkTodayAvailability(bookable.filter((i) => i.availableToday))), [bookable, discoveryQ.loading, availabilityVersion]);
+    return () => { live = false; window.clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
+  }, [bookable]);
+  const shown = useMemo(() => {
+    if (freshSlots?.of !== bookable) return bookable;
+    return bookable.map((i) => {
+      const firstSlot = freshSlots.slots.get(i.business.id) ?? null;
+      return { ...i, firstSlot, availableToday: isSlotToday(firstSlot) };
+    });
+  }, [bookable, freshSlots]);
   const { ids, toggle } = useFavorites();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
@@ -100,7 +118,7 @@ export default function Home() {
     event.preventDefault();
     navigate(href);
   };
-  // The bookable businesses are listed by the live section below, with today's free times; the
+  // The bookable businesses are listed by the live section below, with their first free times; the
   // service and area links are about the pilot city, so they are left out for other cities.
   const extras = useMemo(() => blocks.filter((block) => block.kind !== 'sectors' && block.kind !== 'businesses' && (pagesCity || block.kind !== 'links')), [blocks, pagesCity]);
   const popular = useMemo(() => (pagesCity ? popularCategories(extrasInput) : []), [extrasInput, pagesCity]);
@@ -110,11 +128,18 @@ export default function Home() {
   const [sector, setSector] = useState<SectorId | null>(null);
   const listedSectors = useMemo(() => SECTORS.filter((s) => bookable.some((i) => categorySector(i.business.categories) === s.id)), [bookable]);
   // In a city without its own pages, the sector cards are open where the city has businesses of
-  // that sector and lead to the sector's part of the category list.
+  // that sector and lead to the sector's part of the category list. Until the list has answered,
+  // the sectors open by default are shown as cards, so the block keeps its slim shape and height
+  // (one row of cards and the "Yakında" line) and only its contents change when the answer comes.
+  const sectorsLoading = discoveryQ.loading;
   const sectorBlocks = useMemo(() => {
     const own = blocks.filter((block) => block.kind === 'sectors');
     if (pagesCity) return own;
-    const here = new Set(listedSectors.map((s) => s.id));
+    const here = new Set(
+      sectorsLoading
+        ? own.flatMap((block) => (block.kind === 'sectors' ? block.items.filter((item) => item.path).map((item) => item.id) : []))
+        : listedSectors.map((s) => s.id),
+    );
     return own.map((block) =>
       block.kind !== 'sectors'
         ? block
@@ -128,11 +153,14 @@ export default function Home() {
             })),
           },
     );
-  }, [blocks, pagesCity, listedSectors]);
+  }, [blocks, pagesCity, listedSectors, sectorsLoading]);
   // Nothing to book in the chosen city yet (the list answered and is empty).
   const cityEmpty = hasChosen && !discoveryQ.loading && !discoveryQ.error && !bookable.length;
+  // "Bugün müsait olanlar": in the pilot city always (the static page shows it too); elsewhere only once
+  // the list has answered with something to book, so the hero does not shrink when a city turns out empty.
+  const showToday = pagesCity ? !cityEmpty : !discoveryQ.loading && !discoveryQ.error && bookable.length > 0;
   const activeSector = sector && listedSectors.some((s) => s.id === sector) ? sector : null;
-  const listed = useMemo(() => (activeSector ? bookable.filter((i) => categorySector(i.business.categories) === activeSector) : bookable), [bookable, activeSector]);
+  const listed = useMemo(() => (activeSector ? shown.filter((i) => categorySector(i.business.categories) === activeSector) : shown), [shown, activeSector]);
 
   const upcoming = upcomingQ.data;
   const upcomingCover = upcoming?.businesses ? businessCover(upcoming.businesses) : null;
@@ -162,8 +190,17 @@ export default function Home() {
             {hasChosen ? location.label : tx('Şehrinizi seçin', 'Choose your city')}
             <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           </Link>
-          {popular.length > 0 && (
+          {/* A shortcut to what can still be booked today, then the city's most searched services. */}
+          {(showToday || popular.length > 0) && (
             <ul className={H.popular} aria-label={tx('Çok arananlar', 'Popular searches')}>
+              {showToday && (
+                <li>
+                  <Link to="/ara?gun=bugun" className={`${H.popularChip} gap-1.5`}>
+                    <Clock className="h-4 w-4 shrink-0 text-success-300" strokeWidth={2} aria-hidden="true" />
+                    {tx('Bugün müsait olanlar', 'Available today')}
+                  </Link>
+                </li>
+              )}
               {popular.map((link) => (
                 <li key={link.path}><Link to={link.path} className={H.popularChip}>{link.label}</Link></li>
               ))}
@@ -188,22 +225,22 @@ export default function Home() {
         </section>
       ))}
 
-      <Blocks blocks={sectorBlocks} />
-
+      {/* In a city with nothing to book yet every sector would say "Yakında"; the note below explains instead. */}
       {cityEmpty ? (
         <CityComingSoon city={location.city} />
       ) : (
-      <HomeBusinessSection
-        {...shared}
-        soft
-        items={listed}
-        availability={availabilityQ.data ?? undefined}
-        title={tx(`${locativeTr(location.city)} randevu alabileceğiniz işletmeler`, `Businesses you can book in ${location.city}`)}
-        href="/ara"
-        filter={listedSectors.length > 1 ? <SectorFilter value={activeSector} onChange={setSector} sectors={listedSectors} className="-mx-4 mt-5 px-4 sm:mx-0 sm:px-0" /> : undefined}
-      />
+        <>
+          <Blocks blocks={sectorBlocks} />
+          <HomeBusinessSection
+            {...shared}
+            soft
+            items={listed}
+            title={tx(`${locativeTr(location.city)} randevu alabileceğiniz işletmeler`, `Businesses you can book in ${location.city}`)}
+            href="/ara"
+            filter={listedSectors.length > 1 ? <SectorFilter value={activeSector} onChange={setSector} sectors={listedSectors} className="-mx-4 mt-5 px-4 sm:mx-0 sm:px-0" /> : undefined}
+          />
+        </>
       )}
-      <HomeBusinessSection {...shared} items={samples} quiet title={tx('Örnek profiller', 'Sample profiles')} description={tx('Bir işletme sayfasının Rango’da nasıl göründüğünü gösteren örnekler. Bu profillerden randevu alınamaz.', 'Examples of how a business page looks on Rango. These profiles cannot be booked.')} />
 
       <Blocks blocks={extras} />
     </div>

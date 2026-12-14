@@ -58,6 +58,14 @@ export function ServiceMenu({ services, categories, prices, business, disabled, 
   );
   const q = foldSearch(query);
   const results = q ? index.filter((r) => r.key.includes(q)) : [];
+  // What a package includes, by name (only services on this page). When one of them is switched off or
+  // deleted the line is left out rather than shown incomplete (it would understate what the price buys).
+  const names = useMemo(() => new Map(services.map((s) => [s.id, s.name])), [services]);
+  const includes = (s: Service) => {
+    const ids = s.package_items ?? [];
+    const found = ids.flatMap((id) => names.get(id) ?? []);
+    return found.length === ids.length ? found : [];
+  };
 
   const jump = (id: string) => {
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -65,7 +73,7 @@ export function ServiceMenu({ services, categories, prices, business, disabled, 
   };
 
   const row = (s: Service, label?: string | null) => (
-    <ServiceRow key={s.id} service={s} price={prices.get(s.id)} label={label} business={business} disabled={disabled} disabledTitle={disabledTitle} cart={cart} onToggle={onToggle} blocked={blocked} />
+    <ServiceRow key={s.id} service={s} price={prices.get(s.id)} label={label} includes={includes(s)} business={business} disabled={disabled} disabledTitle={disabledTitle} cart={cart} onToggle={onToggle} blocked={blocked} />
   );
   const list = (children: ReactNode) => <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-coal">{children}</div>;
 
@@ -148,7 +156,7 @@ export function ServiceMenu({ services, categories, prices, business, disabled, 
   );
 }
 
-function ServiceRow({ service: s, price, label, business, disabled, disabledTitle, cart, onToggle, blocked }: { service: Service; price?: ServicePrice; label?: string | null } & Pick<Props, 'business' | 'disabled' | 'disabledTitle' | 'cart' | 'onToggle' | 'blocked'>) {
+function ServiceRow({ service: s, price, label, includes, business, disabled, disabledTitle, cart, onToggle, blocked }: { service: Service; price?: ServicePrice; label?: string | null; includes: string[] } & Pick<Props, 'business' | 'disabled' | 'disabledTitle' | 'cart' | 'onToggle' | 'blocked'>) {
   const added = cart.includes(s.id);
   const block = added ? null : blocked?.(s.id) ?? null;
   const blockText = block === 'full'
@@ -167,6 +175,7 @@ function ServiceRow({ service: s, price, label, business, disabled, disabledTitl
         {label && <p className="mb-0.5 text-[11px] font-medium text-mist-2">{label}</p>}
         <p className="text-[15px] font-medium text-white">{s.name}</p>
         {s.description && <p className="mt-0.5 line-clamp-2 text-xs text-mist-2">{s.description}</p>}
+        {includes.length > 0 && <p data-package-items className="mt-0.5 text-xs text-mist-2">{tx('Pakete dahil: ', 'Includes: ')}{includes.join(', ')}</p>}
         <p className="mt-1.5 flex items-center gap-1 text-xs text-mist"><Clock className="h-3 w-3" />{formatDuration(s.duration_minutes)}</p>
         {badge && (
           <span className="mt-1.5 inline-flex max-w-full items-center gap-1 rounded-md border border-gold-500/40 bg-gold-500/10 px-2 py-0.5 text-[11px] font-medium text-gold-300">

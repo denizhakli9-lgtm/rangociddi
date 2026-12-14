@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, Check, Clock, LogOut, Scissors, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Clock, ImagePlus, LogOut, Scissors, Users } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useAsync } from '@/lib/useAsync';
@@ -75,6 +75,7 @@ const NEXT_STEPS = [
   { icon: Scissors, title: 'Hizmetlerinizi ekleyin', text: 'Fiyat ve süreleriyle birlikte, ör. Saç kesimi · 45 dk.' },
   { icon: Users, title: 'Ekibinizi tanımlayın', text: 'Tek başınıza çalışıyorsanız yalnızca kendinizi ekleyin.' },
   { icon: Clock, title: 'Çalışma saatlerinizi kontrol edin', text: 'Standart saatleri sizin için doldurduk, gerekirse düzeltin.' },
+  { icon: ImagePlus, title: 'Fotoğraflarınızı yükleyin', text: 'İşletmenizin ve yaptığınız işlerin fotoğraflarını ekleyin; müşteriler hazır görsel yerine sizi görsün.' },
 ];
 
 const draftKey = (userId: string) => `rango.businessDraft.${userId}`;
@@ -401,7 +402,10 @@ export default function CreateBusiness({ onCreated }: { onCreated: (b: Business)
           <div className="space-y-6">
             <div>
               <p className="mb-1 text-sm font-medium text-white">Kapak görseli</p>
-              <p className="mb-4 text-xs text-mist-2">Sektörünüze özel hazır görsellerden birini seçin. Dilediğiniz zaman kendi fotoğrafınızla değiştirebilirsiniz.</p>
+              <p className="mb-4 text-xs leading-relaxed text-mist-2">
+                Kendi fotoğraflarınızı işletmeniz oluşturulduktan sonra panelden yükleyebilirsiniz. O zamana kadar sayfanızda sektörünüze uygun hazır bir görsel “Temsili görsel” etiketiyle
+                gösterilir; isterseniz aşağıdan birini seçin.
+              </p>
               <SectorCoverPicker category={categories?.find((c) => c.id === form.category_id)} value={cover} onChange={setCover} />
             </div>
             <Textarea

@@ -1,9 +1,10 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, CalendarCheck, CheckCircle2, Circle, Clock, Hourglass, Star, Wallet } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CalendarCheck, CheckCircle2, Circle, Clock, Hourglass, ImagePlus, Star, Wallet } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAsync } from '@/lib/useAsync';
 import { addDays, dateKey, formatDate, formatTRY } from '@/lib/format';
+import { hasOwnPhoto } from '@/lib/placeholderImages';
 import { StatCard } from '@/components/ui/Brand';
 import { BusinessStatusBadge } from '@/components/ui/Badge';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ui/Feedback';
@@ -27,12 +28,13 @@ export default function Overview() {
   const monthStart = `${today.slice(0, 7)}-01`;
 
   const { data, loading, error, reload } = useAsync(async () => {
-    const [appts, services, employees, hours, commissions] = await Promise.all([
+    const [appts, services, employees, hours, commissions, works] = await Promise.all([
       fetchOwnerAppointments(business.id, { from: istanbulDayStart(monthStart), to: istanbulDayStart(addDays(today, 60)) }, { includeAllPending: true }),
       supabase.from('services').select('id', { count: 'exact', head: true }).eq('business_id', business.id),
       supabase.from('employees').select('id', { count: 'exact', head: true }).eq('business_id', business.id),
       supabase.from('working_hours').select('id', { count: 'exact', head: true }).eq('business_id', business.id).eq('is_closed', false),
       supabase.from('commission_records').select('commission_amount').eq('business_id', business.id).gte('created_at', istanbulDayStart(monthStart)),
+      supabase.from('business_works').select('id', { count: 'exact', head: true }).eq('business_id', business.id),
     ]);
     if (services.error) throw services.error;
     if (employees.error) throw employees.error;
@@ -44,6 +46,8 @@ export default function Overview() {
       employees: employees.count ?? 0,
       openDays: hours.count ?? 0,
       commission: (commissions.data ?? []).reduce((s, r) => s + Number(r.commission_amount), 0),
+      // Only a tip depends on it: unknown (null) when the count fails, and then the tip stays hidden.
+      works: works.error ? null : (works.count ?? 0),
     };
   }, [business.id]);
 
@@ -63,7 +67,8 @@ export default function Overview() {
         { done: data.services > 0, label: 'Hizmetlerinizi ekleyin', to: '/isletme/hizmetler' },
         { done: data.employees > 0, label: 'Ekibinizi ve uzmanlıklarını tanımlayın', to: '/isletme/calisanlar' },
         { done: data.openDays > 0, label: 'Çalışma saatlerinizi belirleyin', to: '/isletme/saatler' },
-        { done: !!business.cover_url, label: 'Kapak görseli ve galeri yükleyin', to: '/isletme/profil' },
+        // A picked ready-made cover does not count: customers see it labelled "Temsili görsel".
+        { done: hasOwnPhoto(business), label: 'İşletmenizin kendi fotoğrafını yükleyin', to: '/isletme/profil' },
         { done: business.address.trim().length >= 5, label: 'Açık adresinizi ekleyin', to: '/isletme/profil' },
         { done: !!business.description.trim(), label: 'İşletmenizi anlatan bir açıklama yazın', to: '/isletme/profil' },
       ]
@@ -102,7 +107,9 @@ export default function Overview() {
           {setupLeft > 0 && (
             <section className="card-gold p-6">
               <p className="eyebrow mb-2">Kurulum</p>
-              <h2 className="mb-4 text-lg font-semibold tracking-tight text-white">Yayına hazır olmanıza {setupLeft} adım kaldı</h2>
+              <h2 className="mb-4 text-lg font-semibold tracking-tight text-white">
+                {business.status === 'approved' ? `Profilinizi tamamlamanıza ${setupLeft} adım kaldı` : `Yayına hazır olmanıza ${setupLeft} adım kaldı`}
+              </h2>
               <ul className="grid gap-2 sm:grid-cols-2">
                 {checklist.map((c) => (
                   <li key={c.label}>
@@ -113,6 +120,22 @@ export default function Overview() {
                   </li>
                 ))}
               </ul>
+            </section>
+          )}
+
+          {data?.works === 0 && (
+            <section className="card flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold-500/10 text-gold-400">
+                <ImagePlus className="h-5 w-5" strokeWidth={1.6} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="eyebrow mb-1">Fotoğraflar</p>
+                <h2 className="text-base font-semibold text-white">Yaptığınız işleri gösterin</h2>
+                <p className="mt-1 text-sm leading-relaxed text-mist">Çalışma fotoğraflarınız işletme sayfanızdaki “Çalışmalar” sekmesinde görünür; müşteriler randevu almadan önce işinizi görebilir.</p>
+              </div>
+              <Link to="/isletme/calismalar" className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-line bg-coal px-3.5 py-1.5 text-[13px] font-semibold text-white transition-colors hover:border-white/40">
+                <ImagePlus className="h-3.5 w-3.5" /> Çalışma fotoğrafı ekle
+              </Link>
             </section>
           )}
 

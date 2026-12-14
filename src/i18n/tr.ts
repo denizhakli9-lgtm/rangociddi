@@ -120,6 +120,7 @@ export const tr = {
     VEYRA_CHAT_CLOSED: 'Bu randevu için mesajlaşma kapalı.',
     VEYRA_INVALID_STATE_PRICE_CHANGED: 'Kampanya değiştiği için tutar güncellendi. Lütfen yeni tutarı kontrol edip onaylayın.',
     VEYRA_INVALID_INPUT_DUPLICATE: 'Bu adla bir kategori zaten var.',
+    VEYRA_INVALID_INPUT_PACKAGE: 'Paket, bu işletmenin paket olmayan 2–6 hizmetini içerebilir.',
     VEYRA_IDENTITY_LINK_REQUIRED: 'Bu e-posta adresiyle kayıtlı bir Rango hesabı var. Hesabınızın size ait olduğunu doğrulamak için e-postanıza bir kod göndereceğiz; kodu girdiğinizde hesaplarınız güvenle bağlanacak.',
     VEYRA_EMAIL_PROOF_REQUIRED: 'Hesap bağlamak için önce e-postanıza gönderdiğimiz kodla hesabınızın size ait olduğunu doğrulamanız gerekir.',
     VEYRA_MESSAGE_RATE: 'Çok hızlı mesaj gönderiyorsunuz. Lütfen biraz bekleyip tekrar deneyin.',

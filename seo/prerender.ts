@@ -61,7 +61,7 @@ import { collageLinks, sectorItems } from '../src/lib/seo/pages/sectorBlocks';
 import { DEFAULT_CITY, cityCategoryPath, cityPath, pagesCityOf } from '../src/lib/seo/places';
 import { LISTING_SELECT, MAX_EMBEDDED_LISTING, PUBLIC_BUSINESS_FIELDS, PUBLIC_REVIEW_FIELDS } from '../src/lib/seo/queries';
 import { WHATSAPP_SUPPORT } from '../src/lib/contact';
-import { leadPhoto } from '../src/lib/sectorCovers';
+import { coverChoice } from '../src/lib/sectorCovers';
 import { SECTORS } from '../src/lib/sectors';
 import { LEGAL_DOCUMENTS, type LegalBlock } from '../src/pages/legal/legalContent';
 import { renderBlocks } from './renderBlocks';
@@ -182,6 +182,7 @@ const icon = (size: number, width: number, inner: string, className = 'shrink-0'
 const ARROW = (size = 16) => icon(size, 2, ARROW_PATHS.map((d) => `<path d="${d}"/>`).join(''));
 const CHEVRON_DOWN = icon(15, 2, '<path d="m6 9 6 6 6-6"/>');
 const SEARCH = icon(19, 1.75, `<circle cx="${SEARCH_PATHS.circle.cx}" cy="${SEARCH_PATHS.circle.cy}" r="${SEARCH_PATHS.circle.r}"/><path d="${SEARCH_PATHS.line}"/>`);
+const CLOCK = icon(16, 2, '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>', 'h-4 w-4 shrink-0 text-success-300');
 const PIN = (size: number, className = 'shrink-0') => icon(size, 1.75, '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>', className);
 /** The WhatsApp mark of `WhatsAppIcon` (src/components/WhatsAppSupport.tsx). */
 const WHATSAPP_MARK =
@@ -251,6 +252,8 @@ const blockPage = (blocks: Block[]) => shell(renderBlocks(blocks));
 function homeBody(input: HomeExtrasInput): string {
   const search = 'Hizmet veya işletme ara';
   const place = input.city.name;
+  // The first chip is the same "free today" shortcut Home.tsx shows before the most searched services.
+  const today = `<li><a href="/ara?gun=bugun" class="${H.popularChip} gap-1.5">${CLOCK}Bugün müsait olanlar</a></li>`;
   const popular = popularCategories(input)
     .map((link) => `<li><a href="${e(link.path)}" class="${H.popularChip}">${e(link.label)}</a></li>`)
     .join('');
@@ -265,7 +268,7 @@ function homeBody(input: HomeExtrasInput): string {
               <button type="submit" class="${H.searchButton}">Ara</button>
             </form>
             <a href="/konum" class="mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm text-mist sm:hidden">${PIN(16, 'shrink-0 text-mist-2')}Yakınınızdaki işletmeler için konum seçin${ARROW(14)}</a>
-            ${popular ? `<ul class="${H.popular}" aria-label="Çok arananlar">${popular}</ul>` : ''}
+            <ul class="${H.popular}" aria-label="Çok arananlar">${today}${popular}</ul>
           </div>
           <div class="${H.collage}" aria-hidden="true">${heroCollageHtml('tr', '/', collageLinks(sectorItems('tr', input.city, input.businesses, input.categories)))}</div>
         </section>
@@ -312,7 +315,7 @@ function categoriesBody(categories: SeoCategory[], businesses: ListingBusiness[]
 
 /** Mirrors the layout of pages/customer/BusinessDetail.tsx so the page does not jump when the app takes over. */
 function businessBody(b: DetailRow, supabaseUrl: string, categories: SeoCategory[]): string {
-  const photo = leadPhoto(b, supabaseUrl);
+  const photo = coverChoice(b, supabaseUrl);
   const category = b.categories?.name ?? '';
   const extraCategories = (b.extra_category_ids ?? [])
     .map((id) => categories.find((c) => c.id === id))
@@ -542,7 +545,8 @@ export function seoPrerender(supabase: { url: string; key: string }): Plugin {
             // A business address is one path segment (the database enforces the same format): a slug with a
             // slash could otherwise be written over another page, such as another business's /randevu address.
             if (!/^[a-z0-9]+(?:-+[a-z0-9]+)*$/.test(b.slug)) continue;
-            const photo = leadPhoto(b, supabase.url);
+            // Only the business's own photo is shared as og:image / JSON-LD image, never a ready-made cover.
+            const photo = coverChoice(b, supabase.url);
             pages.push({
               file: `i/${b.slug}`,
               meta: businessMeta('tr', b, b.services, b.working_hours, undefined, { photo: photo.placeholder ? undefined : photo.src, reviews: b.reviews }),

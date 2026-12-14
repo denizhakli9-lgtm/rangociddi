@@ -122,6 +122,7 @@ export const en: Dictionary = {
     VEYRA_CHAT_CLOSED: 'Messaging is closed for this booking.',
     VEYRA_INVALID_STATE_PRICE_CHANGED: 'The price was updated because a campaign changed. Please check the new amount and confirm.',
     VEYRA_INVALID_INPUT_DUPLICATE: 'A category with this name already exists.',
+    VEYRA_INVALID_INPUT_PACKAGE: 'A package can include 2–6 of this business’s services that are not packages themselves.',
     VEYRA_IDENTITY_LINK_REQUIRED: 'There is already a Rango account with this e-mail. To confirm this account is yours, we will e-mail you a code; once you enter it, your accounts will be linked securely.',
     VEYRA_EMAIL_PROOF_REQUIRED: 'To link an account, first confirm it is yours with the code we e-mail you.',
     VEYRA_MESSAGE_RATE: 'You are sending messages too quickly. Please wait a moment and try again.',

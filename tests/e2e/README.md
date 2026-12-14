@@ -1,6 +1,6 @@
 # Tarayıcı senaryoları (taklit Supabase)
 
-7 Aralık 2026 özelliklerinin dört doğrulama senaryosu, gerçek ön yüz Chromium'da çalıştırılarak denenir.
+Senaryolar gerçek ön yüz Chromium'da çalıştırılarak denenir.
 Supabase'e giden her istek (REST, RPC, Auth, Edge Function) `harness.cjs` içinde taklit edilir; gerçek
 veritabanına, PayTR'ye, Google'a veya Apple'a bağlanılmaz.
 
@@ -16,6 +16,11 @@ veritabanına, PayTR'ye, Google'a veya Apple'a bağlanılmaz.
 | `s8_cart.cjs` | Sepet: işletme sayfasında birden fazla hizmet eklenir ve çıkarılır, toplam süre ve tutar görünür, ortak uzmanı olmayan hizmet eklenemez; randevu adımlarında yalnızca hepsini veren uzman listelenir, saatler `get_cart_slots` ile gelir, özet her hizmeti ve toplamı gösterir, randevu `create_cart_appointment` ile tek kayıt olur; ilk adımdaki çoklu seçim, randevu sırasında fiyat değişimi, sepet randevusunu erteleme ve telefonda alt çubuk |
 | `s5_skin.cjs` | Görünüm ve tema: her ziyaret yeni görünümle ve aydınlık başlar, eski `?skin=` anahtarı etkisizdir, karanlık mod seçimi hatırlanır ve sektör renkleri temaya uyar (TEMA-REHBERI.md) |
 | `s9_education.cjs` | Eğitim ve Dersler sektörü ilk eğitmeni gelmeden açık: ana sayfa ve menü sektör sayfasına götürür; sayfa bütün ders kategorilerini gösterir ve önce eğitmenleri kayda çağırır; ders kategorisi sayfaları "eğitmen" der; kategoriler sayfası yönetim panelinden eklenen kategoriyi de veritabanındaki sektörüyle gösterir; eğitmen işletme oluştururken dersleri sektörünün altında bulur; telefon görünümü |
+| `s10_cards_home.cjs` | Kartlar ve ana sayfa: her kart ilk boş saati gösterir ("İlk müsait: Bugün 18:30", "Bugün dolu · ilk boş: Yarın 10:00", "7 gün içinde boş saat yok"), liste başına tek `first_free_slots` isteği ve hiç `get_available_slots` yok; örnek profiller listelenmez; 5 dakikalık yenileme sessizdir (iskelet yok, hata eski saatleri korur); `first_free_slots` yoksa "Şu an açık" görünür; boş şehirde sektör kutusu çizilmez; "Bugün müsait olanlar" kısayolu; aramada kart aranan hizmetin fiyatını gösterir ("Saç Kesimi ₺550") ve aranan hizmetten başka bir hizmetin ilk boş saatini göstermez |
+| `s11_search.cjs` | Arama sayfası: "Saç kesimi" için yalnızca ilgili kategoriler (Kuaför, Berber, Güzellik Merkezi); "Ne zaman?" satırları (Bugün, Yarın, Hafta sonu, tarih seç; sabah, öğleden sonra, akşam, saat aralığı) ve `gun`/`saat` adres parametreleri, eski `?bugun=1` bağlantısı, geçersiz değerlerin temizlenmesi; fiyat filtresi aranan hizmetin fiyatına bakar ve hiçbir sonuç kalmazsa "En uygun fiyat: ₺550" ile "Fiyat filtresini kaldır" gösterir; filtre penceresi; İngilizce |
+| `s12_business_page.cjs` | İşletme sayfası: sepetteki ayrı hizmetler yerine daha uygun paket önerisi (Paketle değiştir / Sepetten çıkar), ilk müsait saat ve özete giden bağlantı, saat seçicinin ilk müsait güne geçmesi, stok fotoğraf yerine temsili sektör görseli (çalışma fotoğrafları kendi sekmesinde), telefonda çerez notunun alt çubukla çakışmaması |
+| `s13_home_sectors.cjs` | Ana sayfa sektörleri: açık sektörler ince kartlar, diğerleri tek satırda "Yakında: Sağlık · Spor · Evcil hayvan"; masaüstünde ve telefonda kısa bölüm, işletmesi olan sektörün karta dönüşmesi, İngilizce, kendi sayfası olmayan şehir |
+| `s14_owner.cjs` | Paket hizmetler ve gerçek fotoğraflar: işletme sahibi bir hizmeti paket yapar (anlık karşılaştırma, 2–6 kuralı, sunucu kuralı, kart, silme uyarısı, paketteki hizmet paket olamaz, "Paket mi?" önerisi kendiliğinden kaydedilmez); yönetici yalnızca değişeni gönderir; panelde hazır kapak fotoğraf sayılmaz ve çalışma fotoğrafı önerilir; profil önizlemesi müşteri kuralını izler ve hazır görseller katlanır |
 
 Çalıştırma (proje klasöründe):
 

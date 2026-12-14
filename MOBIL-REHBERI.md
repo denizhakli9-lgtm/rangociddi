@@ -148,6 +148,29 @@ Uygulamadaki "Google ile devam et" ve "Apple ile devam et" düğmeleri telefonun
 
 ---
 
+## 3d. Yeni sürüm: Google Play (14 Aralık 2026)
+
+Bu sürüm (aranan hizmetin fiyatı, ilk boş saat, tarih/saat araması, paket önerisi) `main`'e birleştirilince GitHub Actions imzalı `.aab` dosyasını kendiliğinden derler. **Play'e kendisi yüklemez:** `PLAY_SERVICE_ACCOUNT_JSON` sırrı tanımlı değil (3b, "İsteğe bağlı").
+
+1. GitHub → **Actions** → "Android uygulaması" → `main` üzerindeki son çalıştırma → **Artifacts** → `rango-android-1.N` (zip) → içindeki `rango-1.N.aab`.
+2. Play Console → Rango → **Test ve yayınla → Üretim** (ya da önce **Dahili test**) → **Yeni sürüm oluştur** → `.aab` dosyasını yükle.
+3. Sürüm notları (Türkçe, en çok 500 karakter):
+   ```
+   Bu sürümde:
+   • Aradığınız hizmetin fiyatı kartta görünür, fiyat filtresi de bu fiyata göre çalışır.
+   • Her işletmenin gerçek ilk boş saati: "İlk müsait: Bugün 18:30".
+   • Tarih ve saatle arama: ör. "Bugün 17:00–20:00".
+   • Ayrı ayrı seçtiğiniz hizmetler bir pakette daha uygunsa paket önerilir.
+   • Yalnızca aramanızla ilgili kategoriler ve randevu alınabilen işletmeler listelenir.
+   • Hata düzeltmeleri ve iyileştirmeler.
+   ```
+4. **İncelemeye gönder.** Play incelemesi genelde birkaç saat – birkaç gün sürer.
+5. Play Console → **Uygulama içeriği → Uygulama erişimi** notunda demo salon için "Ara sekmesinde *Rango Demo* arayın, şehir olarak İzmir'i seçin" yaz (App Store notuyla aynı sebep).
+
+Bundan sonra her sürümü elle yüklemek istemezsen 3b'deki hizmet hesabını kur; her `main` derlemesi Play'e kendiliğinden gider.
+
+---
+
 ## 4. Simge ve açılış ekranı
 
 Android'de bu adım `scripts/android-prepare.mjs` ile kendiliğinden yapılır. `assets/` klasöründe sitedeki logodan üretilmiş 1024×1024 `icon.png`, 2732×2732 `splash.png` (açık zemin `#f8f7f3`) ve `splash-dark.png` (koyu tema) var. Değiştirmek için bu dosyaları aynı boyutta yenileriyle değiştir.

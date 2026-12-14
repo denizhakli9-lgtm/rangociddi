@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowLeft, Check, Clock, Hourglass, LogIn, Shuffle, Stor
 import { supabase } from '@/lib/supabase';
 import { fetchBusinessDetail, fetchSettings, fetchSlots } from '@/lib/api';
 import { fetchServicePrices, isPriceChanged } from '@/lib/pricing';
-import { cartBlock, cartParam, cartTotals, CART_MAX, commonStaff, parseCart, priceOf } from '@/lib/cart';
+import { cartBlock, cartParam, cartTotals, CART_MAX, commonStaff, packageOffer, parseCart, priceOf } from '@/lib/cart';
 import { useAsync } from '@/lib/useAsync';
 import { friendlyError } from '@/lib/errors';
 import { dateKey, depositFor, formatDate, formatDuration, formatTime, formatTRY, toKurus } from '@/lib/format';
@@ -16,6 +16,7 @@ import { useT } from '@/i18n/I18nProvider';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { SlotPicker } from '@/components/SlotPicker';
+import { PackageOfferBanner } from '@/components/PackageOffer';
 import { PriceSummary } from '@/components/PriceSummary';
 import { Avatar } from '@/components/ui/Brand';
 import { Button } from '@/components/ui/Button';
@@ -73,6 +74,8 @@ export default function BookingWizard() {
   const [slotGone, setSlotGone] = useState(false);
   /** Set when the server said the price changed while booking: the customer must confirm the new price. */
   const [priceChange, setPriceChange] = useState<{ before: number; after: number } | null>(null);
+  /** Packages whose offer the customer closed on the service step. */
+  const [dismissedOffers, setDismissedOffers] = useState<ReadonlySet<string>>(() => new Set());
 
   /** Merges wizard state into the URL without adding history entries. */
   const update = useCallback(
@@ -165,14 +168,17 @@ export default function BookingWizard() {
 
   const goBack = () => (activeStep === 0 ? navigate(`/i/${b.slug}`) : update({ adim: String(activeStep - 1) }));
 
-  /** Service step: puts the service in the cart, or takes it out again. */
-  const toggleService = (id: string) => {
-    const next = chosenIds.includes(id) ? chosenIds.filter((x) => x !== id) : [...chosenIds, id];
+  /** Service step: a new selection; the specialist and time are chosen again for it. */
+  const setChosen = (next: string[]) => {
     setSlot(null);
     setSlotGone(false);
     setPriceChange(null);
     update({ hizmet: next.length ? cartParam(next) : null, personel: null, saat: null, adim: '0' });
   };
+  /** Service step: puts the service in the cart, or takes it out again. */
+  const toggleService = (id: string) => setChosen(chosenIds.includes(id) ? chosenIds.filter((x) => x !== id) : [...chosenIds, id]);
+  // Only on the service step, where the cart is edited: a swap later would undo the chosen time.
+  const offer = activeStep === 0 ? packageOffer(chosenIds, services, prices, employees, dismissedOffers) : null;
 
   const onSlotChange = (s: Slot | null) => {
     setSlot(s);
@@ -308,6 +314,15 @@ export default function BookingWizard() {
               })}
             </div>
             <div data-booking-bar className="sticky bottom-[calc(60px+env(safe-area-inset-bottom))] z-20 -mx-4 mt-6 border-t border-line bg-ink/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 md:bottom-0">
+              {offer && (
+                <PackageOfferBanner
+                  compact
+                  offer={offer}
+                  onAccept={() => setChosen(offer.nextIds)}
+                  onDismiss={() => setDismissedOffers((d) => new Set(d).add(offer.pkg.id))}
+                  className="mb-3"
+                />
+              )}
               <div className="flex items-center justify-between gap-4">
                 <div className="min-w-0" aria-live="polite">
                   {chosen.length ? (

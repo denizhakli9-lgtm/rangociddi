@@ -1,7 +1,7 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, BadgeCheck, CalendarClock, ChevronLeft, ChevronRight, Clock, Heart, MapPin, MessageSquare, Navigation, Share2, ShieldCheck, Star, Store, X } from 'lucide-react';
-import { fetchBusinessDetail, fetchBusinessReviews } from '@/lib/api';
+import { fetchBusinessDetail, fetchBusinessReviews, fetchFirstSlots, type FirstSlot } from '@/lib/api';
 import { fetchServicePrices } from '@/lib/pricing';
 import { fetchBusinessWorks, type BusinessWork } from '@/lib/works';
 import type { ServicePrice } from '@/lib/types';
@@ -11,15 +11,16 @@ import type { Category } from '@/lib/types';
 import { prerendered } from '@/lib/prerenderData';
 import { useFavorites } from '@/lib/useFavorites';
 import { formatDuration, formatRelative, formatTRY, isoWeekday, dateKey, shortTime } from '@/lib/format';
-import { cartBlock, cartParam, cartTotals } from '@/lib/cart';
-import { isOpenNow } from '@/lib/hours';
+import { cartBlock, cartParam, cartTotals, packageOffer } from '@/lib/cart';
+import { hasTimeLeftToday, isOpenNow } from '@/lib/hours';
+import { firstSlotStatus, slotLabel, upcomingSlots } from '@/lib/firstSlot';
 import { distanceKm, formatDistance } from '@/lib/geo';
 import { fullAddress, hasExactPin } from '@/lib/maps';
 import { isDemoBusiness } from '@/lib/demo';
 import { safeImageUrl } from '@/lib/safeUrl';
 import { leadPhoto } from '@/lib/sectorCovers';
 import { categoryName } from '@/i18n/categories';
-import { businessCover } from '@/lib/placeholderImages';
+import { businessCover, businessOwnPhotos } from '@/lib/placeholderImages';
 import { PlaceholderTag } from '@/components/ui/PlaceholderTag';
 import { publicUrl, shareLink } from '@/lib/platform';
 import { useUserLocation } from '@/contexts/LocationContext';
@@ -27,6 +28,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { useT } from '@/i18n/I18nProvider';
 import { DirectionsButton } from '@/components/DirectionsSheet';
 import { ServiceMenu } from '@/components/ServiceMenu';
+import { PackageOfferBanner } from '@/components/PackageOffer';
 import { Avatar, Segmented, Stars } from '@/components/ui/Brand';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -41,6 +43,9 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useSeo } from '@/lib/seo/useSeo';
 
 type Tab = 'services' | 'works' | 'staff' | 'reviews' | 'info';
+
+/** Colour of the availability line, as on the business cards. */
+const SLOT_TONE = { free: 'text-success-300', later: 'text-mist', none: 'text-mist-2' } as const;
 
 /** The business's own first photo (never a ready-made sector cover), for share previews and structured data. */
 function ownPhoto(b: Parameters<typeof leadPhoto>[0]): string | undefined {
@@ -62,6 +67,10 @@ export default function BusinessDetail() {
   const [photo, setPhoto] = useState(0);
   /** The cart: ids of the services added on this page, booked together in one appointment. */
   const [cart, setCart] = useState<string[]>([]);
+  /** Packages whose offer the customer closed: not suggested again during this visit. */
+  const [dismissedOffers, setDismissedOffers] = useState<ReadonlySet<string>>(() => new Set());
+  /** The business's first free time (first_free_slots), with the business it is for; unset while unknown. */
+  const [first, setFirst] = useState<{ id: string; slot: FirstSlot | null }>();
   // Resolves the business's extra categories (stored as ids) to names and slugs.
   const categoriesQ = useCategories();
 
@@ -93,6 +102,26 @@ export default function BusinessDetail() {
     },
   );
 
+  const bizId = data?.business.id;
+  const sample = isDemoBusiness(data?.business);
+  useEffect(() => {
+    if (!bizId || sample) return;
+    let active = true;
+    const load = () =>
+      fetchFirstSlots([bizId])
+        .then((slots) => active && setFirst({ id: bizId, slot: slots.get(bizId) ?? null }))
+        // Not available yet (database not updated) or a network error: the working-hours text stays.
+        .catch((err: unknown) => console.error(err));
+    load();
+    // A page left open in another tab is refreshed when the visitor comes back to it.
+    const onVisible = () => document.visibilityState === 'visible' && load();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [bizId, sample]);
+
   // A missing business answers 200 (single-page app), so it is explicitly kept out of search results.
   useSeo(
     loading || error
@@ -121,10 +150,13 @@ export default function BusinessDetail() {
   const ownBusiness = !!profile && !!b.owner_id && profile.id === b.owner_id;
   // A profile can be booked once it is a real business that lists at least one service.
   const bookable = !demo && services.length > 0;
-  const ownPhotos = [b.cover_url, ...(b.gallery ?? [])].map(safeImageUrl).filter((src): src is string => !!src);
-  // No photos yet: a labelled sector photo instead of an empty header.
+  // The business's own photos (stock photos do not count); without any, a labelled sector photo instead
+  // of an empty header. Same rule as the cards and the static page (sectorCovers.ts coverChoice), so the
+  // header does not change once the page has loaded; work photos are in the "Çalışmalar" tab.
+  const ownPhotos = businessOwnPhotos(b);
   const placeholderPhoto = ownPhotos.length === 0;
   const photos = placeholderPhoto ? [businessCover(b).src] : ownPhotos;
+  const shownPhoto = photo < photos.length ? photo : 0;
   const categoryLabel = categoryName(b.categories);
   const photoAlt = [b.name, [b.district, categoryLabel].filter(Boolean).join(' ')].filter(Boolean).join(' – ');
   // City and category links only while the business's city has its own pages (places.ts).
@@ -140,13 +172,33 @@ export default function BusinessDetail() {
     { name: b.name },
   ];
   const todayWd = isoWeekday(dateKey());
-  const open = isOpenNow(hours.find((h) => h.weekday === todayWd));
+  const todayH = hours.find((h) => h.weekday === todayWd);
+  const open = isOpenNow(todayH);
+  // The real first free time replaces "Şu an açık" when it is known.
+  const firstSlot = first?.id === b.id ? first.slot : undefined;
+  const slotStatus = demo ? null : firstSlotStatus(firstSlot, { worksToday: open || hasTimeLeftToday(todayH, 0) });
+  const nextFree = firstSlot ? upcomingSlots(firstSlot)[0] : undefined;
+  const firstService = firstSlot && services.find((s) => s.id === firstSlot.serviceId);
+  // "İlk müsait saat" opens the booking summary for that service and time, with any specialist
+  // (BookingWizard checks the time again and says so if it was taken meanwhile).
+  const firstFree = bookable && nextFree && firstService
+    ? { label: `${slotLabel(nextFree)} · ${firstService.name}`, href: `/i/${b.slug}/randevu?hizmet=${firstService.id}&personel=farketmez&saat=${encodeURIComponent(nextFree)}&adim=3` }
+    : null;
   const fav = ids.has(b.id);
   // Only services that are still on the page count (the list can change on a reload).
   const cartServices = cart.flatMap((id) => services.find((s) => s.id === id) ?? []);
   const cartIds = cartServices.map((s) => s.id);
   const totals = cartTotals(cartServices, prices);
   const toggleCart = (id: string) => setCart((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
+  // A cheaper package for what is in the cart (or a service the package in the cart already includes).
+  const offer = demo ? null : packageOffer(cartIds, services, prices, employees, dismissedOffers);
+  const acceptOffer = () => {
+    if (!offer) return;
+    setCart(offer.nextIds);
+    const removed = offer.removes.map((s) => s.name).join(', ');
+    toast(offer.inCart ? tx(`${removed} sepetten çıkarıldı.`, `${removed} removed from your cart.`) : tx(`Sepetiniz “${offer.pkg.name}” ile güncellendi.`, `Your cart now has “${offer.pkg.name}”.`), 'success');
+  };
+  const dismissOffer = () => offer && setDismissedOffers((d) => new Set(d).add(offer.pkg.id));
   const cartLabel = tx(`${totals.count} hizmet · ${formatDuration(totals.duration)}`, `${totals.count} ${totals.count === 1 ? 'service' : 'services'} · ${formatDuration(totals.duration)}`);
   /** Opens the booking steps: with the cart if there is one, otherwise at the service list. */
   const book = () => {
@@ -171,9 +223,9 @@ export default function BusinessDetail() {
   return (
     <div>
       <div className="relative -mx-4 -mt-6 sm:mx-0 sm:mt-0">
-        <div className="relative aspect-[4/3] overflow-hidden sm:aspect-[21/9] sm:rounded-3xl">
+        <div data-business-photos className="relative aspect-[4/3] overflow-hidden sm:aspect-[21/9] sm:rounded-3xl">
           {photos.map((src, i) => (
-            <img key={src + i} src={src} alt={i === 0 ? photoAlt : `${photoAlt} (${i + 1})`} loading={i === 0 ? 'eager' : 'lazy'} fetchPriority={i === 0 ? 'high' : 'auto'} decoding="async" className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${i === photo ? 'opacity-100' : 'opacity-0'}`} />
+            <img key={src + i} src={src} alt={i === 0 ? photoAlt : `${photoAlt} (${i + 1})`} loading={i === 0 ? 'eager' : 'lazy'} fetchPriority={i === 0 ? 'high' : 'auto'} decoding="async" className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${i === shownPhoto ? 'opacity-100' : 'opacity-0'}`} />
           ))}
           <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/35 to-transparent" />
           {placeholderPhoto && <PlaceholderTag className="bottom-4 left-4" />}
@@ -193,7 +245,7 @@ export default function BusinessDetail() {
           {photos.length > 1 && (
             <div className="absolute bottom-4 right-4 flex gap-1.5">
               {photos.map((_, i) => (
-                <button key={i} onClick={() => setPhoto(i)} aria-label={tx(`Fotoğraf ${i + 1}`, `Photo ${i + 1}`)} className={`h-1.5 rounded-full transition-all ${i === photo ? 'w-6 bg-[#fff]' : 'w-1.5 bg-[#fff]/55'}`} />
+                <button key={i} onClick={() => setPhoto(i)} aria-label={tx(`Fotoğraf ${i + 1}`, `Photo ${i + 1}`)} className={`h-1.5 rounded-full transition-all ${i === shownPhoto ? 'w-6 bg-[#fff]' : 'w-1.5 bg-[#fff]/55'}`} />
               ))}
             </div>
           )}
@@ -233,7 +285,11 @@ export default function BusinessDetail() {
                   <span>({tx(`${b.review_count} değerlendirme`, b.review_count === 1 ? '1 review' : `${b.review_count} reviews`)})</span>
                 </span>
               ) : !demo && <Badge tone="neutral">{tx('Rango’da yeni', 'New on Rango')}</Badge>}
-              <span className={`flex items-center gap-1.5 ${open ? 'text-success-300' : 'text-mist-2'}`}><Clock className="h-4 w-4" />{open ? tx('Şu an açık', 'Open now') : tx('Şu an kapalı', 'Closed now')}</span>
+              {slotStatus ? (
+                <span data-availability className={`flex items-center gap-1.5 ${SLOT_TONE[slotStatus.tone]}`}><Clock className="h-4 w-4" />{slotStatus.text}</span>
+              ) : (
+                <span data-availability className={`flex items-center gap-1.5 ${open ? 'text-success-300' : 'text-mist-2'}`}><Clock className="h-4 w-4" />{open ? tx('Şu an açık', 'Open now') : tx('Şu an kapalı', 'Closed now')}</span>
+              )}
             </div>
             <div className="mt-5 flex flex-col gap-4 rounded-2xl border border-line bg-coal p-4 sm:flex-row sm:items-center">
               <div className="flex min-w-0 flex-1 items-start gap-3">
@@ -413,11 +469,22 @@ export default function BusinessDetail() {
                     </li>
                   ))}
                 </ul>
+                {offer && <PackageOfferBanner offer={offer} onAccept={acceptOffer} onDismiss={dismissOffer} className="mt-4" />}
               </div>
             ) : bookable ? (
               <>
                 <p className="text-[13px] text-mist-2">{tx('Başlangıç fiyatı', 'Prices from')}</p>
                 <p className="mt-1 text-[28px] font-semibold leading-none tracking-tight text-white">{formatTRY(b.min_price)}</p>
+                {firstFree && (
+                  <Link data-first-slot to={firstFree.href} className="mt-4 flex items-center gap-3 rounded-xl border border-line bg-soft px-3.5 py-2.5 transition-colors hover:border-white/40">
+                    <CalendarClock className="h-4 w-4 shrink-0 text-success-300" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-xs text-mist-2">{tx('İlk müsait saat', 'First available time')}</span>
+                      <span className="block truncate text-sm font-medium text-white">{firstFree.label}</span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-mist-2" />
+                  </Link>
+                )}
               </>
             ) : (
               <p className="text-base font-semibold text-white">{demo ? t.demo.badge : tx('Hizmetler yakında', 'Services coming soon')}</p>
@@ -438,6 +505,16 @@ export default function BusinessDetail() {
       </div>
 
       <div data-booking-bar className="sticky bottom-[calc(60px+env(safe-area-inset-bottom))] z-30 -mx-4 mt-10 border-t border-line bg-ink/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 md:bottom-0 md:pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden">
+        {offer ? (
+          <PackageOfferBanner compact offer={offer} onAccept={acceptOffer} onDismiss={dismissOffer} className="mx-auto mb-3 max-w-6xl" />
+        ) : !cartServices.length && firstFree ? (
+          <Link data-first-slot to={firstFree.href} className="mx-auto mb-2.5 flex max-w-6xl items-center gap-1.5 text-xs text-mist-2">
+            <CalendarClock className="h-3.5 w-3.5 shrink-0 text-success-300" />
+            <span className="shrink-0">{tx('İlk müsait saat:', 'First available time:')}</span>
+            <span className="min-w-0 truncate font-medium text-white">{firstFree.label}</span>
+            <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+          </Link>
+        ) : null}
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
           <div className="min-w-0">
             {demo ? (

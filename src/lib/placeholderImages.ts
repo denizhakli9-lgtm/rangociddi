@@ -2,6 +2,7 @@ import {
   SECTOR_CHOICE_PREFIX,
   SECTOR_VARIANTS,
   coverChoice,
+  ownPhotos,
   placeholderFile,
   sectorChoiceKey,
   sectorFileName,
@@ -39,7 +40,17 @@ export interface CoverImage {
   placeholder: boolean;
 }
 
-export function businessCover(b: { id?: string; slug?: string; cover_url?: string | null; categories?: CategoryRef }): CoverImage {
+export function businessCover(b: { id?: string; slug?: string; cover_url?: string | null; gallery?: (string | null)[] | null; categories?: CategoryRef }): CoverImage {
   const cover = coverChoice(b, import.meta.env.VITE_SUPABASE_URL as string | undefined, import.meta.env.DEV);
   return cover.placeholder ? { src: `${import.meta.env.BASE_URL}${cover.src}`, placeholder: true } : cover;
+}
+
+/** The business's own photos (cover, then gallery), only files it uploaded to our storage. */
+export function businessOwnPhotos(b: { cover_url?: string | null; gallery?: (string | null)[] | null }): string[] {
+  return ownPhotos(b, import.meta.env.VITE_SUPABASE_URL as string | undefined, import.meta.env.DEV);
+}
+
+/** True when the business has at least one photo of its own (a picked sector cover does not count). */
+export function hasOwnPhoto(b: { cover_url?: string | null; gallery?: (string | null)[] | null }): boolean {
+  return businessOwnPhotos(b).length > 0;
 }

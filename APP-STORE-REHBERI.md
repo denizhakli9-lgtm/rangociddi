@@ -13,6 +13,62 @@ Apple incelemesi genelde 1–2 gün.
 
 ---
 
+## Yeni sürüm: aranan hizmetin fiyatı, ilk boş saat, tarih/saat araması, paket önerisi (14 Aralık 2026)
+
+Yeni yerel eklenti yok; değişiklikler uygulamanın içindeki sitede. Yine de mağazadaki kullanıcıların görmesi için **yeni derleme** gerekir.
+Veritabanı 14 Aralık 2026'da güncellendi (`YAYINLAMA-REHBERI.md`), eski sürüm de çalışmaya devam ediyor.
+
+**Mac'te:**
+```bash
+git pull && npm ci
+```
+```bash
+VITE_GOOGLE_IOS_CLIENT_ID=<Google iOS istemci kimliği> IOS_VERSION=<yeni sürüm> IOS_BUILD_NUMBER=<öncekinden büyük> npm run ios
+```
+- `IOS_VERSION`: App Store Connect'te yayındaki sürümden büyük olmalı (ör. yayındaki 1.0.1 ise `1.1.0`).
+  `IOS_BUILD_NUMBER`: App Store Connect → TestFlight'taki en büyük derleme numarasından büyük olmalı.
+- Sonra Adım 7 (Arşivle ve yükle) ve Adım 8 (TestFlight'ta dene). Telefonda özellikle dene:
+  - Ara → "Saç kesimi" → kartta "Saç Kesimi ₺550" (Sosa Barber Club), kartlarda "İlk müsait: …".
+  - "Ne zaman?" → Bugün / Yarın + Akşam: liste değişiyor.
+  - Fiyat filtresi ₺500 + "Saç kesimi": "En uygun fiyat: ₺550" ve "Fiyat filtresini kaldır".
+  - Ara → "Rango Demo" → demo salon çıkıyor; ana sayfada ve aramada örnek işletmeler yok.
+- App Store Connect → **+ Sürüm** (iOS) → yukarıdaki sürüm numarası → derlemeyi seç.
+
+**Bu sürümdeki yenilikler (What's New) – Türkçe:**
+```
+Bu sürümde:
+• Aradığınız hizmetin fiyatı kartta görünür, fiyat filtresi de bu fiyata göre çalışır.
+• Her işletmenin gerçek ilk boş saati: "İlk müsait: Bugün 18:30".
+• Tarih ve saatle arama: ör. "Bugün 17:00–20:00".
+• Ayrı ayrı seçtiğiniz hizmetler bir pakette daha uygunsa paket önerilir.
+• Yalnızca aramanızla ilgili kategoriler ve randevu alınabilen işletmeler listelenir.
+• Hata düzeltmeleri ve iyileştirmeler.
+```
+**İngilizce (mağaza sayfasında İngilizce de varsa):**
+```
+In this version:
+• Cards show the price of the service you searched for, and the price filter uses it.
+• Each salon's real first free time: "First available: Today 18:30".
+• Search by date and time, e.g. "Today 17:00–20:00".
+• If services you picked separately are cheaper as a package, the package is suggested.
+• Only relevant categories and bookable salons are listed.
+• Bug fixes and improvements.
+```
+
+**İnceleme notlarına (Notes) ekle** (eski metnin başına; "search for it in the Ara tab" cümlesini bununla değiştir):
+```
+New in this version:
+- Search shows the price of the searched service and each salon's first free time.
+- Search by date and time: "Ne zaman?" (When?) on the search screen.
+- Package suggestion in the cart when separately chosen services are cheaper as a package.
+
+On first launch the app asks for your city: please choose "İzmir" (all salons are in İzmir for now).
+To find the demo salon, search for "Rango Demo" in the "Ara" tab (test salons are hidden from the lists).
+```
+**Neden:** uygulama ilk açılışta şehir soruyor. İnceleyici başka bir şehir seçerse hiç işletme görmez; demo salon da artık listelerde değil, yalnızca adıyla ("Rango Demo") aranınca çıkıyor.
+
+---
+
 ## Yeni sürüm: Google/Apple ile giriş, kampanyalar, kategoriler, ödeme sonrası mesajlaşma (7 Aralık 2026)
 
 Bu sürüm **yeni bir derleme ister**, çünkü uygulamaya yerel giriş eklentisi (`@capgo/capacitor-social-login`) ve Sign in with Apple yetkisi eklendi. Eski sürüm yeni sunucuyla çalışmaya devam eder.

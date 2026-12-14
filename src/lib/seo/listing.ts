@@ -149,19 +149,6 @@ export function buildFacets(city: PlaceCity, businesses: ListingBusiness[], cate
   return facets;
 }
 
-/** Card photos are shown about 400px wide; the Pexels seed images can be asked for that size. */
-export function cardImageSrc(src: string, width = 640): string {
-  try {
-    const url = new URL(src);
-    if (url.host !== 'images.pexels.com') return src;
-    url.searchParams.set('w', String(width));
-    url.searchParams.delete('h');
-    return url.href;
-  } catch {
-    return src;
-  }
-}
-
 export interface SummaryOptions {
   /** The category name in the page's language (the database stores the Turkish one). */
   categoryLabel?: string;
@@ -190,7 +177,8 @@ export function toSummary(b: ListingBusiness, lang: SeoLang, options: SummaryOpt
     // Sample businesses carry invented marketing texts; their cards show facts only.
     description: !isSampleBusiness(b) && b.description?.trim() ? clip(b.description, 140) : undefined,
     image: {
-      src: cover.placeholder ? `/${cover.src}` : cardImageSrc(cover.src),
+      // An own photo is an absolute storage URL; a ready-made cover is a file at the site root.
+      src: cover.placeholder ? `/${cover.src}` : cover.src,
       alt: [b.name, [b.district, category].filter(Boolean).join(' ')].filter(Boolean).join(' – '),
       note: cover.placeholder ? (lang === 'en' ? 'Illustrative image' : 'Temsili görsel') : undefined,
     },

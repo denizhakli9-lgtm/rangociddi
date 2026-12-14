@@ -2,8 +2,8 @@
  * İçerik bloklarını statik HTML'e çevirir. `src/components/seo/Blocks.tsx` ile aynı işaretlemeyi
  * ve aynı sınıfları (`BLOCK_STYLES`) üretir; birini değiştirince diğerini de güncelleyin.
  */
-import { ARROW_PATHS, BLOCK_STYLES as S, CHECK_PATH, SEARCH_PATHS, STAR_PATH } from '../src/lib/seo/blockStyles';
-import { businessRatingText, isExternalPath, type Block, type BlockAction, type BlockLink } from '../src/lib/seo/blocks';
+import { ARROW_PATHS, BLOCK_STYLES as S, CHECK_PATH, SEARCH_PATHS, STAR_PATH, sectorCardStyles } from '../src/lib/seo/blockStyles';
+import { businessRatingText, isExternalPath, splitSectors, type Block, type BlockAction, type BlockLink } from '../src/lib/seo/blocks';
 import { calendarMockHtml } from '../src/lib/seo/homeArt';
 import { escapeHtml as e } from '../src/lib/seo/meta';
 
@@ -142,23 +142,36 @@ function renderBlock(block: Block): string {
           .join('');
         return `<section${id}>${heading(block.title, block.text)}<ul class="${S.sectorRowGrid}">${rows}</ul></section>`;
       }
-      const cards = block.items
+      // On the home page the open sectors are slim cards and the others one line under them.
+      const split = splitSectors(block);
+      const C = sectorCardStyles(!!split);
+      const cards = (split?.open ?? block.items)
         .map((item) => {
-          const inner = `<span class="${S.sectorMedia}"><img src="${e(item.image.src)}" alt="${e(item.image.alt)}" width="640" height="427" loading="lazy" decoding="async" class="${S.sectorImage}" /></span><span class="${
-            S.sectorName
+          const inner = `<span class="${C.media}"><img src="${e(item.image.src)}" alt="${e(item.image.alt)}" width="640" height="427" loading="lazy" decoding="async" class="${C.image}" /></span><span class="${
+            C.name
           }"><span class="${S.sectorNameShort}">${e(item.short ?? item.name)}</span><span class="${S.sectorNameFull}">${e(item.name)}</span></span>${
-            item.text ? `<span class="${S.sectorText}">${e(item.text)}</span>` : ''
+            item.text ? `<span class="${C.text}">${e(item.text)}</span>` : ''
           }${
             item.path
-              ? `<span class="${S.sectorMore}">${e(item.more ?? '')}${arrow()}</span>`
+              ? `<span class="${C.more}">${e(item.more ?? '')}${arrow()}</span>`
               : item.note
                 ? `<span class="${S.sectorNote}"><span class="${S.sectorNoteLabel}">${e(item.note)}</span></span>`
                 : ''
           }`;
-          return `<li class="${S.sectorCell}"${sectorAttr(item.id)}>${item.path ? anchor({ label: item.name, path: item.path }, S.sectorCard, inner) : `<div class="${S.sectorCard}">${inner}</div>`}</li>`;
+          return `<li class="${S.sectorCell}"${sectorAttr(item.id)}>${item.path ? anchor({ label: item.name, path: item.path }, C.card, inner) : `<div class="${C.card}">${inner}</div>`}</li>`;
         })
         .join('');
-      return `<section${id}>${heading(block.title, block.text)}<ul class="${S.sectorGrid}">${cards}</ul></section>`;
+      const soon = split
+        ? `<p class="${S.sectorSoonLine}"><span class="${S.sectorSoonLabel}">${e(`${block.soonLabel}:`)}</span>${split.soon
+            .map(
+              (item) =>
+                `<span class="${S.sectorSoonItem}"${sectorAttr(item.id)}><span aria-hidden="true" class="${S.sectorSoonDot}"></span><span class="${S.sectorSoonShort}">${e(
+                  item.short ?? item.name,
+                )}</span><span class="${S.sectorSoonFull}">${e(item.name)}</span></span>`,
+            )
+            .join('')}</p>`
+        : '';
+      return `<section${id}>${heading(block.title, block.text)}<ul class="${C.grid}">${cards}</ul>${soon}</section>`;
     }
     case 'table': {
       const head = block.head.map((cell) => `<th scope="col" class="${S.tableHeadCell}">${e(cell)}</th>`).join('');

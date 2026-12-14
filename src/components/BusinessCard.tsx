@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BadgeCheck, Heart, Star } from 'lucide-react';
 import type { Business } from '@/lib/types';
-import type { TodayAvailability } from '@/lib/homeData';
+import type { FirstSlot, SearchMatch } from '@/lib/api';
 import { formatTRY, formatTime, fromPrice } from '@/lib/format';
+import { firstSlotStatus, isSlotToday, upcomingSlots } from '@/lib/firstSlot';
 import { formatDistance } from '@/lib/geo';
 import { isDemoBusiness } from '@/lib/demo';
 import { businessCover } from '@/lib/placeholderImages';
@@ -19,17 +20,30 @@ interface Props {
   favorite?: boolean;
   onToggleFavorite?: (id: string) => void;
   openNow?: boolean;
+  /** From working hours: open now or later today, so a first free time on another day means "fully booked today". */
+  worksToday?: boolean;
+  /** The first free appointment time (useDiscovery): undefined = unknown, null = nothing bookable. */
+  firstSlot?: FirstSlot | null;
+  /** Search results only: the service the search text matched, shown with its exact price. */
+  match?: SearchMatch | null;
+  /** The search has a date/time window: "no free time" then speaks of that window. */
+  inWindow?: boolean;
   variant?: 'grid' | 'row';
-  /** Today's next free times and the service they are for (home page). */
-  today?: TodayAvailability;
 }
+
+/** Colour of the availability line by what it says (src/lib/firstSlot.ts). */
+const TONE = { free: 'font-medium text-success-300', later: 'text-mist', none: 'text-mist-2' } as const;
+
+/** How many of today's free times a card shows. */
+const SLOTS_SHOWN = 3;
 
 /**
  * A business in a list. The grid card is the same tile the content pages draw
  * (`BLOCK_STYLES` in src/lib/seo/blockStyles.ts) with the live details added: favourite,
- * distance, whether it is open and, on the home page, today's free times.
+ * distance, the first free time (or whether it is open), today's free times and, in search
+ * results, the price of the service that was searched for.
  */
-export function BusinessCard({ business: b, distance, favorite, onToggleFavorite, openNow, variant = 'grid', today }: Props) {
+export function BusinessCard({ business: b, distance, favorite, onToggleFavorite, openNow, worksToday, firstSlot, match, inWindow, variant = 'grid' }: Props) {
   const demo = isDemoBusiness(b);
   const verified = b.is_verified && !demo;
   const cover = businessCover(b);
@@ -68,12 +82,26 @@ export function BusinessCard({ business: b, distance, favorite, onToggleFavorite
     </h3>
   );
 
-  // What a visitor wants to know next: is it open, and from how much.
+  // What a visitor wants to know next: when there is a free time (else whether it is open), and
+  // how much. Without a known first free time the card says what the working hours say.
+  // A first free time for another service than the one searched for is not shown next to its price.
+  const ownSlot = firstSlot && match && firstSlot.serviceId !== match.serviceId ? undefined : firstSlot;
+  const slotStatus = demo ? null : firstSlotStatus(ownSlot, { worksToday, inWindow });
   const status = demo ? (
     <span className="text-mist-2">{tx('Örnek profil · randevu alınamaz', 'Sample profile · not bookable')}</span>
+  ) : slotStatus ? (
+    <span className={TONE[slotStatus.tone]}><StatusText text={slotStatus.text} strong={slotStatus.tone === 'later'} /></span>
   ) : openNow !== undefined ? (
     <span className={openNow ? 'font-medium text-success-300' : 'text-mist-2'}>{openNow ? tx('Şu an açık', 'Open now') : tx('Şu an kapalı', 'Closed now')}</span>
   ) : null;
+  // Today's next free times, when the first free time is today and still ahead.
+  const todaySlots = !demo && firstSlot && isSlotToday(firstSlot) ? upcomingSlots(firstSlot).slice(0, SLOTS_SHOWN) : [];
+  // The service the card prices exactly: the one searched for, otherwise the one today's times are for.
+  const service = demo ? null : match ? { name: match.name, price: match.price } : firstSlot && todaySlots.length ? { name: firstSlot.serviceName, price: firstSlot.price } : null;
+  // The times are shown only next to the price of the service they are for.
+  const showSlots = todaySlots.length > 0 && (!match || firstSlot?.serviceId === match.serviceId);
+  // With a service in the footer, the availability moves up next to the place.
+  const statusUp = !!service && !!status;
 
   if (variant === 'row') {
     return (
@@ -92,11 +120,21 @@ export function BusinessCard({ business: b, distance, favorite, onToggleFavorite
               {category && <span className={S.businessTagDot} />}
               <span className="truncate">{[category, where].filter(Boolean).join(' · ')}</span>
             </p>
+            {statusUp && <p className="mt-0.5 text-sm leading-5">{status}</p>}
             {demo && <span className="mt-1.5 inline-flex h-6 items-center rounded-full bg-coal-2 px-2.5 text-xs font-medium text-mist">{dict().demo.badge}</span>}
           </div>
           <div className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="min-w-0 truncate">{demo ? <span className="text-mist-2">{dict().demo.notBookable}</span> : status}</span>
-            {!demo && price && <span className={S.businessFootValue}>{price}</span>}
+            {service ? (
+              <>
+                <span className="min-w-0 truncate text-mist">{service.name}</span>
+                <span className={S.businessFootValue}>{formatTRY(service.price)}</span>
+              </>
+            ) : (
+              <>
+                <span className={slotStatus ? 'min-w-0' : 'min-w-0 truncate'}>{demo ? <span className="text-mist-2">{dict().demo.notBookable}</span> : status}</span>
+                {!demo && price && <span className={S.businessFootValue}>{price}</span>}
+              </>
+            )}
           </div>
         </div>
         {heart}
@@ -104,14 +142,15 @@ export function BusinessCard({ business: b, distance, favorite, onToggleFavorite
     );
   }
 
-  const foot = today ? (
+  const foot = service ? (
     <>
-      <span className={S.businessFootLabel}>{today.serviceName}</span>
-      <span className={S.businessFootValue}>{formatTRY(today.price)}</span>
+      <span className={S.businessFootLabel}>{service.name}</span>
+      <span className={S.businessFootValue}>{formatTRY(service.price)}</span>
     </>
   ) : (
     <>
-      <span className={S.businessFootLabel}>{status}</span>
+      {/* A first-free-time line may wrap rather than lose its day and time. */}
+      <span className={slotStatus ? 'min-w-0 text-mist' : S.businessFootLabel}>{status}</span>
       {!demo && price && <span className={S.businessFootValue}>{price}</span>}
     </>
   );
@@ -133,11 +172,16 @@ export function BusinessCard({ business: b, distance, favorite, onToggleFavorite
           {name}
           {rating}
         </div>
-        {where && <p className={S.businessPlace}>{where}</p>}
-        {today && (
+        {statusUp ? (
+          <p className="mt-0.5 text-sm leading-5 text-mist">{where && `${where} · `}{status}</p>
+        ) : (
+          where && <p className={S.businessPlace}>{where}</p>
+        )}
+        {showSlots && (
           <div className={S.businessSlots}>
-            <span className={S.businessSlotsLabel}>{tx('Bugün', 'Today')}</span>
-            {today.slots.map((slot) => <span key={slot} className={S.businessSlot}>{formatTime(slot)}</span>)}
+            {/* On phones the line above already says "Bugün", and three times fit on one line without it. */}
+            <span className={`${S.businessSlotsLabel} max-sm:sr-only`}>{tx('Bugün', 'Today')}</span>
+            {todaySlots.map((slot) => <span key={slot} className={S.businessSlot}>{formatTime(slot)}</span>)}
           </div>
         )}
         <div className={S.businessFoot}>
@@ -145,6 +189,21 @@ export function BusinessCard({ business: b, distance, favorite, onToggleFavorite
         </div>
       </div>
     </Link>
+  );
+}
+
+/**
+ * Keeps the day and time of an availability line ("Pzt 14 Ara 09:00") together when the line wraps;
+ * `strong` sets them in the main ink, for a line otherwise drawn in the secondary colour.
+ */
+function StatusText({ text, strong }: { text: string; strong?: boolean }) {
+  const at = text.lastIndexOf(': ');
+  if (at < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, at + 2)}
+      <span className={strong ? 'whitespace-nowrap font-medium text-white' : 'whitespace-nowrap'}>{text.slice(at + 2)}</span>
+    </>
   );
 }
 

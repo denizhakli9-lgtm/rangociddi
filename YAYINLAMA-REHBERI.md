@@ -5,7 +5,11 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 ---
 
-## Müşteri testi düzeltmeleri: aranan hizmetin fiyatı, gerçek ilk boş saat, paket önerisi, tarih/saat araması (13 Aralık 2026) – ⏳ YAYIN BEKLİYOR
+## Müşteri testi düzeltmeleri: aranan hizmetin fiyatı, gerçek ilk boş saat, paket önerisi, tarih/saat araması (14 Aralık 2026) – ⏳ Veritabanı yayında, site ve mağaza sürümleri bekliyor
+
+**Canlı yayın kaydı – veritabanı (14 Aralık 2026):** iki değişiklik canlıya uygulandı (Supabase → Database → Migrations: `search_businesses_v2`, `service_packages`). Kontrol edildi: canlıdaki fonksiyon tanımları ve yetkileri (anon, authenticated, service_role) yerelde test edilenlerle birebir aynı; yalnızca 17 parametreli `search_businesses` kaldı. Eski uygulamaların 12 parametreli çağrısı 6 gerçek işletme döndürüyor (önceden 28: 19 örnek işletme, Black Blade ve Rango Demo Kuaför artık listede yok). "Saç kesimi" + İzmir: 4 işletme, aranan hizmetin fiyatıyla (Sosa Barber Club ₺550); ₺500 sınırıyla 0. "demo" araması demo salonu buluyor. `first_free_slots` 6 işletmenin hepsine ilk boş saat veriyor. `services.package_items` eklendi (310 hizmetin hiçbiri henüz paket değil).
+
+**Mağaza sürümleri:** iPhone için `APP-STORE-REHBERI.md` → "Yeni sürüm … (14 Aralık 2026)", Android için `MOBIL-REHBERI.md` → "3d".
 
 İzmir'de yapılan müşteri testinde ("Saç kesimi" araması, fiyat filtresi, Sosa Barber Club) görülen sorunların düzeltmesi.
 

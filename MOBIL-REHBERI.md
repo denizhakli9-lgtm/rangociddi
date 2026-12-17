@@ -174,9 +174,11 @@ Bundan sonra her sürümü elle yüklemek istemezsen 3b'deki hizmet hesabını k
 `magaza/android/` klasöründe yeni temanın mağaza görselleri var. Hepsi uygulamanın kendisinden, Android
 görünümünde ve canlı verilerle (İzmir, Alsancak) alındı; çizim ya da yapay zekâ görseli yok.
 
-- `ekran-goruntuleri/01…07.png`: telefon ekran görüntüleri, **1080 × 1920** (9:16; Play'in öne çıkarma için
-  istediği boyut). Sırasıyla: Keşfet, işletmeler, "Saç kesimi" araması, işletme sayfası, hizmetler, saat seçimi,
-  koyu tema arama.
+- `ekran-goruntuleri/01…07.png`: Play'e yüklenecek görseller, **1080 × 1920** (9:16; Play'in öne çıkarma için
+  istediği boyut). Her birinde kısa bir başlık ve açıklama, telefon çerçevesinde uygulama ekranı ve önemli yerin
+  büyütülmüş hali var. Renkler temanın sektör renkleri, yazı tipi Figtree. Sırasıyla: Keşfet, işletmeler (ilk boş
+  saat), "Saç kesimi" araması, işletme sayfası, hizmetler ve fiyatlar, saat seçimi, koyu tema.
+- `sade-ekranlar/01…07.png`: aynı ekranların başlıksız, çerçevesiz hali (aynı boyut).
 - `one-cikan-grafik.png`: öne çıkan grafik, **1024 × 500**.
 
 Play Console → Rango → **Büyüme → Mağaza girişi → Ana mağaza girişi** → **Grafikler**: öne çıkan grafiği

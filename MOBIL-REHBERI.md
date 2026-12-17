@@ -179,7 +179,8 @@ görünümünde ve canlı verilerle (İzmir, Alsancak) alındı; çizim ya da ya
   büyütülmüş hali var. Renkler temanın sektör renkleri, yazı tipi Figtree. Sırasıyla: Keşfet, işletmeler (ilk boş
   saat), "Saç kesimi" araması, işletme sayfası, hizmetler ve fiyatlar, saat seçimi, koyu tema.
 - `sade-ekranlar/01…07.png`: aynı ekranların başlıksız, çerçevesiz hali (aynı boyut).
-- `one-cikan-grafik.png`: öne çıkan grafik, **1024 × 500**.
+- `one-cikan-grafik.png`: öne çıkan grafik, **1024 × 500**; ekran görüntüleriyle aynı tarzda (başlık, iki telefon,
+  büyütülmüş "İlk müsait" kartı).
 
 Play Console → Rango → **Büyüme → Mağaza girişi → Ana mağaza girişi** → **Grafikler**: öne çıkan grafiği
 "Öne çıkan grafik" kutusuna, ekran görüntülerini sırayla "Telefon ekran görüntüleri" kutusuna sürükle (en az 2,

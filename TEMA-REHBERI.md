@@ -66,7 +66,8 @@ Birini değiştiren öbürünü de değiştirir; `npm run build` statik sayfalar
 ## 4. Geçişten sonra kalan işler
 
 - **Mobil uygulamalar:** yeni görünüm uygulamalara yeni sürüm derlenip mağazalara gönderildiğinde gelir.
-  Uygulama simgesi, açılış ekranı ve mağaza ekran görüntüleri eski (siyah-altın) haldedir.
+  Uygulama simgesi, açılış ekranı ve App Store ekran görüntüleri eski (siyah-altın) haldedir; Google Play
+  görselleri yeni temayla hazır (`magaza/android/`, `MOBIL-REHBERI.md` 3e).
 - **Bakım sayfası:** `src/pages/Maintenance.tsx` kendi (siyah-altın) tasarımını taşır.
 - **Metinler:** site başlığı ve açıklamaları "kuaför, berber ve güzellik" der (`index.html`, `src/lib/seo`);
   yeni sektörler açıldıkça güncellenmelidir. "İşletmeler için" sayfası da güzellik işletmelerine seslenir.

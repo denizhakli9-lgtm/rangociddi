@@ -219,6 +219,10 @@ Android App Links ve iOS Universal Links ayarlanmalı. Bunun için siteye iki do
 `/.well-known/assetlinks.json` ve `/.well-known/apple-app-site-association`.
 Uygulama tarafı hazır (`src/lib/native.ts`). Uygulamayı imzaladıktan sonra imza bilgileriyle bu dosyaları birlikte oluşturalım.
 
+Bu dosyalarda yalnızca uygulamanın gerçek adresleri (ör. `/i/*`) uygulamaya bağlanmalı. `rango.com.tr/tugbakaracuha` gibi
+kısa adresleri sunucu yönlendirir (YAYINLAMA-REHBERI.md, "Kısa bağlantılar"). Bunlar uygulamaya bağlanırsa, uygulaması yüklü
+telefonda kısa adres işletme yerine uygulamanın ana sayfasını açar.
+
 ---
 
 ## 7. Mağaza incelemesi için notlar

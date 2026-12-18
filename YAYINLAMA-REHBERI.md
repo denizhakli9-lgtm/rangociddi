@@ -5,6 +5,46 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 ---
 
+## Kısa bağlantılar: Instagram profili için `rango.com.tr/<kısa-ad>` (18 Aralık 2026) – ⏳ YAYIN BEKLİYOR (yalnızca site)
+
+İşletmenin Instagram profiline (ya da kartvizitine) konacak kısa adres. Kısa adres, işletmenin sayfasını açar. Sayfada "Randevu al" düğmesi ve ilk boş saat görünür.
+
+| Kısa bağlantı | Açılan sayfa |
+| --- | --- |
+| `rango.com.tr/tugbakaracuha` | TUĞBA KARAÇUHA BEAUTY: `/i/tugba-karacuha-beauty-lcwa` |
+| `rango.com.tr/tugbaspiritualizm` | Tuğba Karaçuha Spiritüalizm: `/i/tugba-karacuha-spiritualizm-fvo7` |
+
+- Yönlendirmeyi sunucu yapar (`public/.htaccess`, "Kısa bağlantılar" bloğu). Yönlendirme 302 (geçici) olduğu için hedef sonradan değiştirilebilir.
+- Büyük/küçük harf ve sondaki `/` fark etmez. Instagram'ın eklediği `?fbclid=…` gibi ekler hedefe aynen geçer.
+- **Yayından önce Instagram'a koymayın:** bu kural canlıya çıkmadan kısa adres işletme sayfasını değil ana sayfayı açar.
+
+**Yayın:** `main`'e birleştirme (Hostinger yayınlar). Veritabanı değişikliği yoktur.
+
+**Yayından sonra kontrol:**
+
+```
+for k in tugbakaracuha tugbaspiritualizm; do curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" https://rango.com.tr/$k; done
+```
+
+Beklenen iki satır: `302 https://rango.com.tr/i/tugba-karacuha-beauty-lcwa` ve `302 https://rango.com.tr/i/tugba-karacuha-spiritualizm-fvo7`. Telefonda kısa adres açılınca işletme sayfası gelmeli.
+
+**Yeni kısa bağlantı eklemek:** `public/.htaccess`'teki "Kısa bağlantılar" bloğuna bir satır ekleyip `main`'e alın. Örnek (`rango.com.tr/kisaad` → TUĞBA KARAÇUHA BEAUTY):
+
+```
+RewriteRule ^kisaad/?$ /i/tugba-karacuha-beauty-lcwa [NC,R=302,L]
+```
+
+- `/i/`'den sonraki kısım işletmenin sayfa adresinden alınır: Yönetim → İşletmeler → işletme → "Sayfayı gör". Örneğin `https://rango.com.tr/i/tugba-karacuha-beauty-lcwa` için `tugba-karacuha-beauty-lcwa`.
+- Kısa ad yalnızca küçük harf (Türkçe harf olmadan), rakam ve `-` içermeli.
+- Kısa ad uygulamanın bir adresi olamaz: `hosgeldin`, `giris`, `kayit`, `sifremi-unuttum`, `sifre-yenile`, `kesfet`, `konum`, `ara`, `kategoriler`, `sss`, `isletmeler-icin`, `i`, `odeme`, `onay`, `randevularim`, `favoriler`, `destek`, `profil`, `bildirimler`, `yasal`, `isletme`, `yonetim`, `saha`, `assets`, `_seo` ve 81 il adı (`izmir`, `istanbul`, `ankara`…). Böyle bir ad seçilirse o sayfa açılmaz, herkes işletmeye yönlendirilir.
+- Bloğun hemen üstündeki 403 listesindeki adlar da olamaz (`supabase`, `src`, `scripts`, `seo`, `ios`, `android`, `node_modules`, `wordpress`, `phpmyadmin`, `wp-` ile başlayanlar…). Bu adlar yönlendirme yerine 403 hatası verir.
+
+**Mobil uygulama notu:** ileride Android App Links / iOS Universal Links kurulursa (MOBIL-REHBERI.md, 6. bölüm) yalnızca uygulamanın gerçek adresleri (ör. `/i/*`) uygulamaya bağlanmalı. Kısa adresler bağlanırsa, uygulaması yüklü telefonda kısa adres işletme yerine uygulamanın ana sayfasını açar.
+
+**Geri alma:** satırı silip `main`'e alın. Kısa adres yeniden ana sayfayı açar; işletme sayfaları etkilenmez.
+
+---
+
 ## Müşteri testi düzeltmeleri: aranan hizmetin fiyatı, gerçek ilk boş saat, paket önerisi, tarih/saat araması (14 Aralık 2026) – ✅ YAYINDA (site ve veritabanı; mağaza sürümleri bekliyor)
 
 **Canlı yayın kaydı – veritabanı (14 Aralık 2026):** iki değişiklik canlıya uygulandı (Supabase → Database → Migrations: `search_businesses_v2`, `service_packages`). Kontrol edildi: canlıdaki fonksiyon tanımları ve yetkileri (anon, authenticated, service_role) yerelde test edilenlerle birebir aynı; yalnızca 17 parametreli `search_businesses` kaldı. Eski uygulamaların 12 parametreli çağrısı 6 gerçek işletme döndürüyor (önceden 28: 19 örnek işletme, Black Blade ve Rango Demo Kuaför artık listede yok). "Saç kesimi" + İzmir: 4 işletme, aranan hizmetin fiyatıyla (Sosa Barber Club ₺550); ₺500 sınırıyla 0. "demo" araması demo salonu buluyor. `first_free_slots` 6 işletmenin hepsine ilk boş saat veriyor. `services.package_items` eklendi (310 hizmetin hiçbiri henüz paket değil).

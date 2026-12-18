@@ -169,6 +169,23 @@ Bu sürüm (aranan hizmetin fiyatı, ilk boş saat, tarih/saat araması, paket �
 
 Bundan sonra her sürümü elle yüklemek istemezsen 3b'deki hizmet hesabını kur; her `main` derlemesi Play'e kendiliğinden gider.
 
+## 3e. Play mağaza görselleri (yeni tema, 17 Aralık 2026)
+
+`magaza/android/` klasöründe yeni temanın mağaza görselleri var. Hepsi uygulamanın kendisinden, Android
+görünümünde ve canlı verilerle (İzmir, Alsancak) alındı; çizim ya da yapay zekâ görseli yok.
+
+- `ekran-goruntuleri/01…07.png`: Play'e yüklenecek görseller, **1080 × 1920** (9:16; Play'in öne çıkarma için
+  istediği boyut). Her birinde kısa bir başlık ve açıklama, telefon çerçevesinde uygulama ekranı ve önemli yerin
+  büyütülmüş hali var. Renkler temanın sektör renkleri, yazı tipi Figtree. Sırasıyla: Keşfet (beş sektör), işletmeler (ilk boş
+  saat), "Saç kesimi" araması, işletme sayfası, hizmetler ve fiyatlar, saat seçimi, koyu tema.
+- `sade-ekranlar/01…07.png`: aynı ekranların başlıksız, çerçevesiz hali (aynı boyut).
+- `one-cikan-grafik.png`: öne çıkan grafik, **1024 × 500**; ekran görüntüleriyle aynı tarzda (başlık, iki telefon,
+  büyütülmüş "İlk müsait" kartı).
+
+Play Console → Rango → **Büyüme → Mağaza girişi → Ana mağaza girişi** → **Grafikler**: öne çıkan grafiği
+"Öne çıkan grafik" kutusuna, ekran görüntülerini sırayla "Telefon ekran görüntüleri" kutusuna sürükle (en az 2,
+en çok 8), eski (siyah-altın) görüntüleri sil → **Kaydet**. Mağaza girişi değişikliği ayrıca incelemeye gider.
+
 ---
 
 ## 4. Simge ve açılış ekranı

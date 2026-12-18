@@ -182,9 +182,22 @@ görünümünde ve canlı verilerle (İzmir, Alsancak) alındı; çizim ya da ya
 - `one-cikan-grafik.png`: öne çıkan grafik, **1024 × 500**; ekran görüntüleriyle aynı tarzda (başlık, iki telefon,
   büyütülmüş "İlk müsait" kartı).
 
-Play Console → Rango → **Büyüme → Mağaza girişi → Ana mağaza girişi** → **Grafikler**: öne çıkan grafiği
-"Öne çıkan grafik" kutusuna, ekran görüntülerini sırayla "Telefon ekran görüntüleri" kutusuna sürükle (en az 2,
-en çok 8), eski (siyah-altın) görüntüleri sil → **Kaydet**. Mağaza girişi değişikliği ayrıca incelemeye gider.
+Play Console → **Rango: Randevu Sepeti** → sol menüde **Kullanıcı sayısını artırın → Mağaza varlığı → Mağaza
+girişleri** → **Varsayılan mağaza girişi** → **Grafikler**: öne çıkan grafiği "Öne çıkan grafik" kutusuna, ekran
+görüntülerini sırayla "Telefon ekran görüntüleri" kutusuna sürükle (en az 2, en çok 8), eski (siyah-altın)
+görüntüleri sil → **Kaydet**. Mağaza girişi değişikliği ayrıca incelemeye gider.
+
+## 3f. Instagram hikâyesi: "Rango artık Google Play'de!" (18 Aralık 2026)
+
+`magaza/instagram/rango-google-play-hikaye.png`: Google Play duyurusu için tek karelik hikâye görseli,
+**2160 × 3840** (9:16, dikey 4K). Koyu zemin, Figtree başlık, uygulama simgesi (özgün logo dosyasından) ve telefon
+çerçevesinde gerçek Keşfet ekranı (Android görünümü, canlı veri). Ekran olduğu gibi yerleştirildi, yeniden
+çizilmedi; yalnızca telefonun saat/pil satırı ile alttaki hareket çizgisi ekran yakalama aracından gelir.
+
+Paylaşırken: Instagram → Hikâye → görseli seç (büyütüp küçültme) → çıkartmalar → **Bağlantı** → adres olarak
+`https://play.google.com/store/apps/details?id=tr.com.rango.app` yapıştır, metni "Google Play'den indir" yap →
+çıkartmayı telefonun altındaki boş koyu alanın ortasına bırak. Beyaz (varsayılan) çıkartma bu zeminde en iyi
+görünür. Üstte ve altta Instagram'ın kendi düğmeleri için boşluk bırakıldı; başlık ve simge onların altında kalmaz.
 
 ---
 

@@ -20,6 +20,15 @@ Options -Indexes
   # SPA kuralı bunlara 200 ile ana sayfayı veriyordu ve güvenlik taramaları "açık" sanıyordu.
   RewriteRule "^(supabase|src|scripts|seo|ios|android|node_modules|wp-[a-z-]+|wordpress|phpmyadmin|server-status|server-info|phpinfo|cgi-bin|xmlrpc\.php)(/|$)" - [F,L]
 
+  # Kısa bağlantılar (Instagram profili, kartvizit): rango.com.tr/<kısa-ad> işletmenin sayfasını açar.
+  # 302 (geçici) yönlendirme: hedef sonradan değişirse tarayıcılar eski hedefi hatırlamaz. Büyük/küçük
+  # harf ve sondaki eğik çizgi fark etmez; adresin ?fbclid=... gibi ekleri hedefe aynen geçer.
+  # Kısa ad uygulamanın kendi adresleriyle (giris, ara, isletme, i, şehir adları...) ve yukarıdaki
+  # 403 listesindeki adlarla (ios, android, seo...) çakışmamalıdır. Ekleme ve yayın:
+  # YAYINLAMA-REHBERI.md, "Kısa bağlantılar" bölümü.
+  RewriteRule ^tugbakaracuha/?$ /i/tugba-karacuha-beauty-lcwa [NC,R=302,L]
+  RewriteRule ^tugbaspiritualizm/?$ /i/tugba-karacuha-spiritualizm-fvo7 [NC,R=302,L]
+
   # Sondaki eğik çizgi: /izmir/kuafor/ ile /izmir/kuafor aynı sayfadır. Arama motorları iki ayrı
   # adres saymasın diye çizgili olan kalıcı olarak çizgisiz adrese yönlendirilir (gerçek klasörler hariç).
   RewriteCond %{REQUEST_FILENAME} !-d

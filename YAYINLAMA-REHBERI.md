@@ -5,7 +5,9 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 ---
 
-## Kısa bağlantılar: Instagram profili için `rango.com.tr/<kısa-ad>` (18 Aralık 2026) – ⏳ YAYIN BEKLİYOR (yalnızca site)
+## Kısa bağlantılar: Instagram profili için `rango.com.tr/<kısa-ad>` (18 Aralık 2026) – ✅ YAYINDA
+
+**Canlı yayın kaydı (18 Aralık 2026):** `main`'e birleştirildi (PR 59), Hostinger yaklaşık 35 saniyede yayınladı. Canlıda kontrol edildi: `/tugbakaracuha`, `/tugbakaracuha/`, `/TugbaKaracuha` ve `?fbclid=…` ekli adres tek 302 ile `/i/tugba-karacuha-beauty-lcwa` sayfasına gidiyor (ek korunuyor). `/tugbaspiritualizm` ve `/tugbaspiritualizm/` `/i/tugba-karacuha-spiritualizm-fvo7` sayfasına gidiyor. `http://` ile açılan kısa adres önce `https://`'e yönleniyor. iPhone 13 görünümünde kısa adres işletme sayfasını açıyor, "Randevu al" randevu adımına götürüyor. Sayfada hata ve başarısız istek yok. `/tugbakaracuhax`, `/tugba`, ana sayfa, `/izmir`, `/izmir/` (301), `/giris` ve `/.env` (403) eskisi gibi.
 
 İşletmenin Instagram profiline (ya da kartvizitine) konacak kısa adres. Kısa adres, işletmenin sayfasını açar. Sayfada "Randevu al" düğmesi ve ilk boş saat görünür.
 
@@ -16,7 +18,7 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 - Yönlendirmeyi sunucu yapar (`public/.htaccess`, "Kısa bağlantılar" bloğu). Yönlendirme 302 (geçici) olduğu için hedef sonradan değiştirilebilir.
 - Büyük/küçük harf ve sondaki `/` fark etmez. Instagram'ın eklediği `?fbclid=…` gibi ekler hedefe aynen geçer.
-- **Yayından önce Instagram'a koymayın:** bu kural canlıya çıkmadan kısa adres işletme sayfasını değil ana sayfayı açar.
+- **Yeni kısa adresi yayından önce Instagram'a koymayın:** kuralı canlıya çıkmamış kısa adres, işletme sayfasını değil ana sayfayı açar.
 
 **Yayın:** `main`'e birleştirme (Hostinger yayınlar). Veritabanı değişikliği yoktur.
 

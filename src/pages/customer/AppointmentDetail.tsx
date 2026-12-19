@@ -6,6 +6,7 @@ import { fetchSettings } from '@/lib/api';
 import { useAsync } from '@/lib/useAsync';
 import { depositPayment, isDemoBusiness, isTestPayment } from '@/lib/demo';
 import { isExpiredHold } from '@/lib/homeData';
+import { lockBodyScroll } from '@/lib/scroll';
 import { useAuth } from '@/contexts/AuthContext';
 import { formatDate, formatTime } from '@/lib/format';
 import { AppointmentStatusBadge, Badge, PaymentStatusBadge } from '@/components/ui/Badge';
@@ -77,11 +78,7 @@ export default function AppointmentDetail() {
   // On small screens the chat covers the page; keep the page behind it from scrolling.
   useEffect(() => {
     if (!showChat || !window.matchMedia('(max-width: 639px)').matches) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prev;
-    };
+    return lockBodyScroll();
   }, [showChat]);
 
   const closeChat = () => {

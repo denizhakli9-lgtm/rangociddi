@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Store } from 'lucide-react';
 import {
   cachedSocialProviders,
   finishSocialSignIn,
   LinkRequiredError,
   loadSocialProviders,
   nativeSocialSignIn,
+  noteNewSocialAccount,
   saveLinkIntent,
   SocialCancelledError,
   socialDestination,
@@ -69,6 +70,8 @@ interface Props {
   onBusyChange?: (busy: boolean) => void;
   /** Text of the rule drawn under the buttons, before the e-mail form ("veya"). */
   divider?: string;
+  /** A note under the buttons (the login page tells business owners that these buttons open customer accounts). */
+  hint?: { title: string; text: string };
   className?: string;
 }
 
@@ -76,7 +79,7 @@ interface Props {
  * "Apple ile devam et" / "Google ile devam et" for customers, with the consent notice under them.
  * Renders nothing when no provider is available on this device or switched on in Supabase.
  */
-export function SocialLoginButtons({ next, onSignedIn, onLinkRequired, onError, onBusyChange, divider, className = '' }: Props) {
+export function SocialLoginButtons({ next, onSignedIn, onLinkRequired, onError, onBusyChange, divider, hint, className = '' }: Props) {
   const [providers, setProviders] = useState<SocialProvider[]>(cachedSocialProviders);
   const [busy, setBusy] = useState<SocialProvider | null>(null);
 
@@ -106,6 +109,7 @@ export function SocialLoginButtons({ next, onSignedIn, onLinkRequired, onError, 
         return;
       }
       const { session, extras } = await nativeSocialSignIn(provider);
+      noteNewSocialAccount(session, provider, next);
       await finishSocialSignIn(session, provider, extras);
       await onSignedIn(await socialDestination(session.user.id, next));
     } catch (err) {
@@ -138,6 +142,14 @@ export function SocialLoginButtons({ next, onSignedIn, onLinkRequired, onError, 
           </button>
         ))}
       </div>
+      {hint && (
+        <p className="mt-3 flex items-start gap-2.5 rounded-xl border border-line bg-coal px-3.5 py-3 text-xs leading-relaxed text-mist">
+          <Store className="mt-px h-4 w-4 shrink-0 text-gold-400" aria-hidden="true" />
+          <span>
+            <span className="font-semibold text-white">{hint.title}</span> {hint.text}
+          </span>
+        </p>
+      )}
       <p className="mt-3 text-center text-xs leading-relaxed text-mist-2">
         {tx('Devam ederek ', 'By continuing, you accept the ')}
         <Link to={legalPath('kullanim-kosullari')} target="_blank" onClick={newTabClick(legalPath('kullanim-kosullari'))} rel="noopener noreferrer" className="font-semibold text-gold-400 hover:text-gold-300">

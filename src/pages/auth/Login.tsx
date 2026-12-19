@@ -17,6 +17,7 @@ import {
   isLinkRequired,
   linkedSocialProviders,
   linkSocialProvider,
+  noteNewSocialAccount,
   PROVIDER_NAMES,
   peekPendingSocial,
   readAuthUrlError,
@@ -133,6 +134,7 @@ export default function Login() {
           }
           next ??= '/profil';
         } else {
+          noteNewSocialAccount(current, pending.provider, next);
           changed = await finishSocialSignIn(current, pending.provider);
         }
         if (changed) await refreshProfile();
@@ -247,6 +249,13 @@ export default function Login() {
           onLinkRequired={showLinkIntent}
           onError={setFormError}
           onBusyChange={setSocialBusy}
+          hint={{
+            title: tx('İşletme sahibi misiniz?', 'Own a business?'),
+            text: tx(
+              'Google ve Apple ile giriş yeni bir müşteri hesabı açar, işletme hesabına girmez. İşletme hesabınıza aşağıdan telefon numaranız veya e-postanız ve şifrenizle girin.',
+              'Google and Apple sign-in opens a new customer account, not your business account. Sign in to your business account below with your phone number or email and your password.',
+            ),
+          }}
           divider={tx('veya', 'or')}
           className="mb-6"
         />

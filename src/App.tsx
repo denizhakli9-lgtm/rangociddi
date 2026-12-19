@@ -5,6 +5,7 @@ import { ProfileLoadError, RequireAuth } from '@/components/layout/RequireAuth';
 import { PageLoader } from '@/components/ui/Feedback';
 import { ScrollToTop } from '@/components/ScrollToTop';
 import { CookieNotice } from '@/components/legal/CookieNotice';
+import { NewSocialAccountNotice } from '@/components/NewSocialAccountNotice';
 import { maintenanceActive } from '@/lib/maintenance';
 import { isNative, openedFromApp } from '@/lib/platform';
 import { lazyPage } from '@/lib/lazyPage';
@@ -140,6 +141,8 @@ export default function App() {
           which the privacy notice and cookie policy pages explain. A cookie banner in the app made
           App Review assume tracking (guideline 5.1.2(i), Dec 2026). */}
       {!isNative && !openedFromApp && <CookieNotice />}
+      {/* Once, after a Google / Apple sign-in opened a new customer account (a business owner may have meant their business account). */}
+      <NewSocialAccountNotice />
     </BrowserRouter>
   );
 }

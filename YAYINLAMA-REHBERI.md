@@ -5,6 +5,25 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 ---
 
+## Google/Apple ile girişte işletme sahibi uyarısı (19 Aralık 2026) – ⏳ YAYIN BEKLİYOR
+
+**Neden:** Telefon numarasıyla açılmış bir işletme hesabının sahibi giriş ekranında "Google ile devam et"e bastı. Google ve Apple ile giriş yalnızca müşteri hesabı açar ya da müşteri hesabına girer, bu yüzden sistem ona yeni ve boş bir müşteri hesabı açtı. İşletme sahibi işletme panelini, dolayısıyla onayını bekleyen aynı gün randevusunu göremedi.
+
+**Ne değişti (yalnızca site ve uygulama kodu):**
+
+- **Giriş ekranı:** Google/Apple düğmelerinin altında kısa bir not var: "İşletme sahibi misiniz? Google ve Apple ile giriş yeni bir müşteri hesabı açar, işletme hesabına girmez. İşletme hesabınıza aşağıdan telefon numaranız veya e-postanız ve şifrenizle girin." Not yalnızca düğmeler görünürken çıkar.
+- **İlk Google/Apple girişinden sonra tek seferlik pencere:** Giriş yeni bir müşteri hesabı açtıysa "Yeni müşteri hesabınız açıldı" penceresi açılır. Pencerede iki düğme var: "Müşteri olarak devam et" ve "Çıkış yap, işletme hesabıyla gir". "Şifrenizi bilmiyor musunuz? WhatsApp'tan yazın" bağlantısı da var. Pencere nasıl kapatılırsa kapatılsın bir daha açılmaz.
+  - Hesabın yeni olduğu sunucunun kendi zamanlarından anlaşılır: ilk girişte `created_at` ile `last_sign_in_at` aynı anda yazılır. Daha önce açılmış hesaplarda ve kayıt formuyla açılıp sonradan Google bağlanan hesaplarda pencere çıkmaz.
+  - Müşteri randevu, ödeme, favori, randevularım ya da işletme sayfası için giriş yaptıysa pencere çıkmaz. Böylece randevu adımı kesilmez.
+  - `/isletme` adresinden giriş ekranına gelinip Google ile girildiyse pencere çıkar. İşletme sahibinin yaşadığı durum budur.
+- **Üst üste açılan pencerelerde sayfa kilitli kalmıyor:** Yeni hesapta şehir sorusu da aynı anda açılır. Önceden her pencere sayfa kaydırmasını kendisi kilitleyip açıyordu. İki pencere üst üste açılınca, kapanma sırasına göre sayfa kaydırılamaz kalabiliyordu. Artık bütün pencereler ortak bir kilit kullanıyor (`lockBodyScroll`, `src/lib/scroll.ts`): sayfa, son pencere kapanınca yeniden kayar. Randevu sohbeti üstünde açılan pencereler de aynı kilidi kullanır.
+
+**Testler:** `tests/e2e/s4_social.cjs` içinde 4.7 (ilk Google girişinde pencere, yenilemede kalması, "Müşteri olarak devam et" ile bitmesi) ve 4.8 (telefonda `/isletme` → Google → pencere → "Çıkış yap, işletme hesabıyla gir" → giriş ekranı) eklendi. 4.9 (pencere ve şehir sorusu birlikte; üç kapatma yolunda da sayfa yeniden kayıyor) eklendi. 4.2 (eski hesapta pencere yok) ve 4.5 (randevu için açılan yeni hesapta pencere yok) genişletildi.
+
+**Yayın:** `main`'e birleştirme (Hostinger yayınlar). Veritabanı değişikliği yoktur. Android ve iOS uygulamaları değişikliği bir sonraki mağaza sürümüyle alır; o zamana kadar uygulamada eski giriş ekranı görünür.
+
+---
+
 ## Kısa bağlantılar: Instagram profili için `rango.com.tr/<kısa-ad>` (18 Aralık 2026) – ✅ YAYINDA
 
 **Canlı yayın kaydı (18 Aralık 2026):** `main`'e birleştirildi (PR 59), Hostinger yaklaşık 35 saniyede yayınladı. Canlıda kontrol edildi: `/tugbakaracuha`, `/tugbakaracuha/`, `/TugbaKaracuha` ve `?fbclid=…` ekli adres tek 302 ile `/i/tugba-karacuha-beauty-lcwa` sayfasına gidiyor (ek korunuyor). `/tugbaspiritualizm` ve `/tugbaspiritualizm/` `/i/tugba-karacuha-spiritualizm-fvo7` sayfasına gidiyor. `http://` ile açılan kısa adres önce `https://`'e yönleniyor. iPhone 13 görünümünde kısa adres işletme sayfasını açıyor, "Randevu al" randevu adımına götürüyor. Sayfada hata ve başarısız istek yok. `/tugbakaracuhax`, `/tugba`, ana sayfa, `/izmir`, `/izmir/` (301), `/giris` ve `/.env` (403) eskisi gibi.

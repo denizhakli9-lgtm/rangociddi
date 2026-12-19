@@ -6,6 +6,7 @@ import { cityLocation, useUserLocation } from '@/contexts/LocationContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useDeviceArea } from '@/lib/useDeviceArea';
+import { lockBodyScroll } from '@/lib/scroll';
 import { tx } from '@/i18n/locale';
 
 /** The pages that list businesses: the ones whose content depends on the city. */
@@ -63,12 +64,11 @@ export function CityPrompt() {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
     document.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const unlock = lockBodyScroll();
     dialogRef.current?.focus();
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prev;
+      unlock();
     };
   }, [open, close]);
 

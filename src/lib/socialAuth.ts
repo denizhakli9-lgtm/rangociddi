@@ -502,6 +502,77 @@ export async function socialDestination(userId: string, next: string | null): Pr
   return home;
 }
 
+// ------------------------------------------------------------------ "A new customer account was opened"
+// A business owner whose business sits on a phone or e-mail account can press "Google ile devam et" and land
+// in a brand-new, empty customer account without noticing: no business panel, no booking requests (Dec 2026,
+// a salon owner never saw a same-day booking waiting for her approval). The first Google / Apple sign-in is
+// remembered here and NewSocialAccountNotice says so once, with the way back to the business account.
+const NEW_ACCOUNT_KEY = 'rango.social-new-account';
+const NEW_ACCOUNT_TTL = 24 * 3600_000;
+/** Supabase writes created_at and last_sign_in_at in the same request on the first sign-in (milliseconds apart). */
+const FIRST_SIGN_IN_WINDOW = 5 * 60_000;
+/** Return paths that mean the person signed in to book or to act as a customer: no notice for them. */
+const CUSTOMER_INTENT = /^\/(i|odeme|onay|randevularim|favoriler)(\/|\?|$)/;
+
+export interface NewSocialAccount {
+  userId: string;
+  provider: SocialProvider;
+  at: number;
+}
+
+/**
+ * True when this sign-in created the account. Compares the server's own timestamps, so the device clock does
+ * not matter. An account made with the registration form recorded the legal texts at sign-up (terms_version),
+ * so it never counts as new.
+ */
+export function isFirstSocialSignIn(session: Session): boolean {
+  const user = session.user;
+  if (user.user_metadata?.terms_version) return false;
+  const created = Date.parse(user.created_at ?? '');
+  const lastSignIn = Date.parse(user.last_sign_in_at ?? '');
+  return Number.isFinite(created) && Number.isFinite(lastSignIn) && Math.abs(lastSignIn - created) < FIRST_SIGN_IN_WINDOW;
+}
+
+/**
+ * Call right after a Google / Apple sign-in, before finishSocialSignIn records the legal texts. Remembers a
+ * newly created account unless the sign-in was made to book or act as a customer (`next`, e.g. a booking).
+ * A return path to a panel (/isletme, /yonetim) still counts: that is exactly the business owner's case.
+ */
+export function noteNewSocialAccount(session: Session, provider: SocialProvider, next: string | null): void {
+  if ((next && CUSTOMER_INTENT.test(next)) || !isFirstSocialSignIn(session)) return;
+  try {
+    localStorage.setItem(NEW_ACCOUNT_KEY, JSON.stringify({ userId: session.user.id, provider, at: Date.now() } satisfies NewSocialAccount));
+  } catch {
+    /* storage blocked: no notice */
+  }
+}
+
+/** The pending notice for this signed-in user, if any (another account's or an old one is dropped). */
+export function readNewSocialAccount(userId: string): NewSocialAccount | null {
+  try {
+    const raw = localStorage.getItem(NEW_ACCOUNT_KEY);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as Partial<NewSocialAccount> | null;
+    const valid =
+      !!value && typeof value.userId === 'string' && (value.provider === 'google' || value.provider === 'apple') && typeof value.at === 'number' && Date.now() - value.at < NEW_ACCOUNT_TTL;
+    if (!valid) {
+      localStorage.removeItem(NEW_ACCOUNT_KEY);
+      return null;
+    }
+    return value.userId === userId ? (value as NewSocialAccount) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearNewSocialAccount(): void {
+  try {
+    localStorage.removeItem(NEW_ACCOUNT_KEY);
+  } catch {
+    /* storage blocked */
+  }
+}
+
 // ------------------------------------------------------------------ E-mail code (proof of the address)
 const PROOF_METHODS = ['otp', 'magiclink', 'recovery', 'invite', 'email/signup', 'email_change'];
 

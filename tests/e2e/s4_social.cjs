@@ -13,6 +13,7 @@ const PENDING_KEY = 'rango.social-pending';
 
 const GOOGLE_USER = '3a3a3a3a-0000-4000-8000-00000000a001';
 const APPLE_USER = '3a3a3a3a-0000-4000-8000-00000000a002';
+const NEW_GOOGLE_USER = '3a3a3a3a-0000-4000-8000-00000000a003';
 const PASSWORD_USER = F.IDS.customer;
 
 function b64url(obj) {
@@ -60,7 +61,9 @@ function authUser(u) {
       created_at: '2026-01-01T00:00:00Z',
       updated_at: '2026-01-01T00:00:00Z',
     })),
-    created_at: '2026-01-01T00:00:00Z',
+    // created_at ≈ last_sign_in_at is how a first sign-in looks (Supabase writes both in the same request).
+    created_at: u.createdAt ?? '2026-01-01T00:00:00Z',
+    ...(u.lastSignInAt ? { last_sign_in_at: u.lastSignInAt } : {}),
     updated_at: '2026-01-01T00:00:00Z',
   };
 }
@@ -98,8 +101,8 @@ function booking() {
 }
 
 /** One browser context with the harness mocks plus a stateful Auth mock. */
-async function setup(browser, { users, profiles, extraDb = {}, extraRpc = {} }) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, locale: 'tr-TR', timezoneId: 'Europe/Istanbul' });
+async function setup(browser, { users, profiles, extraDb = {}, extraRpc = {}, contextOptions = {} }) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, locale: 'tr-TR', timezoneId: 'Europe/Istanbul', ...contextOptions });
   // What the app left in sessionStorage when the page (re)loads: proves the pending record survives the round trip.
   await context.addInitScript(([key]) => {
     if (location.origin === 'http://localhost:5199') {
@@ -212,13 +215,33 @@ async function pendingAtLoad(page) {
   return page.evaluate(() => (window.__pendingAtLoad ? JSON.parse(window.__pendingAtLoad) : null));
 }
 
+const NOTICE_KEY = 'rango.social-new-account';
+const NOTICE_TITLE = 'Yeni müşteri hesabınız açıldı';
+const HINT_TITLE = 'İşletme sahibi misiniz?';
+const noticeCount = (page) => page.getByRole('dialog').filter({ hasText: NOTICE_TITLE }).count();
+
+/** A Google account signing in for the first time: created and signed in within the same request. */
+function newGoogleUser() {
+  const created = new Date(Date.now() - 2000);
+  return {
+    id: NEW_GOOGLE_USER,
+    email: 'yeni.google@example.com',
+    provider: 'google',
+    createdAt: created.toISOString(),
+    lastSignInAt: new Date(created.getTime() + 30).toISOString(),
+    identities: [{ provider: 'google', sub: '2098765432101234567890' }],
+    metadata: { full_name: 'Tuğçe Yeni', name: 'Tuğçe Yeni', email: 'yeni.google@example.com', email_verified: true },
+  };
+}
+
 function googleUser() {
   return { id: GOOGLE_USER, email: 'ornek.google@example.com', provider: 'google', identities: [{ provider: 'google', sub: '1098765432101234567890' }], metadata: { full_name: 'Örnek Google', name: 'Örnek Google', email: 'ornek.google@example.com', provider_id: '1098765432101234567890', email_verified: true } };
 }
 
 // ------------------------------------------------------------------ 4.1–4.3 Google: buttons, return, sign out / in again
 async function googleFlow(browser) {
-  const u = googleUser();
+  // An account that already existed: created long ago, signed in now. Never gets the new-account notice.
+  const u = { ...googleUser(), createdAt: '2026-01-01T00:00:00Z', lastSignInAt: new Date().toISOString() };
   const users = { [u.id]: u };
   const profiles = { [u.id]: F.profile(u.id, 'customer', { full_name: 'Örnek Google', email: u.email, phone: null }) };
   const { context, page, state, navs, consoleErrors } = await setup(browser, { users, profiles });
@@ -228,6 +251,7 @@ async function googleFlow(browser) {
   await page.goto(`${BASE}/giris`);
   await page.getByRole('button', { name: 'Google ile devam et' }).waitFor({ timeout: 20000 });
   await page.getByRole('button', { name: 'Apple ile devam et' }).waitFor();
+  assert.equal(await page.getByText(HINT_TITLE).count(), 1, 'business-owner hint under the provider buttons');
   assert.equal(authCalls(state, '/auth/v1/settings').length >= 1, true, 'auth settings read');
   await page.screenshot({ path: `${OUT}/s4_login_buttons.png` });
   const auth = await pressProvider(page, 'Google ile devam et');
@@ -260,8 +284,10 @@ async function googleFlow(browser) {
   assert.ok(!page.url().includes('access_token'), 'tokens removed from the address');
   const profileWrites = state.calls.filter((c) => c.kind === 'rest' && c.table === 'profiles' && c.method !== 'GET');
   assert.equal(profileWrites.length, 0, 'no profile write needed (Google: name came from handle_new_user)');
+  assert.equal(await noticeCount(page), 0, 'existing account: no new-account notice');
+  assert.equal(await page.evaluate((k) => localStorage.getItem(k), NOTICE_KEY), null, 'existing account: nothing remembered');
   await page.screenshot({ path: `${OUT}/s4_google_home.png` });
-  log('4.2 Google return → /kesfet, consent PUT /auth/v1/user once, no registration form PASS');
+  log('4.2 Google return → /kesfet, consent PUT /auth/v1/user once, no registration form, no new-account notice PASS');
 
   // Profile + appointments for this user
   await page.goto(`${BASE}/profil`);
@@ -358,7 +384,9 @@ async function appleRelay(browser) {
 
 // ------------------------------------------------------------------ 4.5 booking return
 async function bookingReturn(browser) {
-  const u = { id: APPLE_USER, email: 'xyz@privaterelay.appleid.com', provider: 'apple', identities: [{ provider: 'apple', sub: 'apple-sub-1' }], metadata: {} };
+  // A brand-new account (first sign-in) made to finish a booking: a customer, so no new-account notice.
+  const created = new Date(Date.now() - 2000);
+  const u = { id: APPLE_USER, email: 'xyz@privaterelay.appleid.com', provider: 'apple', createdAt: created.toISOString(), lastSignInAt: new Date(created.getTime() + 25).toISOString(), identities: [{ provider: 'apple', sub: 'apple-sub-1' }], metadata: {} };
   const users = { [u.id]: u };
   const profiles = { [u.id]: F.profile(u.id, 'customer', { full_name: '', email: u.email, phone: null }) };
   const b = booking();
@@ -389,6 +417,9 @@ async function bookingReturn(browser) {
   await page.waitForURL((url) => url.pathname + url.search === bookingPath, { timeout: 20000 });
   await page.getByRole('button', { name: /Kaporayı Öde/ }).waitFor({ timeout: 15000 });
   assert.equal(await page.getByText('Devam etmek için giriş yapın').count(), 0, 'signed in: guest card gone');
+  await page.waitForTimeout(600);
+  assert.equal(await noticeCount(page), 0, 'new account made to book: no new-account notice');
+  assert.equal(await page.evaluate((k) => localStorage.getItem(k), NOTICE_KEY), null, 'booking sign-in: nothing remembered');
   await page.screenshot({ path: `${OUT}/s4_booking_return.png`, fullPage: true });
   assert.equal(authCalls(state, '/auth/v1/user', 'PUT').length, 1, 'consent recorded');
   assert.ok(!navs.some((n) => /\/kayit/.test(n)));
@@ -452,6 +483,138 @@ async function linkRequired(browser, where) {
   await context.close();
 }
 
+// ------------------------------------------------------------------ 4.7 first Google sign-in → new-account notice
+async function newAccountNotice(browser) {
+  const u = newGoogleUser();
+  const users = { [u.id]: u };
+  const profiles = { [u.id]: F.profile(u.id, 'customer', { full_name: 'Tuğçe Yeni', email: u.email, phone: null }) };
+  const { context, page, state, consoleErrors } = await setup(browser, { users, profiles });
+  state.lastReturned = u;
+
+  await page.goto(`${BASE}/giris`);
+  await page.getByText(HINT_TITLE).waitFor({ timeout: 20000 });
+  const hint = await page.locator('p', { hasText: HINT_TITLE }).innerText();
+  assert.match(hint, /yeni bir müşteri hesabı açar/);
+  assert.match(hint, /telefon numaranız veya e-postanız/);
+  await pressProvider(page, 'Google ile devam et');
+  await page.goto(returnUrl(u));
+  await page.waitForURL((url) => url.pathname === '/kesfet', { timeout: 20000 });
+  const dialog = page.getByRole('dialog').filter({ hasText: NOTICE_TITLE });
+  await dialog.waitFor({ timeout: 10000 });
+  const text = await dialog.innerText();
+  assert.match(text, /Google ile ilk kez giriş yaptığınız için/);
+  assert.match(text, /İşletme paneliniz ve randevu talepleriniz bu hesapta görünmez/);
+  assert.ok(await dialog.getByRole('link', { name: /WhatsApp/ }).count(), 'WhatsApp help link');
+  const stored = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null'), NOTICE_KEY);
+  assert.equal(stored?.userId, u.id);
+  assert.equal(stored?.provider, 'google');
+  assert.equal(authCalls(state, '/auth/v1/user', 'PUT').length, 1, 'consent still recorded once');
+  await page.waitForTimeout(600); // the sheet's slide-up animation
+  await page.screenshot({ path: `${OUT}/s4_new_account_notice.png` });
+
+  // Not answered yet: still there after a reload. "Müşteri olarak devam et" ends it for good.
+  await page.reload();
+  await dialog.waitFor({ timeout: 20000 });
+  await dialog.getByRole('button', { name: 'Müşteri olarak devam et' }).click();
+  await page.waitForTimeout(300);
+  assert.equal(await noticeCount(page), 0, 'closed');
+  assert.equal(await page.evaluate((k) => localStorage.getItem(k), NOTICE_KEY), null, 'forgotten');
+  await page.reload();
+  await page.waitForTimeout(1500);
+  assert.equal(await noticeCount(page), 0, 'not shown again after a reload');
+  await page.goto(`${BASE}/randevularim`);
+  await page.waitForTimeout(1200);
+  assert.equal(await noticeCount(page), 0, 'not shown on other pages');
+  log('4.7 first Google sign-in → notice on /kesfet, survives reload until answered, "Müşteri olarak devam et" ends it PASS');
+  log('console errors:', consoleErrors.filter((e) => !/Failed to load resource|WebSocket connection/.test(e)));
+  await context.close();
+}
+
+// ------------------------------------------------------------------ 4.8 the business owner's way back (phone)
+async function newAccountSignOut(browser) {
+  const u = newGoogleUser();
+  const users = { [u.id]: u };
+  const profiles = { [u.id]: F.profile(u.id, 'customer', { full_name: 'Tuğçe Yeni', email: u.email, phone: null }) };
+  const { context, page, state } = await setup(browser, { users, profiles });
+  await page.setViewportSize({ width: 390, height: 844 });
+  state.lastReturned = u;
+
+  // A business owner opening the panel while signed out: /isletme → /giris?sonra=/isletme → Google.
+  await page.goto(`${BASE}/isletme`);
+  await page.waitForURL((url) => url.pathname === '/giris', { timeout: 20000 });
+  assert.equal(new URL(page.url()).searchParams.get('sonra'), '/isletme');
+  await page.getByText(HINT_TITLE).waitFor({ timeout: 20000 });
+  await page.screenshot({ path: `${OUT}/s4_login_hint_mobile.png` });
+  await pressProvider(page, 'Google ile devam et');
+  await page.goto(returnUrl(u));
+  const pending = await pendingAtLoad(page);
+  assert.equal(pending?.next, '/isletme', 'return path kept');
+  // A customer account cannot open the business panel: it ends on its own home, with the notice.
+  await page.waitForURL((url) => url.pathname === '/kesfet', { timeout: 20000 });
+  const dialog = page.getByRole('dialog').filter({ hasText: NOTICE_TITLE });
+  await dialog.waitFor({ timeout: 10000 });
+  await page.waitForTimeout(600); // the sheet's slide-up animation
+  await page.screenshot({ path: `${OUT}/s4_new_account_notice_mobile.png` });
+  await dialog.getByRole('button', { name: 'Çıkış yap, işletme hesabıyla gir' }).click();
+  await page.waitForURL((url) => url.pathname === '/giris', { timeout: 15000 });
+  assert.equal(authCalls(state, '/auth/v1/logout').length, 1, 'signed out');
+  assert.equal(await page.evaluate(() => localStorage.getItem('sb-mock-auth-token')), null, 'session cleared');
+  assert.equal(await page.evaluate((k) => localStorage.getItem(k), NOTICE_KEY), null, 'forgotten');
+  await page.getByText(HINT_TITLE).waitFor({ timeout: 10000 });
+  assert.equal(await noticeCount(page), 0, 'no notice on the sign-in page');
+  log('4.8 /isletme → Google → new customer account → notice → "Çıkış yap, işletme hesabıyla gir" → /giris PASS');
+  await context.close();
+}
+
+// ------------------------------------------------------------------ 4.9 notice + city question together: the page scrolls again
+// The city question (CityPrompt) skips headless browsers, so this context uses an ordinary Chrome user agent.
+// A new account on a device with no saved city gets both dialogs on /kesfet; however they close, the page must
+// scroll again (each dialog used to save and restore body overflow itself, which could leave it 'hidden').
+async function noticeWithCityQuestion(browser) {
+  const DESKTOP_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+  const overflow = (page) => page.evaluate(() => document.body.style.overflow);
+  const dialogs = (page) => page.locator('[role="dialog"]').count();
+  for (const way of ['stay', 'escape', 'leave']) {
+    const u = newGoogleUser();
+    const users = { [u.id]: u };
+    const profiles = { [u.id]: F.profile(u.id, 'customer', { full_name: 'Tuğçe Yeni', email: u.email, phone: null }) };
+    const { context, page, state } = await setup(browser, { users, profiles, contextOptions: { userAgent: DESKTOP_UA } });
+    state.lastReturned = u;
+    await page.goto(`${BASE}/giris`);
+    await pressProvider(page, 'Google ile devam et');
+    await page.goto(returnUrl(u));
+    await page.waitForURL((url) => url.pathname === '/kesfet', { timeout: 20000 });
+    const notice = page.getByRole('dialog').filter({ hasText: NOTICE_TITLE });
+    await notice.waitFor({ timeout: 10000 });
+    await page.getByRole('button', { name: 'Şimdilik geç' }).waitFor({ timeout: 10000 });
+    assert.equal(await dialogs(page), 2, `${way}: notice and city question both open`);
+    assert.equal(await overflow(page), 'hidden', `${way}: page locked while dialogs are open`);
+    if (way === 'stay') {
+      await notice.getByRole('button', { name: 'Müşteri olarak devam et' }).click();
+      await page.waitForTimeout(200);
+      assert.equal(await dialogs(page), 1, 'city question still open');
+      assert.equal(await overflow(page), 'hidden', 'still locked under the city question');
+      await page.getByRole('button', { name: 'Şimdilik geç' }).click();
+    } else if (way === 'escape') {
+      await page.keyboard.press('Escape');
+    } else {
+      await notice.getByRole('button', { name: 'Çıkış yap, işletme hesabıyla gir' }).click();
+      await page.waitForURL((url) => url.pathname === '/giris', { timeout: 15000 });
+      await page.getByText(HINT_TITLE).waitFor({ timeout: 10000 });
+    }
+    await page.waitForTimeout(400);
+    assert.equal(await dialogs(page), 0, `${way}: all dialogs closed`);
+    assert.equal(await overflow(page), '', `${way}: page scroll restored`);
+    const before = await page.evaluate(() => scrollY);
+    await page.mouse.move(640, 450);
+    await page.mouse.wheel(0, 600);
+    await page.waitForTimeout(400);
+    assert.ok((await page.evaluate(() => scrollY)) > before, `${way}: the page scrolls again`);
+    log(`4.9 notice + city question, closed by "${way}" → page scrolls again PASS`);
+    await context.close();
+  }
+}
+
 async function main() {
   const browser = await chromium.launch();
   const only = process.argv[2];
@@ -465,6 +628,9 @@ async function main() {
     await run('booking', () => bookingReturn(browser));
     await run('link-hash', () => linkRequired(browser, 'hash'));
     await run('link-query', () => linkRequired(browser, 'query'));
+    await run('new-account', () => newAccountNotice(browser));
+    await run('new-signout', () => newAccountSignOut(browser));
+    await run('new-city', () => noticeWithCityQuestion(browser));
     log('ALL PASS');
   } finally {
     await browser.close();

@@ -100,7 +100,7 @@ Supabase anahtarı derleme anında uygulamanın içine gömülür. Telefondaki b
 
 `.github/workflows/android.yml`: GitHub'a (`main`) her kod gönderildiğinde uygulama GitHub'ın kendi bilgisayarında derlenir. Android Studio açmana gerek kalmaz.
 
-- `android/` klasörü artık git'te tutulmaz. Her derlemede `scripts/android-prepare.mjs` onu sıfırdan oluşturur. Bu betik simge ve açılış ekranını `assets/` klasöründen üretir, konum izinlerini ekler ve sürüm numarasını yazar. Bilgisayarında da aynısı `npm run android` ile olur.
+- `android/` klasörü artık git'te tutulmaz. Her derlemede `scripts/android-prepare.mjs` onu sıfırdan oluşturur. Bu betik simge ve açılış ekranını `assets/` klasöründen üretir, konum izinlerini ekler, `MainActivity.java` dosyasını yazar (telefonu dikey ekrana kilitler, tablet serbest döner; yazı boyutu sınırı ve Android 14 ve öncesinde gezinme çubuğunun rengi, bkz. 5) ve sürüm numarasını yazar. Bilgisayarında da aynısı `npm run android` ile olur.
 - **Sürüm kodu** `100000 + çalıştırma numarası` olur (ör. 100007). Böylece daha önce elle yüklediğin sürümlerin (1, 2, 3…) hep üstünde kalır. Bundan sonra elle derleyeceksen `build.gradle`'daki kodu Play'deki en büyük koddan büyük yap.
 - Derlenen dosyalar: GitHub → **Actions** → "Android uygulaması" → son çalıştırma → **Artifacts** (30 gün durur).
 - **Yalnızca `main` imzalanır.** Diğer dallardaki derlemeler (ör. `claude/...`) Play anahtarıyla imzalanmaz, yalnızca deneme APK'sı üretir; depo herkese açıkken bu dosyalar herkes tarafından indirilebilir. İmza anahtarı dosyası derlemeden hemen sonra silinir.
@@ -205,10 +205,18 @@ iOS'ta da aynı dosyalardan `scripts/ios-prepare.mjs` üretir (`npm run ios`).
 | Yol tarifi | Google/Apple/Yandex Haritalar uygulamasını doğrudan açar |
 | Yasal metin linkleri (kayıt formu vb.) | Uygulama içi tarayıcıda açılır. Yarım kalan form silinmez |
 | Android geri tuşu | Önce açık pencereyi kapatır, sonra bir önceki sayfaya döner, ilk sayfada uygulamadan çıkar |
-| Durum çubuğu | Açık/koyu temaya göre renk değiştirir |
+| Durum çubuğu (Android'de gezinme çubuğu da) | Simgeler açık/koyu temaya uyar. Tanıtım ekranında fotoğrafın üstünde açık renkli simgeler kullanılır. Gezinme çubuğu yalnızca sayfa altına çizildiğinde (Android 15+, güncel WebView) uygulamanın temasına uyar; çizilmediğinde (Android 14 ve öncesi, eski WebView) çubuk da simgeleri de telefonun açık/koyu ayarına uyar, koyu çubukta koyu simge kalmaz |
+| Klavye | Klavye açıkken alttaki sekme çubuğu ve Kaydet / Randevu al çubukları gizlenir, yazılan alan görünür kalır (`src/lib/keyboard.ts`). iPhone/iPad'de sayfa klavye için küçülmez (Keyboard eklentisi yok), bu yüzden alttan açılan pencereler, şehir seçimi ve tam ekran sohbet klavyenin üstünde kalan alana sığdırılır: başlık ve Kaydet düğmesi ekranda kalır (`html.kb-fit`, `--vvh` / `--vv-top`, `data-vv-fit`). Android'de WebView kendisi küçülür |
+| Alt çubuklar | Sekme çubuğunun gerçek yüksekliği `--tabbar-h` olarak ölçülür (`src/components/layout/tabBar.ts`). Sekme çubuğunun üstüne oturan yeni bir çubuk 60px yazmak yerine `onTabBar` / `customerStickyBar` / `dashboardStickyCard` sınıflarını kullanmalı |
+| Geri kaydırma (iOS) ve geri tuşu | Tanıtım ekranı bitince geçmişten silinir; geri kaydırınca tanıtım yeniden açılmaz |
+| Dokunma alanları | Simge düğmeleri ve küçük bağlantılar en az 44px dokunma alanına sahiptir; çoğu görünüşü değiştirmeyen görünmez bir alanla büyütüldü |
+| Ekran yönü (Android) | iPhone/iPad'deki gibi: telefonda yalnızca dikey; tablet, açılmış katlanabilir telefon ve Chromebook her yöne döner (en kısa kenarı 600dp ve üstü, `MainActivity.java`). Kilit manifestte değildir, çünkü orada Android 15 ve öncesinde tableti de kilitler |
+| Yazı boyutu (Android) | Telefonun yazı boyutu ayarı uygulanır, ama en çok %130'a kadar (aşağıda) |
 | Açılış ekranı | Uygulama hazır olunca kapanır |
 
 Bunların hepsi **sitede eskisi gibi çalışır**. Mobil davranışlar yalnızca uygulamanın içinde devreye girer.
+
+**Yazı boyutu (Android).** Android WebView sayfadaki bütün yazıları telefonun yazı boyutu ayarıyla büyütür (Samsung'da "büyük" yaklaşık %130, Android 14 ve sonrasında %200'e kadar). px ile çizilen kutular ise büyümez, bu yüzden %130'un üstünde sekme çubuklarındaki yazılar ve düğmeler birbirine biner. `scripts/android-prepare.mjs` her derlemede `MainActivity.java` dosyasını yazar ve yazı büyütmeyi %130 ile sınırlar: %130'a kadar her ayar (küçük yazı da) olduğu gibi uygulanır, daha büyüğü %130'da kalır. Bedeli şu: uygulamada iki parmakla yakınlaştırma kapalı olduğundan az gören kullanıcı yazıyı %130'dan fazla büyütemez (erişilebilirlik ölçütü WCAG 1.4.4 %200 ister). Ekranlar daha büyük yazıya hazırlandıkça bu sınırı (`MAX_FONT_SCALE`) yükseltin. Ayarı tamamen yok saymak (`setTextZoom(100)`) ya da CSS'te `text-size-adjust: none` kullanmak doğru olmaz.
 
 ---
 

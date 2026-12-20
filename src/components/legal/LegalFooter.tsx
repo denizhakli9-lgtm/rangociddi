@@ -1,7 +1,8 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Logo } from '@/components/ui/Brand';
 import { WhatsAppIcon } from '@/components/WhatsAppSupport';
-import { COMPANY, LEGAL_LINKS, PAYMENT_PROVIDER, isPlaceholder, legalPath } from '@/lib/legal';
+import { APP_LEGAL_LINKS, COMPANY, LEGAL_LINKS, PAYMENT_PROVIDER, isPlaceholder, legalPath, type LegalSlug } from '@/lib/legal';
 import { locale, tx } from '@/i18n/locale';
 import { BUSINESS_SIGNUP_PATH, FOR_BUSINESS_PATH, sectorAnchorPath, siteLinks } from '@/lib/seo/pages/common';
 import { SECTORS } from '@/lib/sectors';
@@ -9,12 +10,23 @@ import { isNative, newTabClick, openedFromApp } from '@/lib/platform';
 import { whatsAppLinkProps } from '@/lib/whatsapp';
 
 /**
- * The app keeps no cookies (only the session and the user's choices in on-device storage, explained in
- * the privacy notice), so it does not link the website's cookie policy: App Review read "cookies" as
- * tracking (guideline 5.1.2(i)). The same goes for site pages the app opens in its in-app browser
- * sheet. The page itself stays reachable by its address.
+ * The legal links every list shows (both footers and the legal pages' own menu): in the app, and on site
+ * pages opened from it, without the cookie policy (APP_LEGAL_LINKS explains why).
  */
-const FOOTER_LEGAL_LINKS = isNative || openedFromApp ? LEGAL_LINKS.filter((l) => l.slug !== 'cerez-politikasi') : LEGAL_LINKS;
+export const SHOWN_LEGAL_LINKS = isNative || openedFromApp ? APP_LEGAL_LINKS : LEGAL_LINKS;
+
+/**
+ * A legal page opened "in a new tab", for links inside a form the visitor is filling in (booking summary,
+ * payment): following a plain link would unmount the form and lose what was typed or ticked. In the app
+ * it opens in the in-app browser sheet over the page (newTabClick).
+ */
+export function LegalTabLink({ slug, className, children }: { slug: LegalSlug; className: string; children: ReactNode }) {
+  return (
+    <Link to={legalPath(slug)} target="_blank" rel="noopener noreferrer" onClick={newTabClick(legalPath(slug))} className={className}>
+      {children}
+    </Link>
+  );
+}
 
 function ownerName(): string {
   return isPlaceholder(COMPANY.legalName) ? COMPANY.brand : COMPANY.legalName;
@@ -32,20 +44,29 @@ function PaymentDisclosure({ className = '' }: { className?: string }) {
   );
 }
 
-/** Compact footer for narrow screens such as sign-in: the links in two short rows. */
+// On phones each small link is a 40px tall touch target (the rows then need no gap); sm+ keeps the dense rows.
+const compactRow = 'flex flex-wrap gap-x-5 sm:gap-y-2';
+const compactLink = 'inline-flex min-h-10 items-center transition-colors hover:text-white sm:min-h-0';
+
+/**
+ * Compact footer for narrow screens such as sign-in: the links in two short rows. In the app only
+ * the legal row is shown: the site links (city and service pages) are website content.
+ */
 export function LegalFooter({ className = '' }: { className?: string }) {
   return (
     <footer className={`border-t border-line-soft pt-6 text-xs text-mist-2 ${className}`}>
-      <nav aria-label={tx('Site bağlantıları', 'Site links')} className="flex flex-wrap gap-x-5 gap-y-2 text-mist">
-        {siteLinks(locale()).map((l) => (
-          <Link key={l.path} to={l.path} className="transition-colors hover:text-white">
-            {l.label}
-          </Link>
-        ))}
-      </nav>
-      <nav aria-label={tx('Yasal bağlantılar', 'Legal links')} className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
-        {FOOTER_LEGAL_LINKS.map((l) => (
-          <Link key={l.slug} to={legalPath(l.slug)} className="transition-colors hover:text-white">
+      {!isNative && (
+        <nav aria-label={tx('Site bağlantıları', 'Site links')} className={`mb-3 text-mist ${compactRow}`}>
+          {siteLinks(locale()).map((l) => (
+            <Link key={l.path} to={l.path} className={compactLink}>
+              {l.label}
+            </Link>
+          ))}
+        </nav>
+      )}
+      <nav aria-label={tx('Yasal bağlantılar', 'Legal links')} className={compactRow}>
+        {SHOWN_LEGAL_LINKS.map((l) => (
+          <Link key={l.slug} to={legalPath(l.slug)} className={compactLink}>
             {tx(l.label, l.labelEn)}
           </Link>
         ))}
@@ -113,7 +134,7 @@ export function SiteFooter() {
           <nav aria-label={tx('Yasal bağlantılar', 'Legal links')} className="col-span-2 md:col-span-1">
             <p className={columnTitle}>{tx('Yasal', 'Legal')}</p>
             <ul className="grid grid-cols-2 gap-x-8 md:block">
-              {FOOTER_LEGAL_LINKS.map((l) => (
+              {SHOWN_LEGAL_LINKS.map((l) => (
                 <li key={l.slug}>
                   <Link to={legalPath(l.slug)} className={columnLink}>{tx(l.label, l.labelEn)}</Link>
                 </li>

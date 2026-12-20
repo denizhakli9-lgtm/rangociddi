@@ -210,13 +210,16 @@ export default function AdminFieldAgents() {
                         Bekleyen {formatTRY(s?.pending ?? 0)} · Ödenen {formatTRY(s?.paid ?? 0)}
                       </p>
                       <div className="flex items-center gap-2">
-                        <input
-                          aria-label="İşletme başı prim"
-                          inputMode="decimal"
-                          className="input h-9 w-24 py-1 text-sm"
-                          value={edit ?? String(Number(a.bonus_amount))}
-                          onChange={(e) => setEdits((m) => ({ ...m, [a.user_id]: e.target.value }))}
-                        />
+                        {/* The label adds 4px above and below the 36px field (a tap there focuses it): a 44px tap target. */}
+                        <label className="-my-1 flex py-1">
+                          <input
+                            aria-label="İşletme başı prim"
+                            inputMode="decimal"
+                            className="input h-9 w-24 py-1 text-sm"
+                            value={edit ?? String(Number(a.bonus_amount))}
+                            onChange={(e) => setEdits((m) => ({ ...m, [a.user_id]: e.target.value }))}
+                          />
+                        </label>
                         <span className="text-xs text-mist-2">₺</span>
                         {edit !== undefined && (
                           <Button size="sm" disabled={editValue === null} loading={busy === a.user_id} onClick={() => editValue !== null && update(a, { bonus: editValue })}>

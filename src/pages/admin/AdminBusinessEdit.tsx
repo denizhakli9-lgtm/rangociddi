@@ -111,7 +111,9 @@ export default function AdminBusinessEdit() {
           {!business.owner_id && <Badge>Örnek işletme</Badge>}
           <BusinessStatusBadge status={business.status} />
           {business.status === 'approved' && (
-            <Link to={`/i/${business.slug}`} target="_blank" onClick={newTabClick(`/i/${business.slug}`)} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line px-3 text-xs text-white transition hover:border-white/30">
+            // The ::before reaches 6px above and below the 32px pill (7px from its padding box, inside the 1px
+            // border): a 44px tap target with the same look.
+            <Link to={`/i/${business.slug}`} target="_blank" onClick={newTabClick(`/i/${business.slug}`)} className="relative inline-flex h-8 items-center gap-1.5 rounded-full border border-line px-3 text-xs text-white transition before:absolute before:inset-x-0 before:-inset-y-[7px] hover:border-white/30">
               <ExternalLink className="h-3.5 w-3.5 text-gold-400" /> Sayfayı gör
             </Link>
           )}
@@ -128,6 +130,8 @@ export default function AdminBusinessEdit() {
 
       <VisibilityCard business={business} readiness={readinessQ.data} loading={readinessQ.loading && !readinessQ.data} failed={!!readinessQ.error && !readinessQ.data} onRetry={reloadReadiness} />
 
+      {/* Each pill's ::before covers the bar's 4px padding above and below it: 44px tap targets (36px pills). It
+          ends exactly at the scrolling bar's padding edge, so it neither gets clipped nor makes the bar scroll. */}
       <nav aria-label="Düzenleme bölümleri" className="no-scrollbar mb-6 flex gap-1 overflow-x-auto rounded-xl border border-line bg-coal-2 p-1">
         {TABS.map((t) => (
           <NavLink
@@ -135,7 +139,7 @@ export default function AdminBusinessEdit() {
             to={t.to ? `${base}/${t.to}` : base}
             end={t.end}
             className={({ isActive }) =>
-              `flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-[13px] font-medium transition-colors ${isActive ? 'bg-primary text-primary-fg' : 'text-mist hover:text-white'}`
+              `relative flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-[13px] font-medium transition-colors before:absolute before:inset-x-0 before:-inset-y-1 ${isActive ? 'bg-primary text-primary-fg' : 'text-mist hover:text-white'}`
             }
           >
             <t.icon className="h-3.5 w-3.5" /> {t.label}

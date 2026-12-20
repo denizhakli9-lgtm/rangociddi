@@ -199,8 +199,16 @@
   .ios textarea {
     font-size: 16px;
   }
-  /* iOS app only: long-pressing a link or a photo shows no browser menu, preview or text selection. */
-  .ios a,
+  /* iOS centres the value of a date or time field; left-aligned like the text fields next to it.
+     (Their height is fixed by their own classes, h-12 in Field.tsx's Input.) */
+  .ios input::-webkit-date-and-time-value {
+    text-align: left;
+  }
+  /* iOS app only: long-pressing a link or a photo shows no browser menu, preview or text selection.
+     Phone and e-mail links keep both, so a number or address can be copied (or called) from the menu.
+     (The colons are escaped: in development the stylesheet is inline in the page, and tests/e2e
+     check that a page carries no phone link scheme anywhere in its HTML.) */
+  .ios a:not([href^='mailto\:']):not([href^='tel\:']),
   .ios img {
     -webkit-touch-callout: none;
     -webkit-user-select: none;
@@ -208,6 +216,21 @@
   }
   .ios img {
     -webkit-user-drag: none;
+  }
+  /* Android app only (html.android, main.tsx): long-pressing app chrome (tabs, buttons, links)
+     starts no text selection with its Copy/Share bar; form fields, page text and phone/e-mail
+     links stay selectable, so contact details can be copied. */
+  .android a:not([href^='mailto\:']):not([href^='tel\:']),
+  .android button,
+  .android nav,
+  .android [role='tab'],
+  .android [role='button'] {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .android :is(input, textarea, [contenteditable='true']) {
+    -webkit-user-select: text;
+    user-select: text;
   }
 }
 
@@ -283,19 +306,30 @@
     padding-inline: calc(50vw - 50%);
   }
   /*
-   * While the on-screen keyboard is open in the iOS app (html.kb-open, src/lib/keyboard.ts),
-   * bars fixed to the bottom of the screen would float over the keyboard and cover the field.
+   * While the on-screen keyboard is open in the app (html.kb-open, src/lib/keyboard.ts), bars
+   * fixed to the bottom of the screen would sit on top of the keyboard and cover the field: on
+   * iOS they float over it, on Android the WebView shrinks to the space above it.
    */
   .kb-open [data-tabbar],
   .kb-open [data-save-bar],
   .kb-open [data-cookie-notice] {
     display: none;
   }
-  /* The booking bar is sticky, so it is in the page flow: hide it without giving up its height,
-     or the page would jump when a field gets focus. */
-  .kb-open [data-booking-bar] {
+  /* The booking and bulk-action bars are sticky, so they are in the page flow: hide them without
+     giving up their height, or the page would jump when a field gets focus. */
+  .kb-open [data-booking-bar],
+  .kb-open [data-bulk-bar] {
     visibility: hidden;
     pointer-events: none;
+  }
+  /* iOS app with the keyboard up (html.kb-fit, src/lib/keyboard.ts): the WebView keeps its full
+     height, so these overlays (Modal, the city question, the phone's full-screen chat) are laid
+     over the part of the screen above the keyboard, which WebKit may have panned down the page;
+     otherwise the pan drags them up, title under the status bar and buttons behind the keyboard. */
+  .kb-fit [data-vv-fit] {
+    top: var(--vv-top);
+    bottom: auto;
+    height: var(--vvh);
   }
   /* Altın zemin üzerindeki metin her temada koyu kalır. */
   .text-ink { color: #0a0a0a; }

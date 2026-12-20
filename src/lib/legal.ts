@@ -115,6 +115,16 @@ export const LEGAL_LINKS = [
 
 export type LegalSlug = (typeof LEGAL_LINKS)[number]['slug'];
 
+/**
+ * The legal links the app lists. The app keeps no cookies (only the session and the user's choices in
+ * on-device storage, explained in the privacy notice), so it does not link the website's cookie policy:
+ * App Review read "cookies" as tracking (guideline 5.1.2(i)). The same goes for site pages the app opens
+ * in its in-app browser sheet. The page itself stays reachable by its address. Which list a screen shows
+ * is decided once, in LegalFooter.tsx (`SHOWN_LEGAL_LINKS`): this file is shared with the prerender,
+ * which runs in Node and cannot load the platform checks.
+ */
+export const APP_LEGAL_LINKS = LEGAL_LINKS.filter((l) => l.slug !== 'cerez-politikasi');
+
 export function legalPath(slug: LegalSlug): string {
   return `/yasal/${slug}`;
 }

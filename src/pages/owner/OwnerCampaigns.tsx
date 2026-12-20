@@ -69,7 +69,7 @@ export default function OwnerCampaigns() {
                 <Sparkles className="h-4 w-4 text-gold-400" /> Rango kampanyaları
               </h2>
               <p className="mb-3 text-sm text-mist-2">Rango’nun işletmenizde geçerli kampanyaları. Bunlar yalnızca bilgi içindir; düzenlenemez.</p>
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {platform.map((c) => (
                   <CampaignCard
                     key={c.id}
@@ -96,7 +96,7 @@ export default function OwnerCampaigns() {
                 action={<Button onClick={openNew}>İlk kampanyayı oluştur</Button>}
               />
             ) : (
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {own.map((c) => {
                   const state = campaignState(c);
                   const canResume = state === 'stopped' && new Date(c.ends_at) > new Date();

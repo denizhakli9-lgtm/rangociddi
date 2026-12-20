@@ -28,13 +28,13 @@ export default function Favorites() {
     <div>
       <h1 className="mb-8 text-2xl font-semibold tracking-tight sm:text-[28px] text-white">{tx('Favorilerim', 'Favourites')}</h1>
       {loading ? (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="skeleton aspect-[4/3]" />)}</div>
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="skeleton aspect-[4/3]" />)}</div>
       ) : error ? (
         <ErrorState onRetry={reload} />
       ) : !list.length ? (
         <EmptyState icon={<Heart className="h-6 w-6" />} title={tx('Henüz favoriniz yok', 'No favourites yet')} text={tx('Beğendiğiniz işletmelerdeki kalp simgesine dokunarak buraya ekleyin.', 'Tap the heart on businesses you like to add them here.')} action={<Button onClick={() => navigate('/ara')}>{tx('İşletmeleri keşfet', 'Discover businesses')}</Button>} />
       ) : (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {list.map((b) => (
             <BusinessCard
               key={b.id}

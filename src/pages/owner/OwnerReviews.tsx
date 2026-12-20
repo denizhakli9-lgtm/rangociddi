@@ -39,7 +39,7 @@ export default function OwnerReviews() {
       ) : error ? (
         <ErrorState onRetry={reload} />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
           <aside className="card-gold h-fit p-6">
             <p className="text-3xl font-semibold tracking-tight text-white">{Number(business.rating_avg).toFixed(1)}</p>
             <Stars value={Number(business.rating_avg)} size="h-4 w-4" />
@@ -135,7 +135,8 @@ function ReviewItem({ review, onSaved }: { review: Review; onSaved: (reply: stri
         <div className="mt-4 rounded-xl border-l-2 border-gold-500/60 bg-ink/40 px-4 py-3">
           <p className="mb-1 text-[11px] uppercase tracking-[0.16em] text-gold-400">Yanıtınız</p>
           <p className="text-sm leading-relaxed text-mist">{review.owner_reply}</p>
-          <button type="button" onClick={() => setEditing(true)} className="mt-2 text-xs text-mist-2 transition hover:text-white">
+          {/* The ::before makes the one-line text button a 44px tall tap target without moving it. */}
+          <button type="button" onClick={() => setEditing(true)} className="relative mt-2 text-xs text-mist-2 transition before:absolute before:-inset-x-2 before:-inset-y-3.5 hover:text-white">
             Düzenle
           </button>
         </div>

@@ -27,6 +27,7 @@ import type { Service, ServiceCategory } from '@/lib/types';
 import { editsOnBehalf, useOwnerBusiness } from './OwnerContext';
 import { parseTrNumber } from './number';
 import { NOT_SAVED } from './notSaved';
+import { dashboardStickyCard } from '@/components/layout/tabBar';
 
 interface Draft {
   id?: string;
@@ -284,7 +285,9 @@ export default function Services() {
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
             {hasCategories && (
-              <label className="-m-2 flex shrink-0 cursor-pointer p-2">
+              // Padding with an equal negative margin: a 44px tap area around the 16px box (into the card's 20px
+              // padding on the left and up to the name on the right), while the box stays where it was.
+              <label className="-my-3.5 -ml-4 -mr-3 flex shrink-0 cursor-pointer py-3.5 pl-4 pr-3">
                 <input type="checkbox" checked={selected.has(s.id)} onChange={() => toggleSelected(s.id)} className="mt-0.5 h-4 w-4 accent-[#D4AF37]" aria-label={`${s.name} seç`} />
               </label>
             )}
@@ -294,9 +297,10 @@ export default function Services() {
               {contents.length > 0 && <p className="mt-1 text-xs leading-relaxed text-mist">İçerik: {contents.map((c) => c.name).join(' + ')}</p>}
               {items.length > 0 && broken && <p className="mt-1 text-xs leading-relaxed text-warning-300">İçeriğinde pasif ya da silinmiş hizmet var; paket müşterilere önerilmez.</p>}
               {candidates.length >= PACKAGE_MIN && (
+                // The ::before makes the one-line link a 44px tall tap target without moving it.
                 <button
                   type="button"
-                  className="mt-1.5 text-xs font-medium text-gold-300 underline underline-offset-2 hover:text-gold-200"
+                  className="relative mt-1.5 text-xs font-medium text-gold-300 underline underline-offset-2 before:absolute before:inset-x-0 before:-inset-y-3.5 hover:text-gold-200"
                   onClick={() => setDraft({ ...draftOf(s), suggested: suggestedItems(s.name, candidates) })}
                 >
                   Paket mi? İçeriğini seçin
@@ -327,7 +331,7 @@ export default function Services() {
     );
   };
 
-  const grid = (list: Service[]) => <div className="grid gap-3 md:grid-cols-2">{list.map(card)}</div>;
+  const grid = (list: Service[]) => <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{list.map(card)}</div>;
 
   return (
     <div>
@@ -375,7 +379,7 @@ export default function Services() {
 
           {(hasCategories || services.length > 8) && services.length > 0 && (
             <div className="mb-5 space-y-3">
-              <div className={`grid gap-3 ${hasCategories ? 'sm:grid-cols-[1fr_240px]' : ''}`}>
+              <div className={`grid grid-cols-1 gap-3 ${hasCategories ? 'sm:grid-cols-[minmax(0,1fr)_240px]' : ''}`}>
                 <Input
                   type="text"
                   inputMode="search"
@@ -408,7 +412,8 @@ export default function Services() {
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3 text-[13px] text-mist-2">
                 {hasCategories ? (
-                  <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-mist">
+                  // 44px tall, but takes the 36px it had in the row (negative margin): a bigger tap target, same layout.
+                  <label className="-my-1 inline-flex min-h-11 cursor-pointer items-center gap-2 text-mist">
                     <input ref={selectAllRef} type="checkbox" checked={allFilteredSelected} disabled={!filtered.length} onChange={toggleAllFiltered} className="h-4 w-4 accent-[#D4AF37]" />
                     {filtering ? `Listelenenlerin tümünü seç (${filtered.length})` : `Tümünü seç (${filtered.length})`}
                   </label>
@@ -457,7 +462,7 @@ export default function Services() {
           )}
 
           {hasCategories && selectedIds.length > 0 && (
-            <div data-bulk-bar className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 mt-6 lg:bottom-4">
+            <div data-bulk-bar className={`sticky z-20 mt-6 ${dashboardStickyCard}`}>
               <div className="card flex flex-col gap-3 p-3 shadow-pop sm:flex-row sm:items-center">
                 <p className="text-sm font-medium text-white sm:shrink-0">{selectedIds.length} hizmet seçildi</p>
                 <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
@@ -747,7 +752,7 @@ function ServiceModal({
         </>
       }
     >
-      <form id="service-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2" noValidate>
+      <form id="service-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2" noValidate>
         <div className="sm:col-span-2">
           <Input label="Hizmet adı" value={form.name} error={errors.name} maxLength={120} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="ör. Fön & Şekillendirme" />
         </div>

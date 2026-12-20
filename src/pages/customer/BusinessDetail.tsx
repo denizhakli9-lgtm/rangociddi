@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, BadgeCheck, CalendarClock, ChevronLeft, ChevronRight, Clock, Heart, MapPin, MessageSquare, Navigation, Share2, ShieldCheck, Star, Store, X } from 'lucide-react';
 import { fetchBusinessDetail, fetchBusinessReviews, fetchFirstSlots, type FirstSlot } from '@/lib/api';
@@ -41,8 +41,16 @@ import { Blocks } from '@/components/seo/Blocks';
 import { ReportButton } from '@/components/ReportContent';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSeo } from '@/lib/seo/useSeo';
+import { customerStickyBar } from '@/components/layout/tabBar';
 
 type Tab = 'services' | 'works' | 'staff' | 'reviews' | 'info';
+
+const heroButton = 'relative flex h-10 w-10 items-center justify-center rounded-full bg-[#fff]/90 text-[#0a0a0a] shadow-sm backdrop-blur-sm transition-colors before:absolute before:-inset-1 hover:bg-[#fff]';
+/**
+ * The small "Şikâyet et" link under a review and on the business's reply: 44px tall to the touch, with
+ * negative margins that keep it taking 20px of the layout (as the 32px default did).
+ */
+const reportLink = '-my-3 inline-flex min-h-11 items-center gap-1 text-[11px] text-mist-2 transition-colors hover:text-white';
 
 /** Colour of the availability line, as on the business cards. */
 const SLOT_TONE = { free: 'text-success-300', later: 'text-mist', none: 'text-mist-2' } as const;
@@ -62,6 +70,7 @@ export default function BusinessDetail() {
   const { location, hasArea } = useUserLocation();
   const { ids, toggle } = useFavorites();
   const [tab, setTab] = useState<Tab>('services');
+  const tabsRef = useRef<HTMLDivElement>(null);
   /** Index of the work photo opened large; null while closed. */
   const [openWork, setOpenWork] = useState<number | null>(null);
   const [photo, setPhoto] = useState(0);
@@ -206,6 +215,13 @@ export default function BusinessDetail() {
     navigate(`/i/${b.slug}/randevu${cartIds.length ? `?hizmet=${cartParam(cartIds)}` : ''}`);
   };
   const goBack = () => ((window.history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate('/kesfet', { replace: true }));
+  /** The rating line: opens the reviews tab and brings the tabs into view. */
+  const showReviews = () => {
+    setTab('reviews');
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    // A frame later, once the reviews panel has replaced the (longer) services: the page height changes with the tab.
+    requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }));
+  };
   const depositLabel = b.deposit_type === 'percentage' ? `%${Number(b.deposit_value)}` : formatTRY(b.deposit_value);
   const address = fullAddress(b);
   const distance = hasArea && b.latitude != null && b.longitude != null ? formatDistance(distanceKm(location.lat, location.lng, b.latitude, b.longitude)) : null;
@@ -229,30 +245,33 @@ export default function BusinessDetail() {
           ))}
           <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/35 to-transparent" />
           {placeholderPhoto && <PlaceholderTag className="bottom-4 left-4" />}
+          {/* The ::before of each 40px button makes it a 48px touch target; Paylaş and Favori are 8px apart, so theirs just meet. */}
           <div className="absolute inset-x-4 top-4 flex justify-between">
-            <button onClick={goBack} className="flex h-10 w-10 items-center justify-center rounded-full bg-[#fff]/90 text-[#0a0a0a] shadow-sm backdrop-blur-sm transition-colors hover:bg-[#fff]" aria-label={t.common.back}>
+            <button onClick={goBack} className={heroButton} aria-label={t.common.back}>
               <ArrowLeft className="h-5 w-5" />
             </button>
             <div className="flex gap-2">
-              <button onClick={share} className="flex h-10 w-10 items-center justify-center rounded-full bg-[#fff]/90 text-[#0a0a0a] shadow-sm backdrop-blur-sm transition-colors hover:bg-[#fff]" aria-label={tx('Paylaş', 'Share')}>
+              <button onClick={share} className={heroButton} aria-label={tx('Paylaş', 'Share')}>
                 <Share2 className="h-4 w-4" />
               </button>
-              <button onClick={() => toggle(b.id)} className="flex h-10 w-10 items-center justify-center rounded-full bg-[#fff]/90 text-[#0a0a0a] shadow-sm backdrop-blur-sm transition-colors hover:bg-[#fff]" aria-label={fav ? tx('Favorilerden çıkar', 'Remove from favourites') : tx('Favorilere ekle', 'Add to favourites')} aria-pressed={fav}>
+              <button onClick={() => toggle(b.id)} className={heroButton} aria-label={fav ? tx('Favorilerden çıkar', 'Remove from favourites') : tx('Favorilere ekle', 'Add to favourites')} aria-pressed={fav}>
                 <Heart className={`h-4 w-4 ${fav ? 'fill-[#e11d48] text-[#e11d48]' : ''}`} strokeWidth={1.9} />
               </button>
             </div>
           </div>
           {photos.length > 1 && (
+            // The dots stay 6px, but each one's ::before is a 44px tall strip (down to the photo's bottom edge) that takes
+            // half of the gap on each side, so neighbours never overlap; the outer two also reach 16px outwards.
             <div className="absolute bottom-4 right-4 flex gap-1.5">
               {photos.map((_, i) => (
-                <button key={i} onClick={() => setPhoto(i)} aria-label={tx(`Fotoğraf ${i + 1}`, `Photo ${i + 1}`)} className={`h-1.5 rounded-full transition-all ${i === shownPhoto ? 'w-6 bg-[#fff]' : 'w-1.5 bg-[#fff]/55'}`} />
+                <button key={i} onClick={() => setPhoto(i)} aria-label={tx(`Fotoğraf ${i + 1}`, `Photo ${i + 1}`)} className={`relative h-1.5 rounded-full transition-all before:absolute before:-inset-x-[3px] before:-bottom-4 before:-top-[22px] first:before:-left-4 last:before:-right-4 ${i === shownPhoto ? 'w-6 bg-[#fff]' : 'w-1.5 bg-[#fff]/55'}`} />
               ))}
             </div>
           )}
         </div>
       </div>
 
-      <div className="mt-6 grid gap-10 lg:grid-cols-[1fr_340px]">
+      <div className="mt-6 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
           <div>
             <div className="mb-4"><Blocks blocks={[{ kind: 'breadcrumb', items: crumbs }]} /></div>
@@ -279,11 +298,12 @@ export default function BusinessDetail() {
             )}
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-mist">
               {b.review_count > 0 ? (
-                <span className="flex items-center gap-1.5">
+                // Opens the reviews: on phones that tab is often scrolled out of sight in the tab row.
+                <button type="button" onClick={showReviews} className="group -my-3 flex items-center gap-1.5 py-3 text-left">
                   <Star className="h-4 w-4 fill-gold-500 text-gold-500" />
                   <span className="font-semibold text-white">{Number(b.rating_avg).toFixed(1)}</span>
-                  <span>({tx(`${b.review_count} değerlendirme`, b.review_count === 1 ? '1 review' : `${b.review_count} reviews`)})</span>
-                </span>
+                  <span className="underline decoration-mist-3 underline-offset-4 transition-colors can-hover:group-hover:decoration-current">({tx(`${b.review_count} değerlendirme`, b.review_count === 1 ? '1 review' : `${b.review_count} reviews`)})</span>
+                </button>
               ) : !demo && <Badge tone="neutral">{tx('Rango’da yeni', 'New on Rango')}</Badge>}
               {slotStatus ? (
                 <span data-availability className={`flex items-center gap-1.5 ${SLOT_TONE[slotStatus.tone]}`}><Clock className="h-4 w-4" />{slotStatus.text}</span>
@@ -300,7 +320,8 @@ export default function BusinessDetail() {
                 </div>
               </div>
               <div className="flex shrink-0 gap-2">
-                <DirectionsButton target={b} className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-line bg-coal px-4 text-sm font-semibold text-white transition-colors hover:border-white/40 sm:flex-none">
+                {/* 40px to look at; the ::before (from the padding box, inside the 1px border) makes a 44px tall target. */}
+                <DirectionsButton target={b} className="relative inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-line bg-coal px-4 text-sm font-semibold text-white transition-colors before:absolute before:inset-x-0 before:-inset-y-[3px] hover:border-white/40 sm:flex-none">
                   <Navigation className="h-4 w-4" /> {tx('Yol tarifi al', 'Get directions')}
                 </DirectionsButton>
               </div>
@@ -308,8 +329,11 @@ export default function BusinessDetail() {
             {b.description && <p className="mt-5 max-w-2xl text-[15px] leading-relaxed text-mist">{b.description}</p>}
           </div>
 
-          <div className="mt-8">
+          {/* Five tabs do not fit a phone: compact reads the counts out below sm (still part of each tab's name)
+              and tightens the padding, so more tabs show. */}
+          <div ref={tabsRef} className="mt-8 scroll-mt-[calc(5rem+env(safe-area-inset-top))]">
             <Segmented<Tab>
+              compact
               value={tab}
               onChange={setTab}
               options={[
@@ -358,7 +382,7 @@ export default function BusinessDetail() {
 
             <section hidden={tab !== 'staff'}>
               <h2 className="sr-only">{tx('Uzmanlar', 'Specialists')}</h2>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {employees.map((e) => (
                   <div key={e.id} className="card flex items-center gap-4 p-4">
                     <Avatar name={e.full_name} src={safeImageUrl(e.avatar_url)} size="h-14 w-14 text-base" />
@@ -389,13 +413,13 @@ export default function BusinessDetail() {
                       </div>
                       {r.comment && <p className="mt-3 text-sm leading-relaxed text-mist">{r.comment}</p>}
                       <div className="mt-3 flex justify-end">
-                        <ReportButton targetType="review" targetId={r.id} />
+                        <ReportButton targetType="review" targetId={r.id} className={reportLink} />
                       </div>
                       {r.owner_reply && (
                         <div className="mt-3 rounded-xl bg-coal-2 px-4 py-3">
                           <div className="flex items-center justify-between gap-3">
                             <p className="text-xs font-semibold text-white">{tx('İşletme yanıtı', 'Reply from the business')}</p>
-                            {!ownBusiness && <ReportButton targetType="review_reply" targetId={r.id} />}
+                            {!ownBusiness && <ReportButton targetType="review_reply" targetId={r.id} className={reportLink} />}
                           </div>
                           <p className="mt-1 text-sm text-mist">{r.owner_reply}</p>
                         </div>
@@ -410,7 +434,7 @@ export default function BusinessDetail() {
 
             <section hidden={tab !== 'info'}>
               <h2 className="sr-only">{tx('Çalışma saatleri ve adres', 'Opening hours and address')}</h2>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="card p-5">
                   <p className="eyebrow mb-4">{tx('Çalışma saatleri', 'Opening hours')}</p>
                   <ul className="space-y-2 text-sm">
@@ -429,7 +453,8 @@ export default function BusinessDetail() {
                   <div className="card p-5">
                     <p className="eyebrow mb-3">{tx('Adres', 'Address')}</p>
                     <p className="text-sm text-mist">{address}</p>
-                    <DirectionsButton target={b} className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-white underline underline-offset-4" />
+                    {/* pt-3 in place of the old mt-3, and bottom padding given back with a negative margin: the same text link with a 44px touch target. */}
+                    <DirectionsButton target={b} className="-mb-4 inline-flex items-center gap-1.5 pb-4 pt-3 text-[13px] font-medium text-white underline underline-offset-4" />
                   </div>
                   <div className="card p-5">
                     <p className="eyebrow mb-3">{tx('Randevu politikası', 'Booking policy')}</p>
@@ -454,7 +479,8 @@ export default function BusinessDetail() {
         </div>
 
         <aside className="hidden lg:block">
-          <div className="card sticky top-24 p-6">
+          {/* data-fab-avoid: on short screens its last buttons reach the WhatsApp button's corner (WhatsAppSupport.tsx). */}
+          <div data-fab-avoid className="card sticky top-24 p-6">
             {cartServices.length ? (
               <div data-cart-summary>
                 <p className="text-[13px] text-mist-2">{tx('Sepetiniz', 'Your cart')} · {cartLabel}</p>
@@ -504,11 +530,14 @@ export default function BusinessDetail() {
         </aside>
       </div>
 
-      <div data-booking-bar className="sticky bottom-[calc(60px+env(safe-area-inset-bottom))] z-30 -mx-4 mt-10 border-t border-line bg-ink/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 md:bottom-0 md:pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden">
+      {/* Sits on the tab bar on phones; last on the page (see customerStickyBar). */}
+      <div data-booking-bar className={`sticky z-30 -mx-4 mt-10 border-t border-line bg-ink/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 md:pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden ${customerStickyBar}`}>
         {offer ? (
           <PackageOfferBanner compact offer={offer} onAccept={acceptOffer} onDismiss={dismissOffer} className="mx-auto mb-3 max-w-6xl" />
         ) : !cartServices.length && firstFree ? (
-          <Link data-first-slot to={firstFree.href} className="mx-auto mb-2.5 flex max-w-6xl items-center gap-1.5 text-xs text-mist-2">
+          // The ::before takes the bar's top padding and the gap below as touch area (38px around the 16px line): any
+          // taller and it would reach over "Randevu al" in the row under it.
+          <Link data-first-slot to={firstFree.href} className="relative mx-auto mb-2.5 flex max-w-6xl items-center gap-1.5 text-xs text-mist-2 before:absolute before:inset-x-0 before:-bottom-2.5 before:-top-3">
             <CalendarClock className="h-3.5 w-3.5 shrink-0 text-success-300" />
             <span className="shrink-0">{tx('İlk müsait saat:', 'First available time:')}</span>
             <span className="min-w-0 truncate font-medium text-white">{firstFree.label}</span>
@@ -538,7 +567,9 @@ export default function BusinessDetail() {
             <DirectionsButton target={b} ariaLabel={tx('Yol tarifi al', 'Get directions')} className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-xl border border-line text-white transition-colors hover:border-white/40">
               <Navigation className="h-5 w-5" />
             </DirectionsButton>
-            <Button size="lg" disabled={!bookable} onClick={() => book()} className="flex-1 sm:flex-none">{bookable ? tx('Randevu al', 'Book now') : tx('Randevu alınamaz', 'Not bookable')}</Button>
+            {/* Never "Randevu / al" on two lines with large system text: the price column on the left gives way instead.
+                The longer disabled label may still wrap, or it would push "Hizmetler yakında" under the directions button. */}
+            <Button size="lg" disabled={!bookable} onClick={() => book()} className={`flex-1 sm:flex-none ${bookable ? 'whitespace-nowrap' : ''}`}>{bookable ? tx('Randevu al', 'Book now') : tx('Randevu alınamaz', 'Not bookable')}</Button>
           </div>
         </div>
       </div>

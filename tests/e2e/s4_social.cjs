@@ -104,12 +104,13 @@ function booking() {
 async function setup(browser, { users, profiles, extraDb = {}, extraRpc = {}, contextOptions = {} }) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, locale: 'tr-TR', timezoneId: 'Europe/Istanbul', ...contextOptions });
   // What the app left in sessionStorage when the page (re)loads: proves the pending record survives the round trip.
-  await context.addInitScript(([key]) => {
-    if (location.origin === 'http://localhost:5199') {
+  // The app's origin follows E2E_PORT (harness BASE), so the check also holds when run_all.sh picks another port.
+  await context.addInitScript(([key, origin]) => {
+    if (location.origin === origin) {
       window.__pendingAtLoad = sessionStorage.getItem(key);
       window.__hrefAtLoad = location.href;
     }
-  }, [PENDING_KEY]);
+  }, [PENDING_KEY, new URL(BASE).origin]);
   const page = await context.newPage();
   const consoleErrors = [];
   page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()));

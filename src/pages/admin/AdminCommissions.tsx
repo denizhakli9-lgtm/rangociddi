@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Check, Percent, Receipt, Sparkles, Undo2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAsync } from '@/lib/useAsync';
@@ -68,6 +68,29 @@ export default function AdminCommissions() {
     setData((d) => (d ?? []).map((x) => (x.id === r.id ? { ...x, status } : x)));
   };
 
+  // Shared by the table and the phone cards.
+  const dateText = (r: Row) => formatDate(r.created_at, { day: 'numeric', month: 'short', year: 'numeric' });
+  const platformBadge = (r: Row) => (r.platform_discount_status === 'settled' ? <Badge tone="success">Ödendi</Badge> : <Badge tone="warning">Ödenecek</Badge>);
+  const platformButton = (r: Row, full = false) =>
+    r.platform_discount_status === 'settled' ? (
+      <Button size="sm" variant="ghost" full={full} loading={platformBusy === r.id} icon={<Undo2 className="h-3.5 w-3.5" />} onClick={() => changePlatform(r, 'pending')}>
+        Geri al
+      </Button>
+    ) : (
+      <Button size="sm" variant="dark" full={full} loading={platformBusy === r.id} icon={<Check className="h-3.5 w-3.5" />} onClick={() => changePlatform(r, 'settled')}>
+        Ödendi
+      </Button>
+    );
+  const statusSelect = (r: Row, props: { label?: string; 'aria-label'?: string; className?: string }) => (
+    <Select value={r.status} disabled={busy === r.id} onChange={(e) => change(r, e.target.value as CommissionStatus)} {...props}>
+      {(Object.keys(LABEL) as CommissionStatus[]).map((s) => (
+        <option key={s} value={s}>
+          {LABEL[s]}
+        </option>
+      ))}
+    </Select>
+  );
+
   return (
     <div>
       <PageHeader eyebrow="Komisyon" title="Komisyon kayıtları" text="Her tamamlanan randevu, o anki komisyon oranıyla bir kayıt oluşturur." />
@@ -116,70 +139,105 @@ export default function AdminCommissions() {
           {!list.length ? (
             <EmptyState icon={<Receipt className="h-6 w-6" />} title="Komisyon kaydı yok" text="Randevular tamamlandıkça burada görünür." />
           ) : (
-            <div className="card overflow-x-auto">
-              <table className={`w-full text-sm ${hasPlatform ? 'min-w-[900px]' : 'min-w-[680px]'}`}>
-                <thead>
-                  <tr className="border-b border-line text-left text-xs text-mist-2">
-                    <th className="px-4 py-3 font-medium">Tarih</th>
-                    <th className="px-4 py-3 font-medium">İşletme</th>
-                    <th className="px-4 py-3 font-medium">Hizmet tutarı</th>
-                    <th className="px-4 py-3 font-medium">Oran</th>
-                    <th className="px-4 py-3 font-medium">Komisyon</th>
-                    {hasPlatform && <th className="px-4 py-3 font-medium">Rango katkısı</th>}
-                    <th className="px-4 py-3 font-medium">Durum</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line-soft">
-                  {list.map((r) => (
-                    <tr key={r.id} className="transition hover:bg-white/[0.02]">
-                      <td className="whitespace-nowrap px-4 py-3 text-mist">{formatDate(r.created_at, { day: 'numeric', month: 'short', year: 'numeric' })}</td>
-                      <td className="px-4 py-3 text-white">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span>{r.businesses?.name ?? '—'}</span>
-                          {payoutBadge(r.business_id)}
+            <>
+              {/* One card per record until the table really fits: in a narrower table the status select (and the
+                  Rango contribution action) sat behind a sideways swipe. Beside the 256px sidebar and the 24px page
+                  padding the card is 820px wide (the table with the Rango column) from a 1126px window, and 680px
+                  (without it) from lg. The first switch is 16px later for a desktop scrollbar that takes room: the
+                  media query counts it, the card does not (lg leaves 38px to spare). */}
+              <ul className={`card divide-y divide-line-soft ${hasPlatform ? 'min-[1142px]:hidden' : 'lg:hidden'}`}>
+                {list.map((r) => (
+                  <li key={r.id} className="space-y-3 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <p className="min-w-0 break-words font-medium text-white">{r.businesses?.name ?? '—'}</p>
+                        {payoutBadge(r.business_id)}
+                      </div>
+                      <span className="whitespace-nowrap pt-0.5 text-xs text-mist">{dateText(r)}</span>
+                    </div>
+                    <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                      <CardItem label="Hizmet tutarı">{formatTRY(r.total_amount)}</CardItem>
+                      <CardItem label="Oran">%{Number(r.commission_rate)}</CardItem>
+                      <CardItem label="Komisyon">
+                        <span className="font-medium text-gold-300">{formatTRY(r.commission_amount)}</span>
+                      </CardItem>
+                    </dl>
+                    {platformAmount(r) > 0 && (
+                      <div className="space-y-2 rounded-xl border border-line-soft p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                          <span className="text-xs text-mist-2">Rango katkısı</span>
+                          <span className="flex flex-wrap items-center gap-2">
+                            <span className="whitespace-nowrap text-white">{formatTRY(platformAmount(r))}</span>
+                            {platformBadge(r)}
+                          </span>
                         </div>
-                      </td>
-                      <td className="px-4 py-3 text-mist">{formatTRY(r.total_amount)}</td>
-                      <td className="px-4 py-3 text-mist">%{Number(r.commission_rate)}</td>
-                      <td className="px-4 py-3 font-medium text-gold-300">{formatTRY(r.commission_amount)}</td>
-                      {hasPlatform && (
-                        <td className="px-4 py-3">
-                          {platformAmount(r) > 0 ? (
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="whitespace-nowrap text-white">{formatTRY(platformAmount(r))}</span>
-                              {r.platform_discount_status === 'settled' ? <Badge tone="success">Ödendi</Badge> : <Badge tone="warning">Ödenecek</Badge>}
-                              {r.platform_discount_status === 'settled' ? (
-                                <Button size="sm" variant="ghost" loading={platformBusy === r.id} icon={<Undo2 className="h-3.5 w-3.5" />} onClick={() => changePlatform(r, 'pending')}>
-                                  Geri al
-                                </Button>
-                              ) : (
-                                <Button size="sm" variant="dark" loading={platformBusy === r.id} icon={<Check className="h-3.5 w-3.5" />} onClick={() => changePlatform(r, 'settled')}>
-                                  Ödendi
-                                </Button>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="text-mist-3">—</span>
-                          )}
-                        </td>
-                      )}
-                      <td className="px-4 py-3">
-                        <Select value={r.status} disabled={busy === r.id} onChange={(e) => change(r, e.target.value as CommissionStatus)} aria-label="Durum" className="!py-1.5 text-xs">
-                          {(Object.keys(LABEL) as CommissionStatus[]).map((s) => (
-                            <option key={s} value={s}>
-                              {LABEL[s]}
-                            </option>
-                          ))}
-                        </Select>
-                      </td>
+                        {platformButton(r, true)}
+                      </div>
+                    )}
+                    {statusSelect(r, { label: 'Durum' })}
+                  </li>
+                ))}
+              </ul>
+              <div className={`card hidden overflow-x-auto ${hasPlatform ? 'min-[1142px]:block' : 'lg:block'}`}>
+                {/* 820px with the Rango column (its content needs about 800): it then fits beside the sidebar on an
+                    iPad in landscape (874px), where 900px pushed the Durum select past the right edge. */}
+                <table className={`w-full text-sm ${hasPlatform ? 'min-w-[820px]' : 'min-w-[680px]'}`}>
+                  <thead>
+                    <tr className="border-b border-line text-left text-xs text-mist-2">
+                      <th className="px-4 py-3 font-medium">Tarih</th>
+                      <th className="px-4 py-3 font-medium">İşletme</th>
+                      <th className="px-4 py-3 font-medium">Hizmet tutarı</th>
+                      <th className="px-4 py-3 font-medium">Oran</th>
+                      <th className="px-4 py-3 font-medium">Komisyon</th>
+                      {hasPlatform && <th className="px-4 py-3 font-medium">Rango katkısı</th>}
+                      <th className="px-4 py-3 font-medium">Durum</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-line-soft">
+                    {list.map((r) => (
+                      <tr key={r.id} className="transition hover:bg-white/[0.02]">
+                        <td className="whitespace-nowrap px-4 py-3 text-mist">{dateText(r)}</td>
+                        <td className="px-4 py-3 text-white">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span>{r.businesses?.name ?? '—'}</span>
+                            {payoutBadge(r.business_id)}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-mist">{formatTRY(r.total_amount)}</td>
+                        <td className="px-4 py-3 text-mist">%{Number(r.commission_rate)}</td>
+                        <td className="px-4 py-3 font-medium text-gold-300">{formatTRY(r.commission_amount)}</td>
+                        {hasPlatform && (
+                          <td className="px-4 py-3">
+                            {platformAmount(r) > 0 ? (
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="whitespace-nowrap text-white">{formatTRY(platformAmount(r))}</span>
+                                {platformBadge(r)}
+                                {platformButton(r)}
+                              </div>
+                            ) : (
+                              <span className="text-mist-3">—</span>
+                            )}
+                          </td>
+                        )}
+                        <td className="px-4 py-3">{statusSelect(r, { 'aria-label': 'Durum', className: '!py-1.5 min-w-[8.5rem] text-xs' })}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </>
       )}
+    </div>
+  );
+}
+
+function CardItem({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-mist-2">{label}</dt>
+      <dd className="mt-0.5 break-words text-mist">{children}</dd>
     </div>
   );
 }

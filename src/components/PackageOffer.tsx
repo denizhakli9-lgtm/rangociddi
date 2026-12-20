@@ -57,7 +57,8 @@ export function PackageOfferBanner({ offer, onAccept, onDismiss, compact, classN
           )}
         </div>
       </div>
-      <button type="button" onClick={onDismiss} aria-label={tx('Öneriyi kapat', 'Dismiss suggestion')} className="-mr-1.5 -mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-lg text-mist-2 transition-colors hover:bg-white/5 hover:text-white">
+      {/* 32px to look at; the ::before makes it a 44px touch target. */}
+      <button type="button" onClick={onDismiss} aria-label={tx('Öneriyi kapat', 'Dismiss suggestion')} className="relative -mr-1.5 -mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-lg text-mist-2 transition-colors before:absolute before:-inset-1.5 hover:bg-white/5 hover:text-white">
         <X className="h-4 w-4" />
       </button>
     </div>

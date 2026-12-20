@@ -1,3 +1,4 @@
+import { useEffect, useRef, type RefObject } from 'react';
 import { WHATSAPP_SUPPORT, whatsAppLinkProps } from '@/lib/whatsapp';
 import { tx } from '@/i18n/locale';
 
@@ -10,16 +11,128 @@ export function WhatsAppIcon({ className = 'h-5 w-5' }: { className?: string }) 
   );
 }
 
+/** The pages' action bars: booking bar (business page, booking steps), panel save bar, bulk actions card. */
+const ACTION_BARS = '[data-booking-bar], [data-save-bar], [data-bulk-bar]';
+
+/**
+ * Boxes that are no bottom bar but reach down into the button's corner on short screens (the business page's
+ * sticky sidebar card at lg): only their controls are kept clear, so the button may still lie over the rest.
+ */
+const AVOID_BOXES = '[data-fab-avoid]';
+const CONTROLS = 'a[href], button, input, select, textarea';
+
+/** Space between the button and an action bar under it, as between the button and the screen edge. */
+const BAR_GAP = 20;
+
+/**
+ * Keeps the button off the action bars. In its corner it would sit on the bar's last button (the business
+ * page's "Randevu al" on tablets, "Kaydet" and the bulk actions in the panels): a tap there would open
+ * WhatsApp instead. Where it would cover the content of a bar that is on screen it moves up to sit BAR_GAP
+ * above it; with no room above (a bar that fills the screen) it is hidden rather than left on the bar.
+ * It also moves above the controls of an AVOID_BOXES box it would cover.
+ * Bars come and go with the page, grow, and a sticky bar moves with the end of its page, so the place is
+ * worked out again on each of those changes and on scrolling. Measured in script, not with :has() (iOS
+ * before 15.4), the same way as the cookie notice (useClearOfBars in CookieNotice.tsx).
+ */
+function useClearOfBars(ref: RefObject<HTMLAnchorElement | null>): void {
+  useEffect(() => {
+    const fab = ref.current;
+    if (!fab) return;
+    let frame = 0;
+    const place = () => {
+      frame = 0;
+      // Back to its corner to be measured there. Only written when it was moved, so scrolling a page where
+      // the button is not shown (phones) changes no style.
+      if (fab.style.bottom || fab.style.visibility) {
+        fab.style.bottom = '';
+        fab.style.visibility = '';
+      }
+      const n = fab.getBoundingClientRect();
+      // Not shown at this width (on phones the line is in a menu).
+      if (!n.width) return;
+      // Bottom edge of the area the button is fixed in, from its own place in the corner (the cookie notice
+      // rule included).
+      const area = n.bottom + parseFloat(getComputedStyle(fab).bottom);
+      let bottom = 0;
+      for (const bar of document.querySelectorAll(ACTION_BARS)) {
+        const r = bar.getBoundingClientRect();
+        // Hidden (lg:hidden), off screen, or beside the button.
+        if (!r.height || r.bottom <= 0 || r.top >= area || r.right <= n.left || r.left >= n.right) continue;
+        // Only the bar's content counts: the button may lie over its padding.
+        const cs = getComputedStyle(bar);
+        if (r.bottom - parseFloat(cs.paddingBottom) <= n.top || r.top + parseFloat(cs.paddingTop) >= n.bottom) continue;
+        bottom = Math.max(bottom, area - r.top + BAR_GAP);
+      }
+      // Then above each control of an AVOID_BOXES box it would still cover, one after the other: moving above
+      // one ("Randevu al") can put it on the next one up ("İlk müsait saat"). Each move passes one control for
+      // good, so this ends.
+      const controls = [...document.querySelectorAll(AVOID_BOXES)].flatMap((box) => [...box.querySelectorAll(CONTROLS)]);
+      // Bottom edge of the button where the bars left it.
+      const start = bottom ? area - bottom : n.bottom;
+      let end = start;
+      for (let moved = controls.length > 0; moved; ) {
+        moved = false;
+        for (const control of controls) {
+          const r = control.getBoundingClientRect();
+          if (!r.height || r.right <= n.left || r.left >= n.right || r.bottom <= end - n.height || r.top >= end) continue;
+          end = r.top - BAR_GAP;
+          moved = true;
+        }
+      }
+      if (end < start) bottom = area - end;
+      if (!bottom) return;
+      if (bottom + n.height > area) fab.style.visibility = 'hidden';
+      else fab.style.bottom = `${bottom}px`;
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(place);
+    };
+    const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
+    let watched: Element[] = [];
+    const follow = () => {
+      const bars = [...document.querySelectorAll(`${ACTION_BARS}, ${AVOID_BOXES}`)];
+      if (bars.length !== watched.length || bars.some((bar, i) => bar !== watched[i])) {
+        sizes?.disconnect();
+        bars.forEach((bar) => sizes?.observe(bar));
+        watched = bars;
+      }
+      schedule();
+    };
+    follow();
+    // Also sees the cookie notice come and go, which moves the button's corner place.
+    const pages = new MutationObserver(follow);
+    pages.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    // The booking steps slide in (animate-fade-up): measure again where they come to rest.
+    document.addEventListener('animationend', schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      pages.disconnect();
+      sizes?.disconnect();
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      document.removeEventListener('animationend', schedule);
+      fab.style.bottom = '';
+      fab.style.visibility = '';
+    };
+  }, [ref]);
+}
+
 /**
  * Floating WhatsApp support button, on computers only: it appears from the breakpoint where the
  * layout's bottom tab bar disappears (`md` on the customer pages, `lg` in the panels). On phones
  * the line is reached from a menu instead. It is a compact round button; the label slides out on
  * hover or keyboard focus. While the cookie notice is open the button moves up so the two never
- * overlap. `message` is pre-filled in WhatsApp's message box.
+ * overlap, and it moves above an action bar it would cover (useClearOfBars). `message` is pre-filled
+ * in WhatsApp's message box.
  */
 export function WhatsAppFab({ message, from = 'md' }: { message?: string; from?: 'md' | 'lg' }) {
+  const ref = useRef<HTMLAnchorElement>(null);
+  useClearOfBars(ref);
   return (
     <a
+      ref={ref}
       {...whatsAppLinkProps(message)}
       aria-label={tx(`WhatsApp destek hattı: ${WHATSAPP_SUPPORT.display}`, `WhatsApp support line: ${WHATSAPP_SUPPORT.display}`)}
       className={`group fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] right-5 z-40 hidden h-12 items-center rounded-full bg-[#25D366] text-sm font-semibold text-[#fff] shadow-[0_6px_20px_-8px_rgba(0,0,0,0.45)] transition-colors hover:bg-[#1EBE5B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500 ${from === 'lg' ? 'lg:flex' : 'md:flex'} [body:has([data-cookie-notice])_&]:bottom-[calc(7rem+env(safe-area-inset-bottom))]`}

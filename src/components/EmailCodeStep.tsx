@@ -118,7 +118,8 @@ export function EmailCodeStep({ initialEmail, lockedEmail = false, submitLabel, 
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" loading={sending}>{tx('Kod gönder', 'Send code')}</Button>
           {onCancel && (
-            <button type="button" onClick={onCancel} className="text-xs font-semibold text-gold-400 hover:text-gold-300">
+            // Centred on the 44px button beside it: the padding makes it a 44px touch target, the negative margin keeps the row as it was.
+            <button type="button" onClick={onCancel} className="-mx-1 -my-3.5 px-1 py-3.5 text-xs font-semibold text-gold-400 hover:text-gold-300">
               {tx('Vazgeç', 'Cancel')}
             </button>
           )}
@@ -148,12 +149,14 @@ export function EmailCodeStep({ initialEmail, lockedEmail = false, submitLabel, 
       />
       {error && <p className="text-sm text-error-300">{error}</p>}
       <Button type="submit" full loading={verifying}>{submitLabel}</Button>
+      {/* 16px text buttons with 44px touch targets: they reach up to the button above (the 12px gap) and 16px down,
+          and the negative margins keep the row 16px tall. */}
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-        <button type="button" onClick={() => void send()} disabled={wait > 0 || sending || verifying} className="font-semibold text-gold-400 hover:text-gold-300 disabled:cursor-not-allowed disabled:text-mist-2">
+        <button type="button" onClick={() => void send()} disabled={wait > 0 || sending || verifying} className="-mb-4 -mt-3 pb-4 pt-3 font-semibold text-gold-400 hover:text-gold-300 disabled:cursor-not-allowed disabled:text-mist-2">
           {wait > 0 ? tx(`Kodu tekrar gönder (${wait} sn)`, `Resend code (${wait}s)`) : tx('Kodu tekrar gönder', 'Resend code')}
         </button>
         {onCancel && (
-          <button type="button" onClick={onCancel} disabled={verifying} className="font-semibold text-mist hover:text-white">
+          <button type="button" onClick={onCancel} disabled={verifying} className="-mx-1 -mb-4 -mt-3 px-1 pb-4 pt-3 font-semibold text-mist hover:text-white">
             {tx('Vazgeç', 'Cancel')}
           </button>
         )}

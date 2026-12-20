@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ChevronLeft, ChevronRight, Lock, Plus, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAsync } from '@/lib/useAsync';
@@ -42,6 +42,21 @@ export default function OwnerCalendar() {
   const [day, setDay] = useState(dateKey());
   const [open, setOpen] = useState<Appointment | null>(null);
   const [blockOpen, setBlockOpen] = useState(false);
+  const [removing, setRemoving] = useState<BlockedSlot | null>(null);
+  const [removeBusy, setRemoveBusy] = useState(false);
+  const { toast } = useToast();
+  const stripRef = useRef<HTMLDivElement>(null);
+  const selectedRef = useRef<HTMLButtonElement>(null);
+
+  // On a phone the 7-day strip is wider than the screen; keep the selected day (always the middle one) in view.
+  // Only the strip's scrollLeft changes, so the page itself never scrolls.
+  useLayoutEffect(() => {
+    const strip = stripRef.current;
+    const sel = selectedRef.current;
+    if (!strip || !sel) return;
+    const offset = sel.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+    strip.scrollLeft += offset - (strip.clientWidth - sel.offsetWidth) / 2;
+  }, [day]);
 
   const { data, loading, error, reload } = useAsync(async () => {
     const [appts, employees, hours, blocks] = await Promise.all([
@@ -95,11 +110,15 @@ export default function OwnerCalendar() {
   const hoursList = Array.from({ length: (range.end - range.start) / 60 }, (_, i) => range.start + i * 60);
   const dayStartIso = istanbulDayStart(day);
 
-  const removeBlock = async (b: BlockedSlot) => {
-    const { error: err } = await supabase.from('time_slots').delete().eq('id', b.id);
-    if (err) return friendlyError(err);
+  const removeBlock = async () => {
+    if (!removing) return;
+    setRemoveBusy(true);
+    const { error: err } = await supabase.from('time_slots').delete().eq('id', removing.id);
+    setRemoveBusy(false);
+    if (err) return toast(friendlyError(err), 'error');
+    toast('Blok kaldırıldı.', 'success');
+    setRemoving(null);
     reload();
-    return null;
   };
 
   return (
@@ -124,11 +143,13 @@ export default function OwnerCalendar() {
         <button type="button" onClick={() => setDay(addDays(day, -1))} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line text-mist transition hover:border-white/30 hover:text-white" aria-label="Önceki gün">
           <ChevronLeft className="h-4 w-4" />
         </button>
-        <div className="no-scrollbar flex flex-1 gap-2 overflow-x-auto">
+        <div ref={stripRef} className="no-scrollbar flex flex-1 gap-2 overflow-x-auto">
           {Array.from({ length: 7 }, (_, i) => addDays(day, i - 3)).map((k) => (
             <button
               key={k}
+              ref={k === day ? selectedRef : undefined}
               type="button"
+              aria-pressed={k === day}
               onClick={() => setDay(k)}
               className={`flex min-w-[64px] flex-1 flex-col items-center rounded-xl border py-2 transition ${k === day ? 'border-gold-500 bg-gold-500/10 text-gold-300' : 'border-line text-mist hover:border-white/30'}`}
             >
@@ -171,7 +192,7 @@ export default function OwnerCalendar() {
                   ))}
                   {todayHours?.break_start && todayHours.break_end && (
                     <div
-                      className="absolute inset-x-0 bg-[repeating-linear-gradient(45deg,transparent,transparent_6px,rgba(255,255,255,0.03)_6px,rgba(255,255,255,0.03)_12px)]"
+                      className="absolute inset-x-0 bg-[repeating-linear-gradient(45deg,transparent,transparent_6px,rgb(var(--foreground)/0.06)_6px,rgb(var(--foreground)/0.06)_12px)]"
                       style={{ top: (timeToMinutes(todayHours.break_start) - range.start) * PX, height: (timeToMinutes(todayHours.break_end) - timeToMinutes(todayHours.break_start)) * PX }}
                     />
                   )}
@@ -181,24 +202,34 @@ export default function OwnerCalendar() {
                       const top = clampTop(b.starts_at, dayStartIso);
                       const end = b.ends_at >= istanbulDayStart(addDays(day, 1)) ? range.end : minutesOf(b.ends_at);
                       return (
-                        <BlockChip key={b.id} block={b} top={(top - range.start) * PX} height={Math.max(20, (end - top) * PX)} onRemove={removeBlock} />
+                        <BlockChip key={b.id} block={b} top={(top - range.start) * PX} height={Math.max(20, (end - top) * PX)} onOpen={setRemoving} />
                       );
                     })}
                   {apptsFor(col)
                     .map((a) => {
                       const top = minutesOf(a.starts_at);
+                      const head = `${formatTime(a.starts_at)} ${a.profiles?.full_name ?? 'Müşteri'}`;
+                      // Two lines need ~46px at a 1.3 system font scale; shorter blocks get one line instead of a half-cut second one.
+                      const compact = a.duration_minutes < 45;
                       return (
                         <button
                           key={a.id}
                           type="button"
                           onClick={() => setOpen(a)}
                           style={{ top: (top - range.start) * PX + 1, height: Math.max(24, a.duration_minutes * PX - 2) }}
-                          className={`absolute inset-x-1 overflow-hidden rounded-lg border px-2 py-1 text-left text-[11px] leading-tight transition hover:z-10 hover:scale-[1.02] ${BLOCK_TONE[a.status] ?? BLOCK_TONE.confirmed}`}
+                          className={`absolute inset-x-1 overflow-hidden rounded-lg border px-2 text-left text-[11px] leading-tight transition hover:z-10 hover:scale-[1.02] ${compact ? 'flex items-center py-0.5' : 'py-1'} ${BLOCK_TONE[a.status] ?? BLOCK_TONE.confirmed}`}
                         >
-                          <p className="font-semibold">
-                            {formatTime(a.starts_at)} {a.profiles?.full_name ?? 'Müşteri'}
-                          </p>
-                          <p className="truncate opacity-80">{a.service_name}</p>
+                          {compact ? (
+                            <p className="min-w-0 truncate">
+                              <span className="font-semibold">{head}</span>
+                              <span className="opacity-80"> · {a.service_name}</span>
+                            </p>
+                          ) : (
+                            <>
+                              <p className="truncate font-semibold">{head}</p>
+                              <p className="truncate opacity-80">{a.service_name}</p>
+                            </>
+                          )}
                         </button>
                       );
                     })}
@@ -217,35 +248,51 @@ export default function OwnerCalendar() {
           reload();
         }}
       />
+      <Modal
+        open={!!removing}
+        onClose={() => setRemoving(null)}
+        title="Blok kaldırılsın mı?"
+        subtitle={removing ? blockSummary(removing, data?.employees ?? []) : undefined}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setRemoving(null)}>
+              Vazgeç
+            </Button>
+            <Button variant="danger" loading={removeBusy} icon={<Trash2 className="h-4 w-4" />} onClick={removeBlock}>
+              Kaldır
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm leading-relaxed text-mist">Bu aralık yeniden randevuya açılır; müşteriler bu saatlerde randevu alabilir.</p>
+      </Modal>
       <BlockModal key={`${day}-${blockOpen}`} open={blockOpen} day={day} employees={activeEmployees} onClose={() => setBlockOpen(false)} onSaved={() => { setBlockOpen(false); reload(); }} />
     </div>
   );
 }
 
-function BlockChip({ block, top, height, onRemove }: { block: BlockedSlot; top: number; height: number; onRemove: (b: BlockedSlot) => Promise<string | null> }) {
-  const { toast } = useToast();
-  const [busy, setBusy] = useState(false);
+/** "12:00–13:00 · Ayşe Yılmaz · Eğitim": what the remove confirmation is about. */
+function blockSummary(b: BlockedSlot, employees: Employee[]): string {
+  const who = b.employee_id ? employees.find((e) => e.id === b.employee_id)?.full_name : 'Tüm işletme';
+  return [`${formatTime(b.starts_at)}–${formatTime(b.ends_at)}`, who, b.reason].filter(Boolean).join(' · ');
+}
+
+// The whole chip is the tap target and only opens a confirmation: a tiny trash icon on a grid scrolled by touch
+// was hard to hit on purpose and easy to hit by accident.
+function BlockChip({ block, top, height, onOpen }: { block: BlockedSlot; top: number; height: number; onOpen: (b: BlockedSlot) => void }) {
   return (
-    <div style={{ top, height }} className="group absolute inset-x-1 flex items-start justify-between gap-1 overflow-hidden rounded-lg border border-line bg-coal-3/90 px-2 py-1 text-[11px] text-mist-2">
-      <span className="flex items-center gap-1 truncate">
-        <Lock className="h-3 w-3 shrink-0" /> {block.reason || 'Bloklu'}
+    <button
+      type="button"
+      style={{ top, height }}
+      aria-label={`Bloğu kaldır: ${block.reason || 'Bloklu'}`}
+      onClick={() => onOpen(block)}
+      className="group absolute inset-x-1 flex items-start justify-between gap-1 overflow-hidden rounded-lg border border-line bg-coal-3/90 px-2 py-1 text-left text-[11px] text-mist-2 transition hover:border-error-500/40"
+    >
+      <span className="flex min-w-0 items-center gap-1">
+        <Lock className="h-3 w-3 shrink-0" /> <span className="truncate">{block.reason || 'Bloklu'}</span>
       </span>
-      <button
-        type="button"
-        disabled={busy}
-        aria-label="Bloğu kaldır"
-        onClick={async () => {
-          setBusy(true);
-          const err = await onRemove(block);
-          setBusy(false);
-          if (err) toast(err, 'error');
-          else toast('Blok kaldırıldı.', 'success');
-        }}
-        className="shrink-0 rounded p-0.5 text-mist-3 transition hover:text-error-300"
-      >
-        <Trash2 className="h-3 w-3" />
-      </button>
-    </div>
+      <Trash2 className="h-3.5 w-3.5 shrink-0 text-mist-3 transition group-hover:text-error-300" aria-hidden />
+    </button>
   );
 }
 
@@ -298,7 +345,7 @@ function BlockModal({ open, day, employees, onClose, onSaved }: { open: boolean;
         </>
       }
     >
-      <form id="block-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+      <form id="block-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <Select label="Kimin için" value={form.employee_id} onChange={(e) => setForm({ ...form, employee_id: e.target.value })}>
             <option value="">Tüm işletme</option>

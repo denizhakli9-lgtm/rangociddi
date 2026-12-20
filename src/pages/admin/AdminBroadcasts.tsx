@@ -137,7 +137,7 @@ export default function AdminBroadcasts() {
     <div>
       <PageHeader eyebrow="Bildirimler" title="İşletmelere bildirim gönder" text="Duyuru, hatırlatma veya bilgilendirme yazın; işletme sahipleri panellerindeki zil simgesinde anında görür." />
 
-      <div className="grid gap-6 xl:grid-cols-[1.2fr_1fr]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.2fr_1fr]">
         <section className="card space-y-6 p-6">
           <div>
             <p className="mb-3 text-sm font-medium text-white">1. Kime gönderilsin?</p>
@@ -147,7 +147,7 @@ export default function AdminBroadcasts() {
               <ErrorState onRetry={targets.reload} />
             ) : (
               <>
-                <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Alıcılar">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Alıcılar">
                   {AUDIENCES.map((a) => {
                     const active = audience === a.value;
                     return (

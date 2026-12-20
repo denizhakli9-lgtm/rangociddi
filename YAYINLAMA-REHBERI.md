@@ -5,7 +5,64 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 ---
 
-## Google/Apple ile girişte işletme sahibi uyarısı (19 Aralık 2026) – ⏳ YAYIN BEKLİYOR
+## Mobil arayüz düzeltmeleri (Android ve iOS), "Mahallende neler var?" ve Instagram (20 Aralık 2026) – ⏳ YAYIN BEKLİYOR
+
+**Neden:** Android bir telefonda uygulama içi görüntüde hatalar fark edildi. Uygulamanın arayüzü telefon ve tabletlerde baştan sona denetlendi: önce Android'de (69 bulgu, 66'sı gerçek), sonra iPhone ve iPad'de (36 bulgu, hiçbiri yüksek önemde değil). Aynı sürümde iki istek de eklendi: uygulamaya Instagram hesabı ve siteyle uygulamada "Mahallende neler var?" bölümü.
+
+**Ne değişti (yalnızca site ve uygulama kodu, veritabanı değişikliği yok):**
+
+- **"Mahallende neler var?" (site ve uygulama, Keşfet sayfası):** Seçili semtin 2 km yakınındaki işletmeler; 2 km'de üçten az işletme varsa alan 5 km'ye genişler. Satırlarda mesafe, yürüme süresi, bugünkü ilk boş saat, "Şu an açık" ve son 30 günde katılanlar için "Yeni" görünür. "Tümü / Bugün boş / Şu an açık / Yeni" süzgeçleri var; "Tümünü gör" aramayı mesafeye göre sıralı açar ve seçili süzgeci taşır. Yalnızca şehir seçiliyse bölüm "Konumumu kullan" kartını gösterir: telefonun konumundan en yakın semt bulunup kaydedilir, tam konum kaydedilmez. JavaScript'siz statik sayfada (`seo/prerender.ts`) aynı kart konum sayfasına götürür. Kod: `src/components/home/NeighborhoodSection.tsx`.
+- **Instagram (@rangorandevu):** Profil menüsünde Destek bölümünde WhatsApp'ın altında "Instagram'da takip edin" satırı (site ve uygulama), Keşfet sayfasının sonunda "Rango Instagram'da" kartı (yalnızca uygulama). Dokununca telefonun Instagram uygulaması, yoksa tarayıcı açılır. Hesap adı tek yerde: `src/lib/contact.ts` → `INSTAGRAM_HANDLE`.
+- **Telefonda alt menünün ekran dışına kayması (site de etkileniyordu):** Keşfet sayfasında yatay kaydırılan kart satırındaki görünmez bir "Bugün" etiketi satırın dışına taşıyor, sayfayı yaklaşık üç ekran genişliğine çıkarıyordu. Telefon tarayıcısı ve Android WebView sayfayı buna göre küçültünce alttaki sekme menüsü ekranın dışına kayıyordu. Düzeltildi (`src/pages/customer/HomeSections.tsx`); bu düzeltme site için birleştirmeyle hemen yayına girer.
+- **Android'de:**
+  - **Klavye:** Klavye açıkken sekme çubuğu ve Kaydet / Randevu al çubukları gizlenir, yazılan alan görünür kalır.
+  - **Sistem çubukları:** Durum ve gezinme çubuğu simgeleri temaya uyar. Android 14 ve öncesinde gezinme çubuğu telefonun açık/koyu ayarına göre boyanır.
+  - **Yazı boyutu:** Telefonun yazı boyutu ayarı en çok %130'a kadar uygulanır (`MOBIL-REHBERI.md` 5. bölüm).
+  - **Ekran yönü:** Telefon yalnızca dikey çalışır; tablet ve açılmış katlanabilir telefon her yöne döner.
+  - **Diğer:** Uygulamada site alt bilgisi yerine yalnızca yasal bağlantılar görünür. Pencereler, panel tabloları, sekme yazıları, para tutarları ve taşan satırlar düzeltildi.
+- **iPhone ve iPad'de:**
+  - **Klavye ve pencereler:** iPhone'da sayfa klavye için küçülmediğinden, klavye açılınca alttan açılan pencereler (hizmet, çalışan, kampanya, şikâyet, randevu sohbeti), şehir seçimi ve tam ekran sohbet yukarı kayıyordu: başlık ekranın üstünden çıkıyor, Kaydet/Gönder klavyenin arkasında kalıyordu. Artık pencere klavyenin üstünde kalan alana sığar.
+  - **Tanıtım ekranı:** Geçmişten silinir; Android'de geri tuşu, iPhone'da kenardan geri kaydırma tanıtımı yeniden açmaz.
+  - **WhatsApp düğmesi:** Tablet ve bilgisayar genişliğinde "Randevu al", "Kaydet" ve toplu işlem düğmelerinin üstüne binmez.
+  - **Yönetici tabloları:** iPad dikeyde ve dar bilgisayar ekranlarında kesilmez; sığmadıkları genişlikte kart görünümü kullanılır. Yönetici menüsü uzun olduğunda altta bir kaydırma ipucu görünür.
+  - **Yasal bağlantılar:** Randevu ve ödeme adımlarındaki yasal bağlantılar yeni sekmede (uygulamada uygulama içi tarayıcıda) açılır, yazılan not ve form silinmez.
+  - **Giriş ekranı:** Durum çubuğunun altında düz bir şerit var; kaydırılan yazılar saat ve pil göstergesinin altına girmez.
+  - **Yasal sayfalar:** Uygulamada "Çerez Politikası" bağlantısı gösterilmez (App Store incelemesi).
+  - **iOS 15:** Açık pencerenin arkasındaki sayfa kaymaz; sohbette Return tuşu mesajı gönderir; tarih ve saat alanları sola hizalıdır.
+  - **Dokunma alanları:** Simge düğmeleri ve küçük bağlantılar en az 44px dokunma alanına sahiptir; çoğu görünüşü değiştirmeyen görünmez bir alanla büyütüldü.
+
+### Yayın sırası
+
+1. **Site:** `main`'e birleştirme (Hostinger yayınlar). Veritabanı ve Supabase fonksiyonu değişikliği yoktur.
+2. **Android:** Yeni sürüm (AAB) gerekir. Yazı boyutu sınırı, ekran yönü ve gezinme çubuğu rengi `scripts/android-prepare.mjs`'in derlemede ürettiği `MainActivity.java` ile, durum çubuğu ayarı `capacitor.config.ts` ile gelir; bunlar yalnızca yeni derlemeyle telefona ulaşır. Sürüm kodunu artırıp `MOBIL-REHBERI.md` 3b/3d'deki gibi derleyin.
+3. **iOS:** Yeni sürüm gerekir (`ios/` klasöründe değişiklik yok, değişikliklerin hepsi web kodunda). Mac'te `npm run ios`, sonra Xcode'da Product → Archive (`IOS_BUILD_NUMBER`'ı artırın, `APP-STORE-REHBERI.md` 7. adım).
+
+Uygulamalar mağaza sürümü çıkana kadar eski görünümle çalışır; Instagram satırı ve "Mahallende neler var?" sitede birleştirmeyle hemen görünür.
+
+### Yayından sonra test edin
+
+- Telefonda `rango.com.tr/kesfet`: sayfa yana kaymamalı, alt menü ekranda olmalı; semt seçiliyse "Mahallende neler var?" görünmeli.
+- Yeni sürümü gerçek bir iPhone'da açın: işletme panelinde "Hizmet ekle" penceresinde "Açıklama" alanına dokunun; pencere başlığı ve Kaydet ekranda kalmalı. Şehir seçiminde "ka" yazıp listenin sonuna kaydırın.
+- Android'de telefonun yazı boyutunu en büyüğe alın: sekme yazıları birbirine binmemeli.
+- Profil → Destek → "Instagram'da takip edin" Instagram'ı açmalı.
+
+### Bilinen sınırlar
+
+- **Yazı boyutu:** Android'de yazı boyutu %130'da sınırlı; az gören bir kullanıcı daha büyütemez (gerekçe `MOBIL-REHBERI.md`'de).
+- **iOS geri kaydırma:** Açık bir pencere varken iPhone'da kenardan geri kaydırmak sayfayı değiştirir ve pencerede yazılanlar kaybolur (Android'de geri tuşu önce pencereyi kapatır). Düzeltmek için pencerelerin tarayıcı geçmişine kayıt eklemesi gerekir. Sayfa geçişlerini bozma riski yüksek olduğu için bu sürümde yapılmadı.
+- **Kalan küçük hedefler:** İşletme sayfası alt çubuğundaki ilk boş saat bağlantısı 38px, `/ara` süzgeç çipleri 40px; birkaç metin içi bağlantı 44px'in altında.
+- **Yönetici tabloları:** Yedi basamaklı tutarlar (1.234.567,89 TL) geçiş genişliğinin hemen üstünde tabloyu birkaç piksel taşırır; tablo yine yana kaydırılabilir.
+- **Denetimin yöntemi:** Denetimler bilgisayarda Chromium ile taklit edilen telefonlarda yapıldı (çentik ve ana ekran çizgisi, klavye, yazı boyutu, açık ve koyu tema). Gerçek cihazda yukarıdaki kısa deneme önerilir.
+
+### Testler
+
+`tests/e2e/s15_neighborhood.cjs` eklendi ("Mahallende neler var?", konum kartı, telefonda sayfa genişliği, Instagram). `s10_cards_home.cjs` yeni bölümdeki işletme bağlantılarını ayırt edecek şekilde güncellendi. `s4_social.cjs` artık `E2E_PORT`'u kullanıyor. `npm run typecheck`, `npx eslint .` ve `npm run build` temiz. `bash tests/e2e/run_all.sh`: 16 senaryonun hepsi geçti (`exit=0`).
+
+---
+
+## Google/Apple ile girişte işletme sahibi uyarısı (19 Aralık 2026) – ✅ YAYINDA
+
+**Canlı yayın kaydı (19 Aralık 2026):** `main`'e birleştirildi (PR 61), Hostinger yayınladı. Canlıda kontrol edildi: `rango.com.tr/giris` açılıyor (200), canlı paket "İşletme sahibi misiniz" notunu ve tek seferlik pencerenin kaydını içeriyor, telefon görünümünde giriş ekranında not Google/Apple düğmelerinin altında görünüyor. Uygulamalar (Android/iOS) değişikliği bir sonraki mağaza sürümüyle alır.
 
 **Neden:** Telefon numarasıyla açılmış bir işletme hesabının sahibi giriş ekranında "Google ile devam et"e bastı. Google ve Apple ile giriş yalnızca müşteri hesabı açar ya da müşteri hesabına girer, bu yüzden sistem ona yeni ve boş bir müşteri hesabı açtı. İşletme sahibi işletme panelini, dolayısıyla onayını bekleyen aynı gün randevusunu göremedi.
 

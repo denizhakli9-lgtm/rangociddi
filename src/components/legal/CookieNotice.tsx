@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Link } from 'react-router-dom';
 import { LEGAL_VERSIONS, legalPath } from '@/lib/legal';
 import { tx } from '@/i18n/locale';
@@ -13,34 +13,75 @@ function alreadySeen(): boolean {
   }
 }
 
+/** Space between the notice and an action bar under it, as between the notice and the phone tab bar. */
+const BAR_GAP = 20;
+
 /**
- * Height of the page's sticky booking bar (business page, booking steps). The bar grows with a package
- * suggestion or the "İlk müsait saat" line, so the notice follows its real height instead of a fixed one.
+ * Keeps the notice off the page's action bars: the sticky booking bar (business page, booking steps),
+ * which holds the chosen services, date and time, and the panel's save bar. Where the notice would cover
+ * the content of one that is on screen, it moves up to sit BAR_GAP above it; where a bar is beside it
+ * (wide screens) or has scrolled up the page, it stays in its corner. A bar grows (package suggestion,
+ * "İlk müsait saat"), comes and goes with the page and its step, and a sticky bar moves with the end of
+ * its page, so the place is worked out again on each of those changes and on scrolling.
  */
-function useBookingBarHeight(enabled: boolean): number | null {
-  const [height, setHeight] = useState<number | null>(null);
+function useClearOfBars(ref: RefObject<HTMLDivElement | null>, enabled: boolean): void {
   useEffect(() => {
-    if (!enabled || typeof ResizeObserver === 'undefined') return;
-    let bar: Element | null = null;
-    const resize = new ResizeObserver(() => setHeight(bar ? Math.ceil(bar.getBoundingClientRect().height) : null));
-    // The bar comes and goes with the page (and its step): follow whichever one is on screen.
+    const notice = ref.current;
+    if (!enabled || !notice) return;
+    let frame = 0;
+    const place = () => {
+      frame = 0;
+      notice.style.bottom = '';
+      const n = notice.getBoundingClientRect();
+      // Bottom edge of the area the notice is fixed in, from its own place in the corner.
+      const area = n.bottom + parseFloat(getComputedStyle(notice).bottom);
+      let bottom = 0;
+      for (const bar of document.querySelectorAll('[data-booking-bar], [data-save-bar]')) {
+        const r = bar.getBoundingClientRect();
+        // Hidden (lg:hidden), off screen, or beside the notice.
+        if (!r.height || r.bottom <= 0 || r.top >= area || r.right <= n.left || r.left >= n.right) continue;
+        // Only the bar's content counts: the notice's edge may lie over its padding.
+        const cs = getComputedStyle(bar);
+        if (r.bottom - parseFloat(cs.paddingBottom) <= n.top || r.top + parseFloat(cs.paddingTop) >= n.bottom) continue;
+        const lifted = area - r.top + BAR_GAP;
+        // No room above a bar that fills the screen: better to cover it than to push "Anladım" off the top.
+        if (lifted + n.height > area) continue;
+        bottom = Math.max(bottom, lifted);
+      }
+      if (bottom) notice.style.bottom = `${bottom}px`;
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(place);
+    };
+    const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
+    let watched: Element[] = [];
     const follow = () => {
-      const next = document.querySelector('[data-booking-bar]');
-      if (next === bar) return;
-      if (bar) resize.unobserve(bar);
-      bar = next;
-      if (bar) resize.observe(bar);
-      else setHeight(null);
+      const bars = [...document.querySelectorAll('[data-booking-bar], [data-save-bar]')];
+      if (bars.length !== watched.length || bars.some((bar, i) => bar !== watched[i])) {
+        sizes?.disconnect();
+        sizes?.observe(notice);
+        bars.forEach((bar) => sizes?.observe(bar));
+        watched = bars;
+      }
+      schedule();
     };
     follow();
     const pages = new MutationObserver(follow);
     pages.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    // The notice and the booking steps slide in (animate-fade-up): measure again where they come to rest.
+    document.addEventListener('animationend', schedule);
     return () => {
+      cancelAnimationFrame(frame);
       pages.disconnect();
-      resize.disconnect();
+      sizes?.disconnect();
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      document.removeEventListener('animationend', schedule);
+      notice.style.bottom = '';
     };
-  }, [enabled]);
-  return height;
+  }, [ref, enabled]);
 }
 
 /**
@@ -52,7 +93,8 @@ function useBookingBarHeight(enabled: boolean): number | null {
  */
 export function CookieNotice() {
   const [open, setOpen] = useState(() => !alreadySeen());
-  const barHeight = useBookingBarHeight(open);
+  const box = useRef<HTMLDivElement>(null);
+  useClearOfBars(box, open);
   if (!open) return null;
 
   const dismiss = () => {
@@ -66,12 +108,13 @@ export function CookieNotice() {
 
   return (
     <div
+      ref={box}
       role="region"
       data-cookie-notice
       aria-label={tx('Çerez bilgilendirmesi', 'Cookie notice')}
-      // Above a booking bar: the tab bar (60px), the bar itself (76px unless measured) and a 20px gap.
-      style={barHeight ? ({ '--booking-bar-h': `${barHeight}px` } as CSSProperties) : undefined}
-      className="fixed inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] z-[80] animate-fade-up rounded-xl border border-line bg-coal p-4 shadow-pop md:inset-x-auto md:bottom-[calc(1.25rem+env(safe-area-inset-bottom))] md:left-5 md:max-w-sm [body:has([data-booking-bar])_&]:bottom-[calc(var(--booking-bar-h,76px)+80px+env(safe-area-inset-bottom))] lg:[body:has([data-booking-bar])_&]:bottom-[calc(1.25rem+env(safe-area-inset-bottom))] [body:has([data-bulk-bar])_&]:hidden"
+      // In its corner: 16px above the phone tab bar (60px), 1.25rem from the edge on wider screens.
+      // Above a booking or save bar on screen: useClearOfBars sets `bottom` itself.
+      className="fixed inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] z-[80] animate-fade-up rounded-xl border border-line bg-coal p-4 shadow-pop md:inset-x-auto md:bottom-[calc(1.25rem+env(safe-area-inset-bottom))] md:left-5 md:max-w-sm [body:has([data-bulk-bar])_&]:hidden"
     >
       <div className="flex items-end gap-4 md:flex-col md:items-start md:gap-3">
         <p className="flex-1 text-xs leading-relaxed text-mist">

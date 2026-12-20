@@ -58,14 +58,17 @@ export function BusinessAgentField({ businessId }: { businessId: string }) {
         <p className="mb-3 text-sm text-mist">Atanmamış</p>
       )}
       <div className="flex gap-2">
-        <input
-          aria-label="Saha elemanı referans kodu"
-          className="input h-9 w-32 py-1 font-mono text-sm uppercase tracking-[0.2em]"
-          value={code}
-          maxLength={6}
-          placeholder="KOD"
-          onChange={(e) => setCode(normalizeReferralCode(e.target.value))}
-        />
+        {/* The label adds 4px above and below the 36px field (a tap there focuses it): a 44px tap target, same look. */}
+        <label className="-my-1 flex py-1">
+          <input
+            aria-label="Saha elemanı referans kodu"
+            className="input h-9 w-32 py-1 font-mono text-sm uppercase tracking-[0.2em]"
+            value={code}
+            maxLength={6}
+            placeholder="KOD"
+            onChange={(e) => setCode(normalizeReferralCode(e.target.value))}
+          />
+        </label>
         <Button size="sm" variant="dark" disabled={!REFERRAL_CODE_PATTERN.test(code)} loading={busy} onClick={() => apply(code)}>
           {data?.field_agents ? 'Değiştir' : 'Ata'}
         </Button>

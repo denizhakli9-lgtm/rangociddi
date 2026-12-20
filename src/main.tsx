@@ -15,9 +15,10 @@ import { initNative } from '@/lib/native';
 import { initKeyboardBars } from '@/lib/keyboard';
 import { captureReferralFromUrl } from '@/lib/fieldAgent';
 
-// iOS-app-only styles (16px form controls, no long-press callout) hang off this class, so the
-// website and the Android app keep their design.
-if (Capacitor.getPlatform() === 'ios') document.documentElement.classList.add('ios');
+// App-only styles hang off these classes (iOS: 16px form controls, no long-press callout; Android:
+// no text selection on long-pressed app chrome), so the website keeps its design.
+const platform = Capacitor.getPlatform();
+if (platform === 'ios' || platform === 'android') document.documentElement.classList.add(platform);
 initNative();
 initKeyboardBars();
 // A field agent's link (?ref=CODE) is kept until the business sign-up form uses it.

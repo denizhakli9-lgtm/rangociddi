@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
-import { AlertTriangle, CalendarClock, CreditCard, Loader2, Lock, MapPin, Phone, Timer, User, X } from 'lucide-react';
+import { AlertTriangle, ArrowUp, CalendarClock, CreditCard, Loader2, Lock, MapPin, Phone, Timer, User, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { fetchSettings } from '@/lib/api';
 import { useAsync } from '@/lib/useAsync';
@@ -22,7 +22,6 @@ import {
   SALE_CONSENT_TEXT_EN,
   SALE_CONSENT_TEXT_TEST,
   SALE_CONSENT_TEXT_TEST_EN,
-  legalPath,
 } from '@/lib/legal';
 import { useToast } from '@/contexts/ToastContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -30,6 +29,7 @@ import { useT } from '@/i18n/I18nProvider';
 import { Input } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { PriceSummary } from '@/components/PriceSummary';
+import { LegalTabLink } from '@/components/legal/LegalFooter';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState, PageLoader } from '@/components/ui/Feedback';
 import type { Appointment, PaymentQuote } from '@/lib/types';
@@ -99,15 +99,6 @@ const linkCls = 'text-gold-400 underline-offset-2 hover:underline';
 /** Links inside running text are always underlined, so they can be told apart without hover (touch screens). */
 const inlineLinkCls = 'text-gold-400 underline underline-offset-2 hover:text-gold-300';
 
-/** A legal page opened "in a new tab"; inside the app it opens in the in-app browser so the payment page stays. */
-function LegalTabLink({ slug, children }: { slug: Parameters<typeof legalPath>[0]; children: ReactNode }) {
-  return (
-    <Link to={legalPath(slug)} target="_blank" rel="noopener noreferrer" onClick={newTabClick(legalPath(slug))} className={inlineLinkCls}>
-      {children}
-    </Link>
-  );
-}
-
 /**
  * Satış onayı (PAYTR Çerçeve Ödeme Hizmeti Sözleşmesi md. 7.2): the customer confirms the purchase
  * before paying, and the confirmation is recorded server-side (record_sale_consent) with the terms
@@ -133,9 +124,9 @@ function SaleConsent({ checked, onChange, testMode, disabled = false, docsId = '
         </span>
       </label>
       <p id={docsId} className="mt-2 pl-8 text-sm text-mist-2">
-        <LegalTabLink slug="satis-sozlesmesi">{tx('Mesafeli Hizmet Satış Sözleşmesi', 'Distance Service Sales Agreement')}</LegalTabLink> ·{' '}
-        <LegalTabLink slug="iptal-iade">{tx('İptal ve İade Koşulları', 'Cancellation & Refund Policy')}</LegalTabLink> ·{' '}
-        <LegalTabLink slug="aydinlatma-metni">{tx('KVKK Aydınlatma Metni', 'Privacy Notice')}</LegalTabLink>
+        <LegalTabLink slug="satis-sozlesmesi" className={inlineLinkCls}>{tx('Mesafeli Hizmet Satış Sözleşmesi', 'Distance Service Sales Agreement')}</LegalTabLink> ·{' '}
+        <LegalTabLink slug="iptal-iade" className={inlineLinkCls}>{tx('İptal ve İade Koşulları', 'Cancellation & Refund Policy')}</LegalTabLink> ·{' '}
+        <LegalTabLink slug="aydinlatma-metni" className={inlineLinkCls}>{tx('KVKK Aydınlatma Metni', 'Privacy Notice')}</LegalTabLink>
       </p>
     </div>
   );
@@ -155,9 +146,9 @@ function ProviderNotice() {
 
 function InfoRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid gap-0.5 sm:grid-cols-[170px_1fr] sm:gap-4">
+    <div className="grid grid-cols-1 gap-0.5 sm:grid-cols-[170px_minmax(0,1fr)] sm:gap-4">
       <dt className="text-sm text-mist-2">{label}</dt>
-      <dd className="text-white">{children}</dd>
+      <dd className="break-words text-white">{children}</dd>
     </div>
   );
 }
@@ -183,7 +174,7 @@ function PreContractInfo({ appt, address, testMode, policyHours, needsApproval }
         <InfoRow label={tx('Aracı hizmet sağlayıcı', 'Intermediary platform')}>
           {COMPANY.legalName}
           <span className="block text-sm text-mist">{COMPANY.address} · {COMPANY.email}</span>
-          <span className="block text-sm"><Link to={legalPath('kunye')} className={linkCls}>{tx('İletişim bilgileri', 'Contact details')}</Link></span>
+          <span className="block text-sm"><LegalTabLink slug="kunye" className={linkCls}>{tx('İletişim bilgileri', 'Contact details')}</LegalTabLink></span>
         </InfoRow>
         <InfoRow label={tx('Ödeme kuruluşu', 'Payment institution')}>
           {testMode ? tx('Test modu: ödeme kuruluşuna işlem gönderilmez.', 'Test mode: nothing is sent to the payment institution.') : PAYMENT_PROVIDER.name}
@@ -220,9 +211,9 @@ function PreContractInfo({ appt, address, testMode, policyHours, needsApproval }
         </InfoRow>
       </dl>
       <p className="mt-4 text-sm text-mist">
-        {tx('Ayrıntılı bilgi:', 'Details:')} <Link to={legalPath('satis-sozlesmesi')} className={linkCls}>{tx('Mesafeli Hizmet Satış Sözleşmesi', 'Distance Service Sales Agreement')}</Link> ·{' '}
-        <Link to={legalPath('iptal-iade')} className={linkCls}>{tx('İptal ve İade Koşulları', 'Cancellation & Refund Policy')}</Link> ·{' '}
-        <Link to={legalPath('kullanim-kosullari')} className={linkCls}>{tx('Kullanım Koşulları', 'Terms of Use')}</Link>
+        {tx('Ayrıntılı bilgi:', 'Details:')} <LegalTabLink slug="satis-sozlesmesi" className={linkCls}>{tx('Mesafeli Hizmet Satış Sözleşmesi', 'Distance Service Sales Agreement')}</LegalTabLink> ·{' '}
+        <LegalTabLink slug="iptal-iade" className={linkCls}>{tx('İptal ve İade Koşulları', 'Cancellation & Refund Policy')}</LegalTabLink> ·{' '}
+        <LegalTabLink slug="kullanim-kosullari" className={linkCls}>{tx('Kullanım Koşulları', 'Terms of Use')}</LegalTabLink>
       </p>
     </section>
   );
@@ -239,6 +230,8 @@ export default function Payment() {
   const [priceUpdated, setPriceUpdated] = useState(false);
   /** Approval dialog for new amounts, and which payment it continues. */
   const [approval, setApproval] = useState<'test' | 'paytr' | null>(null);
+  /** The sale consent inside the approval dialog, for the footer hint that leads to it. */
+  const approvalConsentRef = useRef<HTMLDivElement>(null);
   const { data, loading, error, reload } = useAsync(async () => {
     // Re-checks the campaign first, so the summary shows the amounts the server will charge. An error here is
     // not fatal: paying re-validates on the server anyway.
@@ -548,6 +541,15 @@ export default function Payment() {
 
   const cancelApproval = () => setApproval(null);
 
+  /** Footer hint in the approval dialog: scrolls the consent into view and puts the focus on its box. */
+  const showApprovalConsent = () => {
+    const box = approvalConsentRef.current;
+    if (!box) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    box.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+    box.querySelector('input')?.focus({ preventScroll: true });
+  };
+
   /** Saves the name and phone PayTR needs (own profile row), then continues to the payment if it was confirmed. */
   const saveContact = async (e: FormEvent) => {
     e.preventDefault();
@@ -608,7 +610,7 @@ export default function Payment() {
   const ss = remaining != null ? String(remaining % 60).padStart(2, '0') : '--';
 
   return (
-    <div className="mx-auto grid max-w-5xl gap-8 lg:grid-cols-[1fr_380px]">
+    <div className="mx-auto grid max-w-5xl grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div className="animate-fade-up">
         {testMode && <p className="eyebrow mb-2">{tx('Test ödemesi', 'Test payment')}</p>}
         <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px] text-white">{tx('Kapora ödemesi', 'Deposit payment')}</h1>
@@ -774,7 +776,7 @@ export default function Payment() {
               <span>
                 {tx(`Randevudan ${policyHours} saat öncesine kadar ücretsiz iptal.`, `Free cancellation up to ${policyHours} hours before.`)}
                 {!testMode && tx(' Cayma süresi sona erdikten sonra, bu süreden geç yapılan iptallerde kapora iade edilmez.', ' Once the withdrawal period has ended, the deposit is not refunded for later cancellations.')}{' '}
-                <Link to={legalPath('iptal-iade')} className={linkCls}>{tx('İptal ve İade Koşulları', 'Cancellation & Refund Policy')}</Link>
+                <LegalTabLink slug="iptal-iade" className={linkCls}>{tx('İptal ve İade Koşulları', 'Cancellation & Refund Policy')}</LegalTabLink>
               </span>
             </p>
           )}
@@ -787,9 +789,23 @@ export default function Payment() {
         title={tx('Tutar güncellendi', 'The amount has changed')}
         subtitle={tx('Kampanya değiştiği için tutar güncellendi', 'The amount was updated because a campaign changed')}
         footer={
-          <div className="flex flex-col-reverse gap-3 sm:flex-row">
-            <Button full variant="outline" onClick={cancelApproval}>{tx('Vazgeç', 'Cancel')}</Button>
-            <Button full disabled={!saleAccepted} onClick={approveNewPrice} icon={<Lock className="h-4 w-4" />}>{tx('Onayla', 'Approve')}</Button>
+          <div className="space-y-3">
+            {/* On a small phone with large text the consent sits below the fold: say why the button is grey, and lead to it. */}
+            {!saleAccepted && (
+              <button
+                type="button"
+                id="fiyat-onayi-ipucu"
+                onClick={showApprovalConsent}
+                className="block w-full text-center text-xs leading-relaxed text-mist-2 transition-colors hover:text-white"
+              >
+                <ArrowUp className="mr-1 inline h-3.5 w-3.5 align-[-0.2em]" />
+                {tx('Önce yukarıdaki satış onayı kutusunu işaretleyin.', 'First tick the purchase confirmation box above.')}
+              </button>
+            )}
+            <div className="flex flex-col-reverse gap-3 sm:flex-row">
+              <Button full variant="outline" onClick={cancelApproval}>{tx('Vazgeç', 'Cancel')}</Button>
+              <Button full disabled={!saleAccepted} aria-describedby={saleAccepted ? undefined : 'fiyat-onayi-ipucu'} onClick={approveNewPrice} icon={<Lock className="h-4 w-4" />}>{tx('Onayla', 'Approve')}</Button>
+            </div>
           </div>
         }
       >
@@ -800,7 +816,9 @@ export default function Payment() {
           <div className="rounded-xl border border-line bg-coal-2 p-4">
             <PriceSummary appt={appt} testMode={testMode} />
           </div>
-          <SaleConsent checked={saleAccepted} onChange={setSaleAccepted} testMode={testMode} docsId="satis-onayi-belgeler-guncel" />
+          <div ref={approvalConsentRef} className="scroll-my-4">
+            <SaleConsent checked={saleAccepted} onChange={setSaleAccepted} testMode={testMode} docsId="satis-onayi-belgeler-guncel" />
+          </div>
         </div>
       </Modal>
     </div>

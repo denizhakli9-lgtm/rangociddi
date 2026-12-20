@@ -83,7 +83,8 @@ export default function Employees() {
       ) : !data?.employees.length ? (
         <EmptyState icon={<Users className="h-6 w-6" />} title="Ekibinizi ekleyin" text="Randevular uzman takvimlerine göre oluşturulur. En az bir çalışan gereklidir." action={<Button onClick={() => setDraft(newDraft())}>İlk çalışanı ekle</Button>} />
       ) : (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        // grid-cols-1 (minmax(0,1fr)): an implicit column would grow to the longest truncated name and push the cards off the phone screen.
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {data.employees.map((emp) => {
             const ids = (emp.employee_services ?? []).map((x) => x.service_id);
             return (
@@ -183,6 +184,7 @@ function EmployeeModal({ draft, services, sortOrder, onClose, onSaved }: { draft
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (uploading) return;
     if (form.full_name.trim().length < 2) {
       setNameErr('Ad soyad en az 2 karakter olmalıdır.');
       return;
@@ -250,7 +252,8 @@ function EmployeeModal({ draft, services, sortOrder, onClose, onSaved }: { draft
           <Button variant="ghost" onClick={onClose}>
             Vazgeç
           </Button>
-          <Button type="submit" form="employee-form" loading={saving}>
+          {/* Saving before the photo upload ends would store the employee without it. */}
+          <Button type="submit" form="employee-form" loading={saving} disabled={!!uploading}>
             Kaydet
           </Button>
         </>
@@ -258,11 +261,18 @@ function EmployeeModal({ draft, services, sortOrder, onClose, onSaved }: { draft
     >
       <form id="employee-form" onSubmit={submit} className="space-y-5" noValidate>
         <div className="flex items-center gap-4">
-          <label className="group relative cursor-pointer">
+          <label className="group relative shrink-0 cursor-pointer">
             <Avatar name={form.full_name || 'Yeni'} src={form.avatar_url} size="h-20 w-20 text-xl" />
-            <span className="absolute inset-0 grid place-items-center rounded-full bg-ink/60 opacity-0 transition group-hover:opacity-100">
-              {uploading ? <Spinner className="h-5 w-5" /> : <Camera className="h-5 w-5 text-white" />}
+            {/* Hover does not exist on touch screens: the spinner must show while uploading on every device,
+                and a camera badge marks the photo as tappable instead of the hover overlay. */}
+            <span className={`absolute inset-0 grid place-items-center rounded-full transition ${uploading ? 'bg-ink/85 opacity-100' : 'bg-ink/60 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'}`}>
+              {uploading ? <Spinner className="h-7 w-7" /> : <Camera className="h-5 w-5 text-white" />}
             </span>
+            {!uploading && (
+              <span className="absolute -bottom-0.5 -right-0.5 grid h-7 w-7 place-items-center rounded-full border-2 border-coal bg-coal-3 text-white can-hover:hidden" aria-hidden>
+                <Camera className="h-3.5 w-3.5" />
+              </span>
+            )}
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
@@ -284,7 +294,7 @@ function EmployeeModal({ draft, services, sortOrder, onClose, onSaved }: { draft
         <div>
           <p className="mb-2 text-xs font-medium tracking-wide text-mist">Verdiği hizmetler</p>
           {services.length ? (
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {services.map((s) => {
                 const on = form.services.includes(s.id);
                 return (

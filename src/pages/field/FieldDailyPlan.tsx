@@ -173,12 +173,15 @@ export function FieldDailyPlan({ code, bonusAmount, businesses, onShare }: { cod
           const checked = ticks.includes(s.id);
           return (
             <li key={s.id} className="flex gap-3 rounded-2xl border border-line-soft p-4">
+              {/* p-3 with an equal negative margin: a 44px tap area around the 20px circle (a thumb kept missing
+                  it on phones) while the circle and the text stay where they were. It reaches 12px into the
+                  row's 16px padding and ends where the text begins. */}
               <button
                 type="button"
                 onClick={() => toggle(s.id)}
                 aria-pressed={checked}
                 aria-label={`${s.title}: ${checked ? 'yapıldı işaretini kaldır' : 'yapıldı olarak işaretle'}`}
-                className="mt-0.5 shrink-0 self-start text-gold-400 transition hover:text-gold-300"
+                className="-mx-3 -mb-3 -mt-2.5 shrink-0 self-start rounded-xl p-3 text-gold-400 transition hover:text-gold-300"
               >
                 {checked ? <CheckCircle2 className="h-5 w-5" /> : <Circle className="h-5 w-5 text-mist-2" />}
               </button>

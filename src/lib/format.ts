@@ -35,6 +35,12 @@ export function toKurus(value: number | string | null | undefined): number {
   return Number.isFinite(n) ? Math.round(n * 100) : 0;
 }
 
+/** 850 m, 3,8 km (English: 3.8 km), 12 km: the decimal mark follows the current language. */
+export function formatDistance(km: number): string {
+  if (km < 1) return `${Math.round(km * 1000)} m`;
+  return `${km.toLocaleString(intlLocale(), { maximumFractionDigits: km < 10 ? 1 : 0 })} km`;
+}
+
 export function formatDate(iso: string, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' }): string {
   return new Intl.DateTimeFormat(intlLocale(), { ...opts, timeZone: TZ }).format(new Date(iso));
 }

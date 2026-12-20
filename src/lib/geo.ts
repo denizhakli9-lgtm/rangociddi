@@ -15,7 +15,5 @@ export function distanceKm(aLat: number, aLng: number, bLat: number, bLng: numbe
     Math.cos((aLat * Math.PI) / 180) * Math.cos((bLat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(s));
 }
-
-export function formatDistance(km: number): string {
-  return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(km < 10 ? 1 : 0)} km`;
-}
+// Distances are shown with `formatDistance` in src/lib/format.ts: this file is also part of the
+// build-time page renderer (seo/prerender.ts), which has no current language.

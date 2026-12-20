@@ -36,7 +36,8 @@ const ITEMS: DashNavItem[] = [
   { to: '/isletme/saatler', label: 'Çalışma saatleri', icon: Clock },
   { to: '/isletme/musteriler', label: 'Müşteriler', icon: UserSquare2 },
   { to: '/isletme/yorumlar', label: 'Yorumlar', icon: MessageSquare },
-  { to: '/isletme/kazanc', label: 'Kazanç & Komisyon', icon: Wallet, primary: true },
+  // The panel is Turkish only (see i18n/locale), so the short tab-bar name is too.
+  { to: '/isletme/kazanc', label: 'Kazanç & Komisyon', short: 'Kazanç', icon: Wallet, primary: true },
   { to: '/destek', label: 'Yardım ve destek', icon: MessageSquare },
   { to: '/isletme/profil', label: 'İşletme profili', icon: Store },
   { to: '/profil', label: 'Hesap ayarları', icon: UserCog },

@@ -29,10 +29,21 @@ import { homeExtraBlocks, homeLead, homeSchemas, popularCategories } from '@/lib
 import { collageLinks, sectorItems } from '@/lib/seo/pages/sectorBlocks';
 import { useSeo } from '@/lib/seo/useSeo';
 import { Blocks } from '@/components/seo/Blocks';
+import type { Block } from '@/lib/seo/blocks';
+import { isNative } from '@/lib/platform';
+import { NeighborhoodSection } from '@/components/home/NeighborhoodSection';
+import { InstagramCard } from '@/components/InstagramFollow';
 
 /** How many businesses the home page asks for; only bookable ones are listed (no sample or test businesses). */
 const HOME_PAGE_SIZE = 36;
 const MAX_BOOKABLE = 9;
+
+/**
+ * The blocks under the list that the app keeps: the common questions and the link to all of them.
+ * How it works, the links to the city's service and area pages and the call to business owners are
+ * the website's (search engines, new visitors).
+ */
+const APP_EXTRAS: ReadonlySet<Block['kind']> = new Set(['faq', 'notice']);
 
 /** How often the first free times on the cards are refreshed while the page is visible. */
 const SLOTS_REFRESH_MS = 5 * 60000;
@@ -48,10 +59,11 @@ export default function Home() {
   const inCity = discoveryQ.items;
   // The search, service and area links below lead to the city's own pages; only some cities have them.
   const pagesCity = CITIES.find((c) => c.name === location.city);
-  const bookable = useMemo(
-    () => inCity.filter((i) => !isDemoBusiness(i.business) && !isTestBusiness(i.business.slug) && Number(i.business.min_price) > 0).slice(0, MAX_BOOKABLE),
+  const listable = useMemo(
+    () => inCity.filter((i) => !isDemoBusiness(i.business) && !isTestBusiness(i.business.slug) && Number(i.business.min_price) > 0),
     [inCity],
   );
+  const bookable = useMemo(() => listable.slice(0, MAX_BOOKABLE), [listable]);
   const upcomingQ = useAsync(() => fetchUpcomingAppointment(profile?.role === 'customer' ? profile.id : undefined), [profile?.id, profile?.role]);
   // Each card's first free time comes with the list (one first_free_slots request). Every 5 minutes
   // while the page is visible, and when it is shown again, only those times are asked for again,
@@ -78,6 +90,16 @@ export default function Home() {
       return { ...i, firstSlot, availableToday: isSlotToday(firstSlot) };
     });
   }, [bookable, freshSlots]);
+  // "Mahallende neler var?" draws from the same list (all of it, not only the first nine), with the
+  // refreshed first free times where the refresh covered the business.
+  const nearby = useMemo(() => {
+    if (freshSlots?.of !== bookable) return listable;
+    return listable.map((i) => {
+      if (!freshSlots.slots.has(i.business.id)) return i;
+      const firstSlot = freshSlots.slots.get(i.business.id) ?? null;
+      return { ...i, firstSlot, availableToday: isSlotToday(firstSlot) };
+    });
+  }, [listable, bookable, freshSlots]);
   const { ids, toggle } = useFavorites();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
@@ -120,7 +142,13 @@ export default function Home() {
   };
   // The bookable businesses are listed by the live section below, with their first free times; the
   // service and area links are about the pilot city, so they are left out for other cities.
-  const extras = useMemo(() => blocks.filter((block) => block.kind !== 'sectors' && block.kind !== 'businesses' && (pagesCity || block.kind !== 'links')), [blocks, pagesCity]);
+  const extras = useMemo(
+    () =>
+      blocks.filter(
+        (block) => block.kind !== 'sectors' && block.kind !== 'businesses' && (pagesCity || block.kind !== 'links') && (!isNative || APP_EXTRAS.has(block.kind)),
+      ),
+    [blocks, pagesCity],
+  );
   const popular = useMemo(() => (pagesCity ? popularCategories(extrasInput) : []), [extrasInput, pagesCity]);
   useSeo(useMemo(() => ({ ...homeMeta(lang), jsonLd: [...(homeMeta(lang).jsonLd ?? []), ...homeSchemas(extrasInput)] }), [lang, extrasInput]));
 
@@ -225,6 +253,9 @@ export default function Home() {
         </section>
       ))}
 
+      {/* What is within walking distance of the person's area; without an area it asks for one. */}
+      {!cityEmpty && <NeighborhoodSection items={nearby} loading={discoveryQ.loading} />}
+
       {/* In a city with nothing to book yet every sector would say "Yakında"; the note below explains instead. */}
       {cityEmpty ? (
         <CityComingSoon city={location.city} />
@@ -243,6 +274,7 @@ export default function Home() {
       )}
 
       <Blocks blocks={extras} />
+      {isNative && <InstagramCard />}
     </div>
   );
 }

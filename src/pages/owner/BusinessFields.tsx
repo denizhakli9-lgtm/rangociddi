@@ -62,7 +62,7 @@ interface Props {
 
 export function BasicsFields({ form, errors, categories, onChange, contactNote }: Props) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div className="sm:col-span-2">
         <Input label="İşletme adı" name="name" value={form.name} error={errors.name} maxLength={80} onChange={(e) => onChange('name', e.target.value)} placeholder="ör. Atelier Nova Kuaför" />
       </div>

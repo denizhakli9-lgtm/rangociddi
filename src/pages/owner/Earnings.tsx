@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Banknote, ChevronRight, FlaskConical, Landmark, Percent, Receipt, Sparkles, Undo2, Wallet } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
@@ -19,6 +19,60 @@ const COMMISSION_LABEL = { pending: 'Bekliyor', invoiced: 'Faturalandı', paid: 
 const PLATFORM_TONE = { pending: 'warning', settled: 'success' } as const;
 const PLATFORM_LABEL = { pending: 'Ödeme bekliyor', settled: 'Ödendi' } as const;
 const platformAmount = (r: CommissionRecord) => (r.platform_discount_status === 'pending' || r.platform_discount_status === 'settled' ? Number(r.platform_discount_amount ?? 0) : 0);
+/** Chart labels on phones: five-digit and larger amounts as "₺48 B" so six columns fit a 360px screen at large text.
+    minimumFractionDigits: 0 is required: TRY defaults it to 2, and older engines (iOS 15.0-15.3 WebView) throw a RangeError at
+    module load when the maximum is below it, which would break this whole lazy page. It also drops the trailing ",0" ("₺2 Mn"). */
+const COMPACT_TRY = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', notation: 'compact', minimumFractionDigits: 0, maximumFractionDigits: 0 });
+const COMPACT_TRY_MN = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', notation: 'compact', minimumFractionDigits: 0, maximumFractionDigits: 1 });
+const shortTRY = (v: number) => (v >= 1e6 ? COMPACT_TRY_MN.format(v) : v >= 1e4 ? COMPACT_TRY.format(v) : formatTRY(v));
+
+/**
+ * A phone chart label that shrinks (never grows) to its column, centred: '₺1,5 Mn' at 130% Android text needs
+ * 46px where a 360px phone gives a column 44px, and was cut to '₺1,5 …'. Like FitLine (Brand.tsx) it scales with
+ * a transform, which the text zoom cannot enlarge again, and negative side margins give back the width the
+ * smaller text no longer needs, so the label's own truncate never shows "…". While hidden (sm+) it does nothing.
+ */
+function FitLabel({ children, className = '' }: { children: ReactNode; className?: string }) {
+  const text = useRef<HTMLSpanElement>(null);
+
+  const fit = useCallback(() => {
+    const el = text.current;
+    // label span (max-w-full) > column: the column's width is the room.
+    const room = el?.parentElement?.parentElement?.clientWidth ?? 0;
+    if (!el) return;
+    const need = parseFloat(getComputedStyle(el).width); // layout width: neither the transform nor the margins change it
+    const scale = need > room && room > 0 ? room / need : 1;
+    el.style.transform = scale < 1 ? `scale(${scale})` : '';
+    el.style.marginInline = scale < 1 ? `${(-(1 - scale) * need) / 2}px` : '';
+  }, []);
+
+  useLayoutEffect(fit, [children, fit]);
+
+  // Column width (rotation) and text width (web font loaded, text zoom) can change later.
+  useEffect(() => {
+    const el = text.current;
+    const column = el?.parentElement?.parentElement;
+    if (typeof ResizeObserver === 'undefined' || !el || !column) return;
+    let frame = 0;
+    // Refit on the next frame: changing sizes inside the observer callback would trip its loop guard.
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    });
+    ro.observe(column);
+    ro.observe(el);
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+    };
+  }, [fit]);
+
+  return (
+    <span ref={text} className={`inline-block origin-center whitespace-nowrap ${className}`}>
+      {children}
+    </span>
+  );
+}
 
 export default function Earnings() {
   const { business } = useOwnerBusiness();
@@ -150,13 +204,18 @@ export default function Earnings() {
             <ChevronRight className="h-4 w-4 text-mist-3 transition group-hover:translate-x-0.5 group-hover:text-gold" />
           </Link>
 
-          <section className="card p-6">
+          <section className="card p-5 sm:p-6">
             <h2 className="mb-6 text-base font-semibold text-white">Son 6 ay</h2>
-            <div className="flex h-48 items-end gap-3 sm:gap-6">
+            {/* Columns stretch to the chart height (no items-end here), so the bars' % heights have something to resolve against.
+                They are equal (min-w-0): a long amount label must not widen its column and push the last month out of the card. */}
+            <div className="flex h-48 gap-1 sm:gap-6">
               {summary.months.map((m) => (
-                <div key={m.key} className="group flex flex-1 flex-col items-center gap-2">
-                  <span className="text-[10px] whitespace-nowrap text-mist-2 opacity-100 transition can-hover:opacity-0 group-hover:opacity-100">{formatTRY(m.gross)}</span>
-                  <div className="relative flex w-full max-w-[56px] flex-1 items-end">
+                <div key={m.key} className="group flex min-w-0 flex-1 flex-col items-center gap-2">
+                  <span className="max-w-full truncate text-[10px] text-mist-2 opacity-100 transition can-hover:opacity-0 group-hover:opacity-100">
+                    <FitLabel className="sm:hidden">{shortTRY(m.gross)}</FitLabel>
+                    <span className="hidden sm:inline">{formatTRY(m.gross)}</span>
+                  </span>
+                  <div className="relative flex w-4/5 max-w-[56px] flex-1 items-end sm:w-full">
                     <div className="w-full rounded-t-lg bg-gold-500 transition-all duration-700" style={{ height: `${(m.gross / summary.max) * 100}%`, minHeight: m.gross ? 4 : 2 }} />
                   </div>
                   <span className="text-xs capitalize text-mist">{m.label}</span>

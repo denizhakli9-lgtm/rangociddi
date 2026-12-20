@@ -23,7 +23,7 @@ export const BLOCK_STYLES = {
 
   // Sayfayı açan şerit: sektörün açık tonunda (sektör yoksa nötr) ve sayfa genişliğinde.
   band: 'bleed -mt-6 bg-sector-tint pb-10 pt-4 sm:pb-14',
-  bandGrid: 'grid items-center gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)]',
+  bandGrid: 'grid grid-cols-1 items-center gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)]',
   bandCrumbList: 'flex flex-wrap items-center gap-x-2 text-sm text-sector-sub',
   bandCrumbLink: 'inline-flex min-h-11 items-center underline-offset-4 hover:underline',
   bandCrumbCurrent: 'inline-flex min-h-11 items-center font-semibold text-sector',
@@ -44,7 +44,8 @@ export const BLOCK_STYLES = {
   // Sakin zeminli, sayfa genişliğindeki bölüm (ana sayfadaki işletme listesi).
   softBand: 'bleed bg-soft py-14 sm:py-[72px]',
 
-  businessGrid: 'mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3',
+  // grid-cols-1 (minmax(0, 1fr)) on phones too: an implicit column would grow to the longest truncated name.
+  businessGrid: 'mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3',
   businessCard: 'tile group',
   businessMedia: 'relative aspect-[4/3] overflow-hidden bg-coal-2',
   businessImage: 'h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]',
@@ -104,7 +105,7 @@ export const BLOCK_STYLES = {
   sectorSoonDot: 'h-2 w-2 shrink-0 rounded-full bg-sector',
   sectorSoonShort: 'sm:hidden',
   sectorSoonFull: 'hidden sm:inline',
-  sectorRowGrid: 'mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4',
+  sectorRowGrid: 'mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4',
   sectorRow: 'group flex h-full items-center gap-3.5 rounded-2xl bg-sector-tint py-2.5 pl-2.5 pr-4',
   sectorRowImage: 'h-16 w-16 shrink-0 rounded-xl object-cover',
   sectorRowBody: 'min-w-0 flex-1',
@@ -125,8 +126,8 @@ export const BLOCK_STYLES = {
   linkChip: 'inline-flex min-h-10 items-center gap-2 rounded-full border border-line-strong px-4 py-2 text-sm font-medium text-white transition-colors hover:border-white/60',
   linkDetail: 'text-xs font-normal text-mist-2',
 
-  cardGrid3: 'mt-7 grid gap-x-8 gap-y-8 sm:grid-cols-3',
-  cardGrid: 'mt-7 grid gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-3',
+  cardGrid3: 'mt-7 grid grid-cols-1 gap-x-8 gap-y-8 sm:grid-cols-3',
+  cardGrid: 'mt-7 grid grid-cols-1 gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-3',
   stepCard: 'border-t border-line pt-5',
   stepNumber: 'flex h-9 w-9 items-center justify-center rounded-full bg-soft text-[15px] font-bold tabular-nums text-white',
   cardTitle: 'mt-4 text-[17px] font-bold tracking-[-0.01em] text-white',
@@ -134,10 +135,13 @@ export const BLOCK_STYLES = {
   cardText: 'mt-1.5 text-[15px] leading-relaxed text-mist',
 
   faqList: 'mt-6 divide-y divide-line border-y border-line',
-  faqItem: 'group py-[18px]',
-  faqQuestion: 'flex cursor-pointer list-none items-start justify-between gap-4 text-base font-semibold text-white [&::-webkit-details-marker]:hidden',
+  // The row's padding sits on the <summary>, so the whole 60px row opens and closes the item (padding on
+  // <details> would not toggle it). Open, the summary keeps 10px under the question and <details> takes
+  // the bottom padding, so both states measure as before.
+  faqItem: 'group open:pb-[18px]',
+  faqQuestion: 'flex cursor-pointer list-none items-start justify-between gap-4 py-[18px] text-base font-semibold text-white group-open:pb-2.5 [&::-webkit-details-marker]:hidden',
   faqIcon: 'mt-0.5 shrink-0 text-xl font-light leading-none text-mist-2 transition-transform group-open:rotate-45',
-  faqAnswer: 'mt-2.5 max-w-3xl text-[15px] leading-relaxed text-mist',
+  faqAnswer: 'max-w-3xl text-[15px] leading-relaxed text-mist',
   faqLink: 'mt-2 inline-block text-sm font-semibold text-white underline underline-offset-4',
 
   prose: 'mt-4 max-w-3xl space-y-3 text-[15px] leading-relaxed text-mist',
@@ -145,7 +149,7 @@ export const BLOCK_STYLES = {
 
   // İşletme sahiplerine çağrı: ters panel.
   cta: 'rounded-3xl bg-band px-6 py-10 text-band-fg sm:px-12 sm:py-14',
-  ctaGrid: 'grid items-center gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]',
+  ctaGrid: 'grid grid-cols-1 items-center gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]',
   ctaTitle: 'font-display text-[28px] leading-[1.12] text-band-fg sm:text-[40px]',
   ctaText: 'mt-4 max-w-[480px] text-base leading-relaxed text-band-sub sm:text-[17px]',
   ctaFacts: 'mt-6 flex flex-col gap-3',

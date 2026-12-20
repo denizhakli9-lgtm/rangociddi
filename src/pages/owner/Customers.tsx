@@ -94,7 +94,8 @@ export default function Customers() {
                 <p className="text-sm text-white">{c.visits} ziyaret</p>
                 <p className="text-[11px] text-mist-2">{c.last ? formatDate(c.last, { day: 'numeric', month: 'short' }) : 'Henüz yok'}</p>
               </div>
-              <p className="w-24 text-right font-medium text-gold-300">{formatTRY(c.spent)}</p>
+              {/* Sized by its content on phones so short amounts leave the width to the name; fixed on wider screens to line up. */}
+              <p className="shrink-0 text-right font-medium text-gold-300 sm:w-24">{formatTRY(c.spent)}</p>
             </button>
           ))}
         </div>

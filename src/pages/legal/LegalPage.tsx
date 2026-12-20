@@ -1,6 +1,7 @@
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { ChevronRight, Download, Languages, Mail, MessageCircle } from 'lucide-react';
-import { COMPANY, LEGAL_LINKS, isPlaceholder, legalPath, type LegalSlug } from '@/lib/legal';
+import { COMPANY, isPlaceholder, legalPath, type LegalSlug } from '@/lib/legal';
+import { SHOWN_LEGAL_LINKS } from '@/components/legal/LegalFooter';
 import { LEGAL_DOCUMENTS, type LegalBlock } from './legalContent';
 import { isEnglish, tx } from '@/i18n/locale';
 import { whatsAppLinkProps } from '@/lib/whatsapp';
@@ -98,10 +99,10 @@ export default function LegalPage() {
   if (!doc) return <Navigate to={legalPath('aydinlatma-metni')} replace />;
 
   return (
-    <div className="mx-auto grid max-w-5xl gap-8 lg:grid-cols-[220px_1fr]">
+    <div className="mx-auto grid max-w-5xl grid-cols-1 gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">
       <nav aria-label={tx('Yasal metinler', 'Legal texts')} className="min-w-0 lg:sticky lg:top-24 lg:self-start">
         <ul className="card divide-y divide-line overflow-hidden">
-          {LEGAL_LINKS.map((l) => (
+          {SHOWN_LEGAL_LINKS.map((l) => (
             <li key={l.slug}>
               <Link
                 to={legalPath(l.slug)}

@@ -133,7 +133,7 @@ export default function AdminCampaigns() {
               text={all.length ? 'Filtreleri değiştirerek diğer kampanyaları görebilirsiniz.' : 'İşletmelerin ve Rango’nun kampanyaları burada listelenir.'}
             />
           ) : (
-            <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
               {list.map((c) => {
                 const s = campaignState(c);
                 const canResume = s === 'stopped' && new Date(c.ends_at) > new Date();

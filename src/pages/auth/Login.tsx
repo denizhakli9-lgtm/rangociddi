@@ -11,12 +11,14 @@ import { safeInternalPath } from '@/lib/safeRedirect';
 import { homePathFor, useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import {
+  cachedSocialProviders,
   clearLinkIntent,
   clearPendingSocial,
   finishSocialSignIn,
   isLinkRequired,
   linkedSocialProviders,
   linkSocialProvider,
+  loadSocialProviders,
   noteNewSocialAccount,
   PROVIDER_NAMES,
   peekPendingSocial,
@@ -68,6 +70,17 @@ export default function Login() {
   const [afterLinkError, setAfterLinkError] = useState<string | null>(null);
   const urlHandled = useRef(false);
   const finishStarted = useRef(false);
+  // The providers SocialLoginButtons shows on this device (the Android app offers only Google), so the
+  // business-owner hint names only buttons that are on the screen. Same cached request as the buttons.
+  const [providers, setProviders] = useState<SocialProvider[]>(cachedSocialProviders);
+  useEffect(() => {
+    let active = true;
+    void loadSocialProviders().then((list) => active && setProviders(list));
+    return () => {
+      active = false;
+    };
+  }, []);
+  const providerNames = (['google', 'apple'] as const).filter((p) => providers.includes(p)).map((p) => PROVIDER_NAMES[p]);
 
   const linkedText = (provider: SocialProvider) =>
     tx(`${PROVIDER_NAMES[provider]} hesabınız bağlandı. Artık ${PROVIDER_NAMES[provider]} ile de giriş yapabilirsiniz.`, `Your ${PROVIDER_NAMES[provider]} account is linked. You can now also sign in with ${PROVIDER_NAMES[provider]}.`);
@@ -252,8 +265,8 @@ export default function Login() {
           hint={{
             title: tx('İşletme sahibi misiniz?', 'Own a business?'),
             text: tx(
-              'Google ve Apple ile giriş yeni bir müşteri hesabı açar, işletme hesabına girmez. İşletme hesabınıza aşağıdan telefon numaranız veya e-postanız ve şifrenizle girin.',
-              'Google and Apple sign-in opens a new customer account, not your business account. Sign in to your business account below with your phone number or email and your password.',
+              `${providerNames.join(' ve ')} ile giriş yeni bir müşteri hesabı açar, işletme hesabına girmez. İşletme hesabınıza aşağıdan telefon numaranız veya e-postanız ve şifrenizle girin.`,
+              `${providerNames.join(' and ')} sign-in opens a new customer account, not your business account. Sign in to your business account below with your phone number or email and your password.`,
             ),
           }}
           divider={tx('veya', 'or')}
@@ -277,8 +290,9 @@ export default function Login() {
         />
         <div>
           <Input label={tx('Şifre', 'Password')} name="password" type="password" autoComplete="current-password" autoCapitalize="none" autoCorrect="off" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} icon={<Lock className="h-4 w-4" />} placeholder="••••••••" />
-          <div className="mt-2 text-right">
-            <Link to="/sifremi-unuttum" className="text-xs font-medium text-mist transition hover:text-gold-300">
+          {/* min-h-11: a thumb-sized target; -mr-2 / px-2 keep the text lined up with the field's edge. */}
+          <div className="mt-1 text-right">
+            <Link to="/sifremi-unuttum" className="-mr-2 inline-flex min-h-11 items-center px-2 text-xs font-medium text-mist transition hover:text-gold-300">
               {tx('Şifremi unuttum', 'Forgot password')}
             </Link>
           </div>
@@ -288,21 +302,23 @@ export default function Login() {
           {tx('Giriş yap', 'Sign in')}
         </Button>
       </form>
-      <p className="mt-8 text-center text-sm text-mist">
+      {/* The links below are at least 44px tall and kept apart, so a thumb does not hit the wrong one. */}
+      <p className="mt-6 text-center text-sm text-mist">
         {tx('Hesabınız yok mu?', 'No account yet?')}{' '}
-        <Link to={`/kayit${redirect ? `?sonra=${encodeURIComponent(redirect)}` : ''}`} className="font-semibold text-gold-400 hover:text-gold-300">
+        <Link to={`/kayit${redirect ? `?sonra=${encodeURIComponent(redirect)}` : ''}`} className="inline-flex min-h-11 items-center font-semibold text-gold-400 hover:text-gold-300">
           {tx('Hemen kaydolun', 'Sign up now')}
         </Link>
       </p>
-      <p className="mt-3 text-center text-xs text-mist-2">
-        <a {...whatsAppLinkProps(tx('Merhaba, Rango hesabıma giriş yapamıyorum.', 'Hello, I cannot sign in to my Rango account.'))} className="inline-flex items-center gap-1 hover:text-white">
-          <MessageCircle className="h-3.5 w-3.5" />
-          {tx('Giriş yapamıyor musunuz? WhatsApp’tan yazın', 'Cannot sign in? Message us on WhatsApp')}
+      <div className="mt-2 flex flex-col items-center gap-2 text-center text-xs text-mist-2">
+        <a {...whatsAppLinkProps(tx('Merhaba, Rango hesabıma giriş yapamıyorum.', 'Hello, I cannot sign in to my Rango account.'))} className="inline-flex min-h-11 items-center justify-center px-2 hover:text-white">
+          {/* The icon flows with the text, so a wrapped line stays centred under it with large text. */}
+          <span>
+            <MessageCircle className="mr-1 inline h-3.5 w-3.5 align-[-0.2em]" />
+            {tx('Giriş yapamıyor musunuz? WhatsApp’tan yazın', 'Cannot sign in? Message us on WhatsApp')}
+          </span>
         </a>
-      </p>
-      <p className="mt-3 text-center text-xs text-mist-2">
-        <Link to="/kesfet" className="hover:text-white">{tx('Giriş yapmadan keşfetmeye devam et', 'Continue browsing without signing in')}</Link>
-      </p>
+        <Link to="/kesfet" className="inline-flex min-h-11 items-center justify-center px-2 hover:text-white">{tx('Giriş yapmadan keşfetmeye devam et', 'Continue browsing without signing in')}</Link>
+      </div>
     </AuthShell>
   );
 }

@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import { forwardRef, useId, type AriaAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 
 const base =
@@ -65,7 +66,9 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ l
       <div className="relative">
         {icon && <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-mist-2">{icon}</span>}
         <input ref={ref} id={fid} className={`${base} h-12 ${borderCls(error)} ${icon ? 'pl-11' : ''} ${trailing ? 'pr-12' : ''} ${className}`} {...rest} {...describe(fid, error, hint, rest)} />
-        {trailing && <span className="absolute right-2 top-1/2 -translate-y-1/2">{trailing}</span>}
+        {/* A trailing button (show password, clear) is drawn 36px; its ::before fills the field's 48px height, so it is
+            a full-size touch target without growing the icon. */}
+        {trailing && <span className="absolute right-2 top-1/2 -translate-y-1/2 [&>button]:relative [&>button]:before:absolute [&>button]:before:-inset-1.5">{trailing}</span>}
       </div>
     </FieldWrap>
   );
@@ -98,9 +101,13 @@ export function Select({ label, error, hint, id, className = '', children, ...re
   const fid = id ?? rest.name ?? autoId;
   return (
     <FieldWrap label={label} error={error} hint={hint} htmlFor={fid}>
-      <select id={fid} className={`${base} h-12 appearance-none ${borderCls(error)} ${className}`} {...rest} {...describe(fid, error, hint, rest)}>
-        {children}
-      </select>
+      {/* appearance-none removes the native arrow (the Android WebView draws none): this chevron shows it opens a list. */}
+      <div className="relative">
+        <select id={fid} className={`${base} h-12 appearance-none pr-10 ${borderCls(error)} ${className}`} {...rest} {...describe(fid, error, hint, rest)}>
+          {children}
+        </select>
+        <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-mist-2" />
+      </div>
     </FieldWrap>
   );
 }

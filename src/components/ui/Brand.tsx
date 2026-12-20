@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Star } from 'lucide-react';
 import { initials } from '@/lib/format';
 import { safeImageUrl } from '@/lib/safeUrl';
@@ -74,23 +74,110 @@ export function Avatar({ name, src, size = 'h-10 w-10 text-sm' }: { name: string
   );
 }
 
-export function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; count?: number }[] }) {
+/** Room kept between the selected segment and the row's edge, so it never sits under an edge fade. */
+const SEGMENT_EDGE = 40;
+
+function countBadge(count: number, selected: boolean) {
+  return <span className={`rounded px-1.5 text-[11px] tabular-nums ${selected ? 'bg-primary-fg/15' : 'bg-coal-3'}`}>{count}</span>;
+}
+
+/**
+ * compact: for rows with many tabs. Below sm the padding is tighter and the counts are only read out
+ * (sr-only, still part of each button's name, never display:none).
+ */
+export function Segmented<T extends string>({
+  value,
+  onChange,
+  options,
+  compact = false,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  options: { value: T; label: string; count?: number }[];
+  compact?: boolean;
+}) {
+  const row = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState({ left: false, right: false });
+  // Set while the user swipes the row, so a late size change (counts loading) does not pull it back.
+  const browsing = useRef(false);
+  const shownValue = useRef<T | null>(null);
+
+  // Scrolls the row itself (never the page) so the selected segment is fully visible.
+  const reveal = useCallback((smooth: boolean) => {
+    const el = row.current;
+    const btn = el?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!el || !btn || el.scrollWidth <= el.clientWidth) return;
+    const r = el.getBoundingClientRect();
+    const b = btn.getBoundingClientRect();
+    const shift = b.left < r.left + SEGMENT_EDGE ? b.left - r.left - SEGMENT_EDGE : b.right > r.right - SEGMENT_EDGE ? b.right - r.right + SEGMENT_EDGE : 0;
+    if (Math.abs(shift) > 1) el.scrollTo({ left: el.scrollLeft + shift, behavior: smooth ? 'smooth' : 'auto' });
+  }, []);
+
+  // Instant on the first render, smooth when the selection changes.
+  useLayoutEffect(() => {
+    browsing.current = false;
+    reveal(shownValue.current !== null && shownValue.current !== value);
+    shownValue.current = value;
+  }, [value, reveal]);
+
+  const keys = options.map((o) => o.value).join('|');
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const edges = () => {
+      const max = el.scrollWidth - el.clientWidth;
+      const left = el.scrollLeft > 1;
+      const right = el.scrollLeft < max - 1;
+      setMore((m) => (m.left === left && m.right === right ? m : { left, right }));
+    };
+    const resized = () => {
+      if (!browsing.current) reveal(false);
+      edges();
+    };
+    const touched = () => {
+      browsing.current = true;
+    };
+    edges();
+    el.addEventListener('scroll', edges, { passive: true });
+    el.addEventListener('pointerdown', touched, { passive: true });
+    el.addEventListener('wheel', touched, { passive: true });
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resized);
+    if (ro) [el, ...Array.from(el.children)].forEach((c) => ro.observe(c));
+    return () => {
+      el.removeEventListener('scroll', edges);
+      el.removeEventListener('pointerdown', touched);
+      el.removeEventListener('wheel', touched);
+      ro?.disconnect();
+    };
+  }, [keys, reveal]);
+
   return (
-    <div className="no-scrollbar flex gap-1 overflow-x-auto rounded-xl border border-line bg-coal-2 p-1">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          onClick={() => onChange(o.value)}
-          aria-pressed={value === o.value}
-          className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-[13px] font-medium transition-colors ${value === o.value ? 'bg-primary text-primary-fg' : 'text-mist hover:text-white'}`}
-        >
-          {o.label}
-          {o.count !== undefined && (
-            <span className={`rounded px-1.5 text-[11px] tabular-nums ${value === o.value ? 'bg-primary-fg/15' : 'bg-coal-3'}`}>{o.count}</span>
-          )}
-        </button>
-      ))}
+    <div className="relative overflow-hidden rounded-xl border border-line bg-coal-2">
+      <div ref={row} className="no-scrollbar flex gap-1 overflow-x-auto p-1">
+        {options.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            onClick={() => onChange(o.value)}
+            aria-pressed={value === o.value}
+            // The ::before covers the row's 4px padding above and below, so the 36px segment is a 44px tall target;
+            // it stays inside the row's padding box, so the scrolling row does not clip it.
+            className={`relative flex shrink-0 items-center gap-1.5 rounded-lg py-2 text-[13px] font-medium transition-colors before:absolute before:inset-x-0 before:-inset-y-1 ${compact ? 'px-2.5 sm:px-3.5' : 'px-3.5'} ${value === o.value ? 'bg-primary text-primary-fg' : 'text-mist hover:text-white'}`}
+          >
+            {o.label}
+            {o.count !== undefined &&
+              (compact ? (
+                // sr-only goes on a wrapper, not on the badge, so the badge keeps its padding on sm+; flex keeps the badge a block box.
+                <span className="flex max-sm:sr-only">{countBadge(o.count, value === o.value)}</span>
+              ) : (
+                countBadge(o.count, value === o.value)
+              ))}
+          </button>
+        ))}
+      </div>
+      {/* Hidden scrollbar: a fade on the edge that has more segments shows the row continues. */}
+      <span aria-hidden="true" className={`pointer-events-none absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-coal-2 transition-opacity ${more.left ? 'opacity-100' : 'opacity-0'}`} />
+      <span aria-hidden="true" className={`pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-coal-2 transition-opacity ${more.right ? 'opacity-100' : 'opacity-0'}`} />
     </div>
   );
 }
@@ -106,13 +193,63 @@ export function SectionTitle({ title, action }: { eyebrow?: string; title: strin
 
 export function StatCard({ label, value, sub, icon }: { label: string; value: string; sub?: string; icon: ReactNode }) {
   return (
-    <div className="card p-5">
+    <div className="card min-w-0 p-5">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[13px] font-medium text-mist-2">{label}</p>
-        <span className="text-mist-3 [&>svg]:h-[18px] [&>svg]:w-[18px]">{icon}</span>
+        <p className="min-w-0 text-[13px] font-medium text-mist-2">{label}</p>
+        <span className="shrink-0 text-mist-3 [&>svg]:h-[18px] [&>svg]:w-[18px]">{icon}</span>
       </div>
-      <p className="mt-3 text-[28px] font-semibold leading-none tracking-tight text-white tabular-nums">{value}</p>
+      <FitLine className="mt-3 text-[28px] font-semibold leading-none tracking-tight text-white tabular-nums">{value}</FitLine>
       {sub && <p className="mt-2 text-xs text-mist-2">{sub}</p>}
+    </div>
+  );
+}
+
+/**
+ * One line of text that shrinks to the width it is given (never grows), e.g. '₺1.864.207,50' in a
+ * half-width card. It measures the rendered text, so it also holds under the browser's or Android's
+ * text zoom, and scales with a transform instead of setting a font size the text zoom would enlarge again.
+ */
+function FitLine({ children, className = '' }: { children: ReactNode; className?: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const text = useRef<HTMLSpanElement>(null);
+
+  const fit = useCallback(() => {
+    const outer = box.current;
+    const inner = text.current;
+    if (!outer || !inner) return;
+    const need = parseFloat(getComputedStyle(inner).width); // fractional layout width: the transform is not counted
+    const room = outer.clientWidth;
+    const scale = need > room && room > 0 ? room / need : 1;
+    inner.style.transform = scale < 1 ? `scale(${scale})` : '';
+    // A transform keeps the layout height: give back the height the smaller text no longer needs.
+    inner.style.marginBottom = scale < 1 ? `${-(1 - scale) * inner.offsetHeight}px` : '';
+  }, []);
+
+  // A new value is fitted before it is painted.
+  useLayoutEffect(fit, [children, fit]);
+
+  // Card width (rotation, layout) and text width (web font loaded, text zoom) can change later.
+  useEffect(() => {
+    if (typeof ResizeObserver === 'undefined') return;
+    let frame = 0;
+    // Refit on the next frame: changing sizes inside the observer callback would trip its loop guard.
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    });
+    if (box.current) ro.observe(box.current);
+    if (text.current) ro.observe(text.current);
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+    };
+  }, [fit]);
+
+  return (
+    <div ref={box} className={`flex overflow-x-clip ${className}`}>
+      <span ref={text} className="shrink-0 origin-top-left whitespace-nowrap">
+        {children}
+      </span>
     </div>
   );
 }

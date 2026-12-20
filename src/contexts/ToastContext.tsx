@@ -46,7 +46,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             >
               <Icon className="mt-0.5 h-5 w-5 shrink-0" />
               <p className="flex-1 text-sm text-white/90">{t.message}</p>
-              <button onClick={() => dismiss(t.id)} className="text-mist-2 transition hover:text-white" aria-label={tx('Kapat', 'Close')}>
+              {/* A bare 16px icon: the ::before gives it a 44px touch target in the toast's padding. */}
+              <button onClick={() => dismiss(t.id)} className="relative text-mist-2 transition before:absolute before:-inset-3.5 hover:text-white" aria-label={tx('Kapat', 'Close')}>
                 <X className="h-4 w-4" />
               </button>
             </div>

@@ -167,7 +167,7 @@ function AppointmentList() {
                       <Button size="sm" icon={<CreditCard className="h-3.5 w-3.5" />} onClick={() => navigate(`/odeme/${a.id}`)}>{tx('Ödemeyi tamamla', 'Complete payment')}</Button>
                     )}
                     {live && a.businesses && (
-                      <DirectionsButton target={a.businesses} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line px-3 text-xs text-white transition hover:border-white/30">
+                      <DirectionsButton target={a.businesses} className="relative inline-flex h-9 items-center gap-1.5 rounded-xl border border-line px-3 text-xs text-white transition before:absolute before:inset-x-0 before:-inset-y-[5px] hover:border-white/30">
                         <MapPin className="h-3.5 w-3.5 text-gold-400" /> {tx('Yol tarifi', 'Directions')}
                       </DirectionsButton>
                     )}

@@ -98,34 +98,49 @@ export default function AdminUsers() {
         <EmptyState icon={<Users className="h-6 w-6" />} title="Kullanıcı bulunamadı" />
       ) : (
         <div className="card divide-y divide-line-soft overflow-hidden">
-          {list.map((p) => (
-            <div key={p.id} className="flex items-center gap-4 px-5 py-4">
-              <Avatar name={p.full_name || p.email || '?'} src={p.avatar_url} />
-              <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-2 truncate font-medium text-white">
-                  {p.full_name || 'İsimsiz'}
-                  {phoneIds?.has(p.id) && <Badge icon={<Phone className="h-3 w-3" />}>Telefonla giriş</Badge>}
-                  {p.is_suspended && <Badge tone="error">Askıda</Badge>}
-                </p>
-                <p className="truncate text-xs text-mist-2">{[p.email, p.phone].filter(Boolean).join(' · ') || '—'}</p>
+          {list.map((p) => {
+            const canReset = !!phoneIds?.has(p.id) && p.id !== me?.id;
+            const canSuspend = p.role !== 'admin' && p.id !== me?.id;
+            const roleBadge = <Badge tone={p.role === 'admin' ? 'gold' : p.role === 'business' ? 'info' : 'neutral'}>{t.role[p.role]}</Badge>;
+            return (
+              // Phones: the buttons wrap to their own line, so the name, its badges and the role keep the row's width.
+              <div key={p.id} className="flex flex-wrap items-start gap-x-4 gap-y-3 px-5 py-4 sm:flex-nowrap sm:items-center">
+                <Avatar name={p.full_name || p.email || '?'} src={p.avatar_url} />
+                <div className="min-w-0 flex-1">
+                  {/* The name truncates on its own and the badges wrap below it instead of being pushed out of sight
+                      (on phones they always get a line of their own). */}
+                  <div className="flex min-w-0 flex-col items-start gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2">
+                    <p className="min-w-0 max-w-full truncate font-medium text-white">{p.full_name || 'İsimsiz'}</p>
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className="flex sm:hidden">{roleBadge}</span>
+                      {phoneIds?.has(p.id) && <Badge icon={<Phone className="h-3 w-3" />}>Telefonla giriş</Badge>}
+                      {p.is_suspended && <Badge tone="error">Askıda</Badge>}
+                    </div>
+                  </div>
+                  <p className="truncate text-xs text-mist-2">{[p.email, p.phone].filter(Boolean).join(' · ') || '—'}</p>
+                </div>
+                <div className="hidden shrink-0 text-right sm:block">
+                  {roleBadge}
+                  <p className="mt-1 whitespace-nowrap text-[11px] text-mist-2">{formatDate(p.created_at, { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+                </div>
+                {(canReset || canSuspend) && (
+                  <div className="flex w-full flex-wrap justify-end gap-2 sm:w-auto sm:shrink-0 sm:flex-nowrap">
+                    {canReset && (
+                      <Button size="sm" variant="ghost" icon={<KeyRound className="h-3.5 w-3.5" />} onClick={() => setResetFor(p)}>
+                        <span className="hidden md:inline">Geçici şifre oluştur</span>
+                        <span className="md:hidden">Şifre</span>
+                      </Button>
+                    )}
+                    {canSuspend && (
+                      <Button size="sm" variant={p.is_suspended ? 'outline' : 'danger'} loading={busy === p.id} onClick={() => toggle(p)}>
+                        {p.is_suspended ? 'Etkinleştir' : 'Askıya al'}
+                      </Button>
+                    )}
+                  </div>
+                )}
               </div>
-              <div className="hidden text-right sm:block">
-                <Badge tone={p.role === 'admin' ? 'gold' : p.role === 'business' ? 'info' : 'neutral'}>{t.role[p.role]}</Badge>
-                <p className="mt-1 text-[11px] text-mist-2">{formatDate(p.created_at, { day: 'numeric', month: 'short', year: 'numeric' })}</p>
-              </div>
-              {phoneIds?.has(p.id) && p.id !== me?.id && (
-                <Button size="sm" variant="ghost" icon={<KeyRound className="h-3.5 w-3.5" />} onClick={() => setResetFor(p)}>
-                  <span className="hidden md:inline">Geçici şifre oluştur</span>
-                  <span className="md:hidden">Şifre</span>
-                </Button>
-              )}
-              {p.role !== 'admin' && p.id !== me?.id && (
-                <Button size="sm" variant={p.is_suspended ? 'outline' : 'danger'} loading={busy === p.id} onClick={() => toggle(p)}>
-                  {p.is_suspended ? 'Etkinleştir' : 'Askıya al'}
-                </Button>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
       {resetFor && <TempPasswordModal key={resetFor.id} user={resetFor} onClose={() => setResetFor(null)} />}

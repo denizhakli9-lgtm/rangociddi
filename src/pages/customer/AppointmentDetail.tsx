@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, CalendarX2, Clock, CreditCard, Info, MapPin, MessageCircle, RefreshCw, Repeat, Star, XCircle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -22,6 +22,7 @@ import { tx } from '@/i18n/locale';
 
 const ACTIVE = ['pending_payment', 'pending_approval', 'confirmed'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PHONE_QUERY = '(max-width: 639px)';
 
 // Only what the customer screens need. The business's phone and e-mail are never selected here.
 const APPT_COLUMNS =
@@ -44,6 +45,9 @@ export default function AppointmentDetail() {
   const [cancelling, setCancelling] = useState<Appointment | null>(null);
   const [rescheduling, setRescheduling] = useState<Appointment | null>(null);
   const [reviewing, setReviewing] = useState<Appointment | null>(null);
+  // Below `sm` the chat covers the whole screen (see the wrapper below).
+  const [phone, setPhone] = useState(() => window.matchMedia(PHONE_QUERY).matches);
+  const chatDialogRef = useRef<HTMLDivElement>(null);
 
   const { data, loading, error, reload } = useAsync(async (): Promise<Loaded> => {
     if (!UUID.test(id)) return { notFound: true };
@@ -75,20 +79,44 @@ export default function AppointmentDetail() {
   const conversationOpen = !!loaded && (loaded.info ? loaded.info.conversation_open : hasChat(loaded.appt));
   const showChat = chatOpen && conversationOpen;
 
+  useEffect(() => {
+    const mq = window.matchMedia(PHONE_QUERY);
+    const onChange = () => setPhone(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  const fullScreenChat = showChat && phone;
+
   // On small screens the chat covers the page; keep the page behind it from scrolling.
   useEffect(() => {
-    if (!showChat || !window.matchMedia('(max-width: 639px)').matches) return;
+    if (!fullScreenChat) return;
     return lockBodyScroll();
-  }, [showChat]);
+  }, [fullScreenChat]);
 
-  const closeChat = () => {
+  const closeChat = useCallback(() => {
     setChatOpen(false);
     if (params.has('mesaj')) {
       const next = new URLSearchParams(params);
       next.delete('mesaj');
       setParams(next, { replace: true });
     }
-  };
+  }, [params, setParams]);
+
+  // The full-screen chat is a dialog: Escape closes it, and so does the Android back gesture
+  // (src/lib/native.ts turns it into Escape while a [role="dialog"] is open), instead of leaving
+  // the booking, or the app when it was opened straight into ?mesaj=1 from a notification.
+  useEffect(() => {
+    if (!fullScreenChat) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.isComposing) return;
+      // A modal opened from the chat (reschedule, report) is rendered later and closes first.
+      const dialogs = document.querySelectorAll('[role="dialog"]');
+      if (dialogs[dialogs.length - 1] !== chatDialogRef.current) return;
+      closeChat();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [fullScreenChat, closeChat]);
 
   if (loading && !loaded) return <PageLoader />;
   if (error && !loaded) return <ErrorState onRetry={reload} />;
@@ -151,15 +179,17 @@ export default function AppointmentDetail() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <Link to="/randevularim" className="mb-4 inline-flex items-center gap-1.5 text-sm text-mist transition-colors hover:text-white">
+      {/* A 44px tall touch target around the 20px line; the negative top margin and the smaller bottom one keep the layout. */}
+      <Link to="/randevularim" className="-mt-3 mb-1 inline-flex items-center gap-1.5 py-3 text-sm text-mist transition-colors hover:text-white">
         <ArrowLeft className="h-4 w-4" /> {tx('Randevularım', 'My bookings')}
       </Link>
       <h1 className="mb-6 text-2xl font-semibold tracking-tight text-white sm:text-[28px]">{tx('Randevu detayı', 'Booking details')}</h1>
 
       <article className="card animate-fade-up overflow-hidden">
         <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
-          <span className="text-xs uppercase tracking-[0.18em] text-mist-2">{tx('Rezervasyon kodu', 'Booking code')}</span>
-          <span className="font-mono text-sm font-semibold tracking-widest text-gold-300">{a.booking_code}</span>
+          {/* The code never breaks (it is read out and typed); with large text the label wraps instead. */}
+          <span className="min-w-0 text-xs uppercase tracking-[0.18em] text-mist-2">{tx('Rezervasyon kodu', 'Booking code')}</span>
+          <span className="shrink-0 whitespace-nowrap font-mono text-sm font-semibold tracking-widest text-gold-300">{a.booking_code}</span>
         </div>
 
         <div className="space-y-5 p-4 sm:p-5">
@@ -210,7 +240,7 @@ export default function AppointmentDetail() {
             <Button size="sm" icon={<CreditCard className="h-3.5 w-3.5" />} onClick={() => navigate(`/odeme/${a.id}`)}>{tx('Ödemeyi tamamla', 'Complete payment')}</Button>
           )}
           {live && a.businesses && (
-            <DirectionsButton target={a.businesses} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line px-3 text-xs text-white transition hover:border-white/30">
+            <DirectionsButton target={a.businesses} className="relative inline-flex h-9 items-center gap-1.5 rounded-xl border border-line px-3 text-xs text-white transition before:absolute before:inset-x-0 before:-inset-y-[5px] hover:border-white/30">
               <MapPin className="h-3.5 w-3.5 text-gold-400" /> {tx('Yol tarifi', 'Directions')}
             </DirectionsButton>
           )}
@@ -247,8 +277,14 @@ export default function AppointmentDetail() {
             )}
           </Button>
         ) : (
-          // Full screen on phones (above the tab bar), an inline panel on larger screens.
-          <div className="fixed inset-0 z-[90] flex flex-col bg-ink pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] sm:static sm:z-auto sm:block sm:bg-transparent sm:p-0">
+          // Full screen on phones (above the tab bar), an inline panel on larger screens. Full screen, it
+          // covers only the part above the iOS keyboard while that is up (data-vv-fit, src/index.css), so
+          // its header stays on screen; the home indicator is under the keyboard then.
+          <div
+            ref={chatDialogRef}
+            {...(fullScreenChat ? { role: 'dialog', 'aria-modal': true, 'aria-label': tx('İşletmeyle mesajlaşma', 'Messaging with the business'), 'data-vv-fit': '' } : {})}
+            className="fixed inset-0 z-[90] flex flex-col bg-ink pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] sm:static sm:z-auto sm:block sm:bg-transparent sm:p-0 [.kb-fit_&]:pb-0"
+          >
             <AppointmentChat
               appointmentId={a.id}
               role="customer"

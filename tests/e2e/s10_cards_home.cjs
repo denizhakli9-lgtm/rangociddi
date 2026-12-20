@@ -95,7 +95,8 @@ async function closeCookieNote(page) {
   if (await ok.count()) await ok.first().click();
 }
 
-const card = (page, slug) => page.locator(`main a[href="/i/${slug}"]`);
+// The business cards, not the rows of "Mahallende neler var?" that link to the same pages (scenario 15).
+const card = (page, slug) => page.locator(`main a[href="/i/${slug}"]:not([aria-labelledby="hood-title"] a)`);
 const cardText = async (page, slug) => flat(await card(page, slug).innerText());
 
 async function home(browser) {

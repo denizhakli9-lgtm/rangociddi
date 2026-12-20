@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, Check, Clock, Hourglass, LogIn, Shuffle, Store, Tag, UserPlus } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -11,19 +11,20 @@ import { dateKey, depositFor, formatDate, formatDuration, formatTime, formatTRY,
 import { fullAddress } from '@/lib/maps';
 import { isDemoBusiness } from '@/lib/demo';
 import { safeImageUrl } from '@/lib/safeUrl';
-import { legalPath } from '@/lib/legal';
 import { useT } from '@/i18n/I18nProvider';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { SlotPicker } from '@/components/SlotPicker';
 import { PackageOfferBanner } from '@/components/PackageOffer';
 import { PriceSummary } from '@/components/PriceSummary';
+import { LegalTabLink } from '@/components/legal/LegalFooter';
 import { Avatar } from '@/components/ui/Brand';
 import { Button } from '@/components/ui/Button';
 import { Textarea } from '@/components/ui/Field';
 import { EmptyState, ErrorState, PageLoader, Spinner } from '@/components/ui/Feedback';
 import type { PlatformSettings, ServicePrice, Slot } from '@/lib/types';
 import { tx } from '@/i18n/locale';
+import { customerStickyBar } from '@/components/layout/tabBar';
 
 const STEPS: [string, string][] = [['Hizmet', 'Service'], ['Uzman', 'Specialist'], ['Tarih & Saat', 'Date & time'], ['Özet', 'Summary']];
 
@@ -138,6 +139,16 @@ export default function BookingWizard() {
     };
   }, [restoring, chosenKey, employeeId, saatTime, update, toast]);
 
+  // Steps only change the query string, so ScrollToTop does not move the page: each new step opens at the top
+  // instead of at the previous step's scroll position. Before paint, and not when the wizard first shows.
+  const shownStep = data ? activeStep : null;
+  const previousStep = useRef(shownStep);
+  useLayoutEffect(() => {
+    const before = previousStep.current;
+    previousStep.current = shownStep;
+    if (before !== null && shownStep !== null && before !== shownStep) window.scrollTo({ top: 0 });
+  }, [shownStep]);
+
   if (loading) return <PageLoader />;
   if (error) return <ErrorState onRetry={reload} />;
   if (!data) return <EmptyState icon={<Store className="h-6 w-6" />} title={tx('İşletme bulunamadı', 'Business not found')} action={<Button onClick={() => navigate('/ara')}>{tx('Keşfet', 'Discover')}</Button>} />;
@@ -164,6 +175,8 @@ export default function BookingWizard() {
   const cartLabel = tx(`${totals.count} hizmet · ${formatDuration(totals.duration)}`, `${totals.count} ${totals.count === 1 ? 'service' : 'services'} · ${formatDuration(totals.duration)}`);
   const testMode = settings.payment_mode === 'test';
   const sameDay = !!slot && dateKey(new Date(slot.slot_start)) === dateKey();
+  // A cart runs for the total duration, so its time is shown as a range.
+  const slotTime = !slot ? '' : chosen.length > 1 ? `${formatTime(slot.slot_start)} – ${formatTime(new Date(new Date(slot.slot_start).getTime() + totals.duration * 60000).toISOString())}` : formatTime(slot.slot_start);
   const returnTo = encodeURIComponent(location.pathname + location.search);
 
   const goBack = () => (activeStep === 0 ? navigate(`/i/${b.slug}`) : update({ adim: String(activeStep - 1) }));
@@ -239,7 +252,8 @@ export default function BookingWizard() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <button onClick={goBack} className="mb-6 flex items-center gap-2 text-sm text-mist transition hover:text-white">
+      {/* A 44px tall touch target around the 20px line; the negative top margin and the smaller bottom one keep the layout. */}
+      <button onClick={goBack} className="-mt-3 mb-3 flex items-center gap-2 py-3 text-sm text-mist transition hover:text-white">
         <ArrowLeft className="h-4 w-4" /> {activeStep === 0 ? b.name : t.common.back}
       </button>
 
@@ -256,7 +270,8 @@ export default function BookingWizard() {
 
       {(activeStep === 1 || activeStep === 2) && chosen.length > 1 && (
         <p data-cart-line className="mb-5 rounded-xl border border-line bg-coal px-4 py-3 text-sm text-white">
-          {chosen.map((s) => s.name).join(' + ')} <span className="whitespace-nowrap text-xs text-mist-2">· {cartLabel} · {formatTRY(finalPrice)}</span>
+          {/* The dot stays with the names, so a wrapped meta line never starts with a stray "·". */}
+          {chosen.map((s) => s.name).join(' + ')}<span className="whitespace-nowrap text-xs text-mist-2">{' ·'}</span> <span className="whitespace-nowrap text-xs text-mist-2">{cartLabel} · {formatTRY(finalPrice)}</span>
         </p>
       )}
 
@@ -313,7 +328,7 @@ export default function BookingWizard() {
                 );
               })}
             </div>
-            <div data-booking-bar className="sticky bottom-[calc(60px+env(safe-area-inset-bottom))] z-20 -mx-4 mt-6 border-t border-line bg-ink/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 md:bottom-0">
+            <div data-booking-bar className={`sticky z-20 -mx-4 mt-6 border-t border-line bg-ink/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 md:pb-[calc(0.75rem+env(safe-area-inset-bottom))] ${customerStickyBar}`}>
               {offer && (
                 <PackageOfferBanner
                   compact
@@ -334,7 +349,7 @@ export default function BookingWizard() {
                     <p className="text-sm text-mist-2">{tx('Devam etmek için hizmet seçin', 'Choose a service to continue')}</p>
                   )}
                 </div>
-                <Button size="lg" disabled={!chosen.length || noCommonStaff} onClick={() => update({ hizmet: cartParam(chosenIds), adim: '1' })}>{t.common.next}</Button>
+                <Button size="lg" className="shrink-0 whitespace-nowrap" disabled={!chosen.length || noCommonStaff} onClick={() => update({ hizmet: cartParam(chosenIds), adim: '1' })}>{t.common.next}</Button>
               </div>
             </div>
           </>
@@ -371,8 +386,21 @@ export default function BookingWizard() {
               </p>
             )}
             <SlotPicker serviceId={chosenIds} employeeId={employeeId} hours={hours} days={settings.max_booking_days} value={slot} onChange={onSlotChange} />
-            <div className="mt-8 flex justify-end">
-              <Button size="lg" disabled={!slot} onClick={() => update({ adim: '3' })}>{t.common.next}</Button>
+            {/* Same bar as the service step: after a time is tapped, the next step is in view without hunting for it below the list. */}
+            <div data-booking-bar className={`sticky z-20 -mx-4 mt-6 border-t border-line bg-ink/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 md:pb-[calc(0.75rem+env(safe-area-inset-bottom))] ${customerStickyBar}`}>
+              <div className="flex items-center justify-between gap-4">
+                <div className="min-w-0" aria-live="polite">
+                  {slot ? (
+                    <>
+                      <p className="truncate text-xs text-mist-2">{formatDate(slot.slot_start, { day: 'numeric', month: 'long', weekday: 'long' })}</p>
+                      <p className="font-semibold text-white">{slotTime}</p>
+                    </>
+                  ) : (
+                    <p className="text-sm text-mist-2">{tx('Devam etmek için saat seçin', 'Choose a time to continue')}</p>
+                  )}
+                </div>
+                <Button size="lg" className="shrink-0 whitespace-nowrap" disabled={!slot} onClick={() => update({ adim: '3' })}>{t.common.next}</Button>
+              </div>
             </div>
           </>
         )}
@@ -396,7 +424,7 @@ export default function BookingWizard() {
                   <span className="min-w-0 text-right">
                     {chosen.map((s) => (
                       <span key={s.id} className="block text-sm text-white">
-                        {s.name} <span className="whitespace-nowrap text-xs text-mist-2">· {formatDuration(s.duration_minutes)} · {formatTRY(priceOf(s, prices).final)}</span>
+                        {s.name}<span className="whitespace-nowrap text-xs text-mist-2">{' ·'}</span> <span className="whitespace-nowrap text-xs text-mist-2">{formatDuration(s.duration_minutes)} · {formatTRY(priceOf(s, prices).final)}</span>
                       </span>
                     ))}
                     <span className="mt-1 block text-xs text-mist-2">{tx(`Toplam süre ${formatDuration(totals.duration)}, aynı uzmanda art arda`, `${formatDuration(totals.duration)} in total, back to back with one specialist`)}</span>
@@ -404,7 +432,7 @@ export default function BookingWizard() {
                 </div>
               )}
               <SummaryRow label={tx('Uzman', 'Specialist')} value={chosenEmployee?.full_name ?? tx('Atanacak', 'To be assigned')} sub={chosenEmployee?.title} />
-              <SummaryRow label={tx('Tarih', 'Date')} value={formatDate(slot.slot_start, { day: 'numeric', month: 'long', weekday: 'long' })} sub={chosen.length > 1 ? `${formatTime(slot.slot_start)} – ${formatTime(new Date(new Date(slot.slot_start).getTime() + totals.duration * 60000).toISOString())}` : formatTime(slot.slot_start)} />
+              <SummaryRow label={tx('Tarih', 'Date')} value={formatDate(slot.slot_start, { day: 'numeric', month: 'long', weekday: 'long' })} sub={slotTime} />
             </div>
             {sameDay && (
               <p role="status" className="flex items-start gap-2 rounded-xl border border-warning-500/30 bg-warning-500/10 px-4 py-3 text-xs leading-relaxed text-warning-300">
@@ -456,7 +484,7 @@ export default function BookingWizard() {
                   <Textarea id="booking-note" label={tx('İşletmeye not', 'Note to the business')} hint={`${note.length}/300 · ${t.common.optional}`} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder={tx('Örn. saç uzunluğum omuz hizasında', 'E.g. my hair is shoulder length')} />
                   <p className="text-xs leading-relaxed text-mist-2">
                     {tx(`Ad soyad, telefon ve e-posta bilgileriniz ile notunuz, randevunun yürütülmesi için ${b.name} ile paylaşılır. Sağlık durumunuz gibi özel nitelikli bilgileri bu alana yazmayın.`, `Your name, phone, email and note are shared with ${b.name} to run the booking. Do not write sensitive information such as health details here.`)}{' '}
-                    <Link to={legalPath('aydinlatma-metni')} className="text-gold-400 underline-offset-2 hover:underline">{tx('Aydınlatma Metni', 'Privacy Notice')}</Link>
+                    <LegalTabLink slug="aydinlatma-metni" className="text-gold-400 underline-offset-2 hover:underline">{tx('Aydınlatma Metni', 'Privacy Notice')}</LegalTabLink>
                   </p>
                 </div>
                 <p className="flex items-start gap-2 text-xs text-mist-2">
@@ -464,7 +492,7 @@ export default function BookingWizard() {
                   <span>
                     {tx(`Randevuya ${b.cancellation_hours} saat kalaya kadar ücretsiz iptal edebilir veya erteleyebilirsiniz.`, `You can cancel or reschedule free of charge up to ${b.cancellation_hours} hours before the appointment.`)}
                     {deposit > 0 && !testMode && tx(' Cayma süresi sona erdikten sonra, bu süreden geç yapılan iptallerde kapora iade edilmez.', ' Once the withdrawal period has ended, the deposit is not refunded for later cancellations.')}{' '}
-                    <Link to={legalPath('iptal-iade')} className="text-gold-400 underline-offset-2 hover:underline">{tx('İptal ve İade Koşulları', 'Cancellation & Refund Policy')}</Link>
+                    <LegalTabLink slug="iptal-iade" className="text-gold-400 underline-offset-2 hover:underline">{tx('İptal ve İade Koşulları', 'Cancellation & Refund Policy')}</LegalTabLink>
                   </span>
                 </p>
                 <Button full size="lg" loading={submitting} onClick={submit}>

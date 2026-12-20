@@ -5,7 +5,9 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 ---
 
-## Mobil arayüz düzeltmeleri (Android ve iOS), "Mahallende neler var?" ve Instagram (20 Aralık 2026) – ⏳ YAYIN BEKLİYOR
+## Mobil arayüz düzeltmeleri (Android ve iOS), "Mahallende neler var?" ve Instagram (20 Aralık 2026) – ✅ YAYINDA (site; mağaza sürümleri bekliyor)
+
+**Canlı yayın kaydı (20 Aralık 2026):** `main`'e birleştirildi (PR 66), Hostinger yayınladı. Canlıda kontrol edildi: `rango.com.tr/kesfet` açılıyor (200); statik sayfada "Mahallende neler var?" kartı var; canlı paket Instagram bağlantısını (@rangorandevu) içeriyor; iPhone 13 görünümünde sayfa ekran genişliğinde (390 px, yana kayma yok). Android ve iOS uygulamaları değişiklikleri yeni mağaza sürümüyle alır (aşağıdaki yayın sırası 2 ve 3).
 
 **Neden:** Android bir telefonda uygulama içi görüntüde hatalar fark edildi. Uygulamanın arayüzü telefon ve tabletlerde baştan sona denetlendi: önce Android'de (69 bulgu, 66'sı gerçek), sonra iPhone ve iPad'de (36 bulgu, hiçbiri yüksek önemde değil). Aynı sürümde iki istek de eklendi: uygulamaya Instagram hesabı ve siteyle uygulamada "Mahallende neler var?" bölümü.
 

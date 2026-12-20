@@ -1,8 +1,8 @@
 // App Store görselleri, 2. adım: yakala.cjs'nin ham ekranlarına başlık, iPhone çerçevesi ve büyüteç ekler.
 // Çıktı: magaza/ios/ekran-goruntuleri/*.png, 1320 × 2868 (iPhone 6,9"), saydamlıksız PNG.
 //
-//   node magaza/ios/uret/birlestir.cjs          (hepsi)
-//   node magaza/ios/uret/birlestir.cjs 03       (yalnızca adı 03 ile başlayan)
+//   node magaza/uret/birlestir-ios.cjs          (hepsi)
+//   node magaza/uret/birlestir-ios.cjs 03       (yalnızca adı 03 ile başlayan)
 //
 // Playwright gerekir; kurulum ve çalıştırma yakala.cjs'nin başında.
 //
@@ -21,8 +21,8 @@ const os = require('os');
 const path = require('path');
 
 const DIR = process.env.RAW || path.join(os.tmpdir(), 'rango-ios-ham');
-const OUT = process.env.OUT || path.join(__dirname, '..', 'ekran-goruntuleri');
-const FONTS = path.join(__dirname, '..', '..', '..', 'node_modules', '@fontsource-variable', 'figtree', 'files');
+const OUT = process.env.OUT || path.join(__dirname, '..', 'ios', 'ekran-goruntuleri');
+const FONTS = path.join(__dirname, '..', '..', 'node_modules', '@fontsource-variable', 'figtree', 'files');
 const meta = JSON.parse(fs.readFileSync(path.join(DIR, 'meta.json'), 'utf8'));
 // A file:// URL, so a project folder whose path has spaces still loads the font.
 const fontUrl = (file) => pathToFileURL(path.join(FONTS, file)).href;

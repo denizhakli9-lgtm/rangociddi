@@ -326,7 +326,7 @@ Daha küçük iPhone ekranları için Apple 6,9" görsellerini kendisi küçült
 (Account Holder, Admin ya da App Manager rolü gerekir). Sürüm yeniden düzenlenebilir olur: görselleri değiştir → **Add for Review** → **Submit to App Review**.
 Derleme aynı kalır, inceleme sırası baştan başlar (genelde 1 gün içinde sonuçlanır). Onaylanmış bir sürümün görselleri değiştirilemez; o zaman bir sonraki sürümle yüklenir.
 
-**Yeniden üretmek:** `magaza/ios/uret/` içindeki iki betik görselleri yeniden üretir: önce `yakala.cjs` uygulamadan ham ekranları alır, sonra `birlestir.cjs` çerçeve ve başlıkları ekler (kurulum ve komutlar `yakala.cjs`'nin başında). Büyüteçlerin kırpma değerleri 20 Aralık çekimine göre elle ayarlandı; yeni çekimden sonra her görseli açıp kontrol et (ayrıntı `birlestir.cjs`'nin başında).
+**Yeniden üretmek:** `magaza/uret/` içindeki betikler görselleri yeniden üretir: önce `yakala.cjs ios` uygulamadan ham ekranları alır, sonra `birlestir-ios.cjs` çerçeve ve başlıkları ekler (kurulum ve komutlar `yakala.cjs`'nin başında). Büyüteçlerin kırpma değerleri 20 Aralık çekimine göre elle ayarlandı; yeni çekimden sonra her görseli açıp kontrol et (ayrıntı `birlestir-ios.cjs`'nin başında).
 
 ### App Privacy (Uygulama Gizliliği) cevapları
 

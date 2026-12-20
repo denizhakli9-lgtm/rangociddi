@@ -169,22 +169,49 @@ Bu sürüm (aranan hizmetin fiyatı, ilk boş saat, tarih/saat araması, paket �
 
 Bundan sonra her sürümü elle yüklemek istemezsen 3b'deki hizmet hesabını kur; her `main` derlemesi Play'e kendiliğinden gider.
 
-## 3e. Play mağaza görselleri (yeni tema, 17 Aralık 2026)
+## 3e. Play mağaza görselleri (yeni tema, 20 Aralık 2026)
 
 `magaza/android/` klasöründe yeni temanın mağaza görselleri var. Hepsi uygulamanın kendisinden, Android
-görünümünde ve canlı verilerle (İzmir, Alsancak) alındı; çizim ya da yapay zekâ görseli yok.
+görünümünde ve canlı verilerle (İzmir, Alsancak) alındı; çizim ya da yapay zekâ görseli yok. Metinler App Store
+görselleriyle aynı.
 
 - `ekran-goruntuleri/01…07.png`: Play'e yüklenecek görseller, **1080 × 1920** (9:16; Play'in öne çıkarma için
   istediği boyut). Her birinde kısa bir başlık ve açıklama, telefon çerçevesinde uygulama ekranı ve önemli yerin
-  büyütülmüş hali var. Renkler temanın sektör renkleri, yazı tipi Figtree. Sırasıyla: Keşfet (beş sektör), işletmeler (ilk boş
-  saat), "Saç kesimi" araması, işletme sayfası, hizmetler ve fiyatlar, saat seçimi, koyu tema.
-- `sade-ekranlar/01…07.png`: aynı ekranların başlıksız, çerçevesiz hali (aynı boyut).
-- `one-cikan-grafik.png`: öne çıkan grafik, **1024 × 500**; ekran görüntüleriyle aynı tarzda (başlık, iki telefon,
-  büyütülmüş "İlk müsait" kartı).
+  büyütülmüş hali var. Renkler temanın sektör renkleri, yazı tipi Figtree. Sırasıyla:
 
-Play Console → Rango → **Büyüme → Mağaza girişi → Ana mağaza girişi** → **Grafikler**: öne çıkan grafiği
-"Öne çıkan grafik" kutusuna, ekran görüntülerini sırayla "Telefon ekran görüntüleri" kutusuna sürükle (en az 2,
-en çok 8), eski (siyah-altın) görüntüleri sil → **Kaydet**. Mağaza girişi değişikliği ayrıca incelemeye gider.
+  | # | Üst yazı | Başlık | Büyütülen yer |
+  |---|---|---|---|
+  | 01 | Keşfet | Güzellik randevun tek uygulamada | kategori düğmeleri |
+  | 02 | Yakınındaki işletmeler | İlk boş saati kartta gör | kartın "İlk müsait" satırı |
+  | 03 | Ara | Aradığın hizmeti hemen bul | "Saç kesimi" aramasında işletme kartı |
+  | 04 | İşletme sayfası | Gitmeden önce her şeyi bil | ilk müsait saat ve "Randevu al" çubuğu |
+  | 05 | Hizmetler | Fiyatlar baştan belli | süre, fiyat ve kapora satırı |
+  | 06 | Randevu | Boş saati seç, randevun hazır | boş saatler |
+  | 07 | Koyu tema | Gece de göz yormaz | (büyüteç yok) |
+
+  01 bilerek yalnızca güzellik sektöründen söz ediyor: Rango'da şu an kuaför, berber, güzellik merkezi, manikür,
+  cilt bakımı, masaj, spa gibi işletmeler var; eğitim ve sağlıkta henüz işletme yok. Bu sektörlerde işletmeler
+  açılınca metni genişletmek yeterli.
+- `sade-ekranlar/01…07.png`: aynı ekranların başlıksız, çerçevesiz hali (aynı boyut, Android durum çubuğu ve alt
+  çubuk dahil).
+- `one-cikan-grafik.png`: öne çıkan grafik, **1024 × 500**: logo, "Güzellik randevun tek uygulamada", gerçekten
+  olan beş kategori, yan yana iki telefon (solda saat seçimi, sağda işletmeler) ve büyütülmüş "İlk müsait" satırı.
+
+Yüklemek (yeni sürüm gerekmez):
+1. Play Console → Rango → **Büyüme → Mağaza girişi → Ana mağaza girişi** → **Grafikler**.
+2. Öne çıkan grafiği "Öne çıkan grafik" kutusuna, ekran görüntülerini sırayla (01'den 07'ye) "Telefon ekran
+   görüntüleri" kutusuna sürükle (en az 2, en çok 8); eskilerini sil → **Kaydet**.
+3. **Kaydet tek başına yetmez:** sol menüde **Yayınlama özeti** (Publishing overview) → "İncelemeye gönderilmeye
+   hazır değişiklikler" altında mağaza girişi değişikliğini gör → **Değişiklikleri incelemeye gönder**. Gönderilmeyen
+   değişiklik incelemeye girmez ve yayına çıkmaz. Onaydan sonra kendiliğinden yayına çıkar (Yönetilen yayınlama
+   açıksa oradan ayrıca **Yayınla** demek gerekir).
+
+**Yeniden üretmek** (uygulama ekranları değişince): görseller `magaza/uret/` altındaki iki adımlı betikle
+üretilir: önce `yakala.cjs android` uygulamanın ham ekranlarını alır (yalnızca bazılarını yenilemek için
+`yakala.cjs android 03,05` gibi), sonra `birlestir-android.cjs` görselleri, sade ekranları ve öne çıkan grafiği
+yazar. Komutlar ve kurulum `magaza/uret/yakala.cjs` dosyasının başında. Ekranların kaydırma yerleri ve
+büyüteçlerin kesim yerleri 20 Aralık 2026 çekimine göre ayarlı (hiçbir yazı bir çubuğun ya da büyütecin
+kenarında ikiye bölünmesin diye); yeni çekimden sonra her görseli, öne çıkan grafik dahil, açıp kontrol et.
 
 ---
 

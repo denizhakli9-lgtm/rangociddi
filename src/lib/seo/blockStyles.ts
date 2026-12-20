@@ -45,7 +45,9 @@ export const BLOCK_STYLES = {
   softBand: 'bleed bg-soft py-14 sm:py-[72px]',
 
   businessGrid: 'mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3',
-  businessCard: 'tile group',
+  // relative: keeps the card's screen-reader-only labels (absolute) inside the card. Without it they
+  // are placed against the page and escape the sideways card list, widening the phone page.
+  businessCard: 'tile group relative',
   businessMedia: 'relative aspect-[4/3] overflow-hidden bg-coal-2',
   businessImage: 'h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]',
   businessImageNote: 'pointer-events-none absolute bottom-2.5 left-2.5 rounded-md bg-black/70 px-2 py-1 text-[10px] font-medium text-[#fff]',

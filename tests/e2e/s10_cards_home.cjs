@@ -9,7 +9,8 @@
 // 10e a card with a matched service (fed through the home list, which passes item.match): the exact price of that
 //     service, the availability next to the place; a first free time for another service is not shown; the
 //     database's today_open=false gives "İlk müsait: Yarın …", never "Bugün dolu"
-// 10f English spot check; iPhone 13 screenshot of the home page
+// 10f English spot check; iPhone 13 screenshot of the home page; a card with today's times that starts beyond the
+//     screen edge does not widen the phone page, and the tab bar stays in view
 // 10g search: the card prices the service that was searched for ("Saç Kesimi ₺550"), not the business minimum
 //     (needs Search.tsx to pass `match` to BusinessCard)
 // The browser clock is fixed at 12:00 İstanbul today, so "today", "tomorrow" and the open hours are stable.
@@ -294,6 +295,35 @@ async function english(browser) {
   assert.deepEqual(phone.errors, []);
   log('PASS 10f iPhone 13 screenshots');
   await phone.context.close();
+
+  // A card whose today's times are shown starts beyond the screen edge in the sideways list. Its "Bugün" label
+  // is screen-reader-only (absolute) on phones; it must stay inside the card, or it widens the whole page and
+  // mobile Chrome moves the fixed tab bar out of view.
+  const last = [{ ...BUSINESSES[1], km: 1.5 }, { ...BUSINESSES[2], km: 3.0 }, { ...BUSINESSES[0], km: 9.0 }];
+  const wide = await open(browser, homeState({ list: last }).state, iphone);
+  await wide.page.goto(`${BASE}/`);
+  await card(wide.page, 'lila-nail-studio').waitFor({ timeout: 20000 });
+  await wide.page.waitForTimeout(500);
+  const fit = await wide.page.evaluate(() => {
+    const lila = document.querySelector('a[href="/i/lila-nail-studio"]');
+    const bar = document.querySelector('[data-tabbar]')?.getBoundingClientRect();
+    return {
+      today: !!lila?.querySelector('[class*="sr-only"]'),
+      lilaLeft: lila?.getBoundingClientRect().left ?? 0,
+      pageWidth: document.documentElement.scrollWidth,
+      // In mobile emulation a too-wide page widens the layout viewport itself (innerWidth/innerHeight grow
+      // with it), so compare with the phone's own width and the visible area instead.
+      layoutWidth: window.innerWidth,
+      barBottom: bar ? bar.bottom : null,
+      visibleHeight: window.visualViewport.height,
+    };
+  });
+  assert.ok(fit.today && fit.lilaLeft > 390, `the card with today's times starts off screen (${JSON.stringify(fit)})`);
+  assert.ok(fit.pageWidth <= 390 && fit.layoutWidth === 390, `the page is no wider than the phone (${JSON.stringify(fit)})`);
+  assert.ok(fit.barBottom !== null && fit.barBottom <= fit.visibleHeight + 1, `the tab bar is in view (${JSON.stringify(fit)})`);
+  assert.deepEqual(wide.errors, []);
+  log('PASS 10f a card with today\'s times beyond the screen edge does not widen the page; the tab bar stays in view');
+  await wide.context.close();
 }
 
 (async () => {

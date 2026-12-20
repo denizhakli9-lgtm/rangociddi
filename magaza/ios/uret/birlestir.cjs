@@ -1,0 +1,146 @@
+// App Store görselleri, 2. adım: yakala.cjs'nin ham ekranlarına başlık, iPhone çerçevesi ve büyüteç ekler.
+// Çıktı: magaza/ios/ekran-goruntuleri/*.png, 1320 × 2868 (iPhone 6,9"), saydamlıksız PNG.
+//
+//   node magaza/ios/uret/birlestir.cjs          (hepsi)
+//   node magaza/ios/uret/birlestir.cjs 03       (yalnızca adı 03 ile başlayan)
+//
+// Playwright gerekir; kurulum ve çalıştırma yakala.cjs'nin başında.
+//
+// Renkler ve metinler Google Play görselleriyle (magaza/android/ekran-goruntuleri) aynı; yalnızca 01 bilerek
+// güzelliğe sınırlı (eğitimde henüz işletme yok; bkz. APP-STORE-REHBERI.md, "Ekran görüntüleri").
+//
+// DİKKAT: büyüteçlerin `crop` (uygulama pt'si, boşluk dahil), `dy` (dikey kaydırma, poster px'i), `kMax` ve
+// `extraBottom` değerleri 20 Aralık 2026 çekimine göre elle ayarlandı: büyüteç komşu yazıları ya tamamen
+// örtsün ya hiç kesmesin diye. Yeni bir çekimden sonra (başka saatler, fiyatlar, işletme sırası) her görseli
+// açıp büyüteçlerin doğru öğeyi gösterdiğini ve kenarlarda yarım kalan yazı olmadığını kontrol et, gerekirse
+// bu değerleri yeniden ayarla. `crop` verilmeyen görselde yakala.cjs'nin ölçtüğü kutu kullanılır.
+const { chromium } = require('playwright');
+const { pathToFileURL } = require('url');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const DIR = process.env.RAW || path.join(os.tmpdir(), 'rango-ios-ham');
+const OUT = process.env.OUT || path.join(__dirname, '..', 'ekran-goruntuleri');
+const FONTS = path.join(__dirname, '..', '..', '..', 'node_modules', '@fontsource-variable', 'figtree', 'files');
+const meta = JSON.parse(fs.readFileSync(path.join(DIR, 'meta.json'), 'utf8'));
+// A file:// URL, so a project folder whose path has spaces still loads the font.
+const fontUrl = (file) => pathToFileURL(path.join(FONTS, file)).href;
+
+const SHOTS = [
+  { name: '01-kesfet', accent: '#be1e5a', bg: '#fce9f0', eyebrow: 'Keşfet', title: 'Güzellik randevun<br>tek uygulamada', sub: 'Kuaför, berber, manikür, cilt&nbsp;bakımı ve daha fazlası bir arada.', crop: { x: 6, y: 423, w: 376, h: 94 }, dy: 8 },
+  { name: '02-isletmeler', accent: '#2450d6', bg: '#e6edff', eyebrow: 'Yakınındaki işletmeler', title: 'İlk boş saati<br>kartta gör', sub: 'Mesafe, başlangıç fiyatı ve en yakın boş saat bir bakışta.', crop: { x: 22, y: 567, w: 270, h: 36 } },
+  { name: '03-arama', accent: '#0b7772', bg: '#dcf3ef', eyebrow: 'Ara', title: 'Aradığın hizmeti<br>hemen bul', sub: 'Fiyatları ve ilk müsait saatleri yan yana karşılaştır.', crop: { x: 18, y: 692, w: 404, h: 105 }, extraBottom: 12, dy: -24, softShadow: true },
+  { name: '04-isletme', accent: '#c2410c', bg: '#ffeadb', eyebrow: 'İşletme sayfası', title: 'Gitmeden önce<br>her şeyi bil', sub: 'Adres, yol tarifi, uzmanlar ve ilk müsait saat tek sayfada.', crop: { x: 6, y: 700, w: 274, h: 35 }, kMax: 1.35, dy: -19 },
+  { name: '05-hizmetler', accent: '#1a7f45', bg: '#e1f4e7', eyebrow: 'Hizmetler', title: 'Fiyatlar<br>baştan belli', sub: 'Her hizmetin süresi, fiyatı ve kaporası net. Sürpriz yok.', crop: { x: 18, y: 147, w: 404, h: 75 } },
+  { name: '06-saat-sec', accent: '#131519', bg: '#f5f5f2', eyebrow: 'Randevu', title: 'Boş saati seç,<br>randevun hazır', sub: 'Yalnızca gerçekten boş olan saatler gösterilir.', crop: { x: 8, y: 357, w: 424, h: 60 }, dy: -13 },
+  { name: '07-arama-koyu', accent: '#f58db4', bg: '#131519', eyebrow: 'Koyu tema', title: 'Gece de<br>göz yormaz', sub: 'Koyu temayla aynı kolaylık, daha rahat bir görünüm.', dark: true },
+];
+
+// Poster in CSS px (rendered at DPR 3 → 1320×2868). The phone screen is drawn in iPhone points
+// (440×956: 62 pt status bar, 860 pt app capture, 34 pt home indicator area) and zoomed by S.
+const W = 440, H = 956;
+const S = 0.665;              // screen zoom
+const BEZEL = 10;
+const SCREEN_W = 440 * S, SCREEN_H = 956 * S;
+const PHONE_W = SCREEN_W + 2 * BEZEL, PHONE_H = SCREEN_H + 2 * BEZEL;
+const PHONE_LEFT = (W - PHONE_W) / 2;
+const PHONE_TOP = H - PHONE_H - 22;
+const SCREEN_RADIUS = 55 * S;
+
+const statusIcons = (c) => `
+  <svg width="19" height="12" viewBox="0 0 19 12" fill="${c}"><rect x="0" y="7.5" width="3.2" height="4.5" rx="1"/><rect x="5.1" y="5.2" width="3.2" height="6.8" rx="1"/><rect x="10.2" y="2.7" width="3.2" height="9.3" rx="1"/><rect x="15.3" y="0" width="3.2" height="12" rx="1"/></svg>
+  <svg width="17" height="12" viewBox="0 0 17 12" fill="${c}"><path d="M8.5 2.3c2.4 0 4.6.9 6.3 2.5.1.1.3.1.4 0l1.2-1.2c.1-.1.1-.3 0-.4C14.3 1.2 11.5 0 8.5 0S2.7 1.2.6 3.2c-.1.1-.1.3 0 .4l1.2 1.2c.1.1.3.1.4 0C3.9 3.2 6.1 2.3 8.5 2.3Z"/><path d="M8.5 6.1c1.3 0 2.6.5 3.6 1.4.1.1.3.1.4 0l1.2-1.2c.1-.1.1-.3 0-.4C12.4 4.7 10.5 3.9 8.5 3.9s-3.9.8-5.2 2c-.1.1-.1.3 0 .4l1.2 1.2c.1.1.3.1.4 0 1-.9 2.3-1.4 3.6-1.4Z"/><path d="M11 9.2c.1-.1.1-.3 0-.4-.7-.6-1.6-.9-2.5-.9s-1.8.3-2.5.9c-.1.1-.1.3 0 .4l2.3 2.3c.1.1.3.1.4 0L11 9.2Z"/></svg>
+  <svg width="28" height="13" viewBox="0 0 28 13"><rect x="0.5" y="0.5" width="24" height="12" rx="3.8" fill="none" stroke="${c}" stroke-opacity="0.4"/><rect x="2" y="2" width="21" height="9" rx="2.5" fill="${c}"/><path d="M26 4.4v4.2c.8-.3 1.4-1.2 1.4-2.1s-.6-1.8-1.4-2.1Z" fill="${c}" fill-opacity="0.45"/></svg>`;
+
+function html(shot) {
+  const m = meta[shot.name];
+  const dark = !!shot.dark;
+  const ink = dark ? '#ffffff' : '#000000';
+  const top = m.top || (dark ? '#0d0f13' : '#ffffff'), bottom = dark ? '#0d0f13' : '#ffffff';
+  const raw = `${shot.name}.png`;
+
+  let callout = '';
+  if (m.callout) {
+    // The crop: the element's box from the capture plus padding, or a hand-set crop (padding included).
+    const PAD = m.callout.h < 40 ? 12 : 10;
+    const c = shot.crop || { x: m.callout.x - PAD, y: m.callout.y - PAD, w: m.callout.w + 2 * PAD, h: m.callout.h + 2 * PAD };
+    const cw0 = c.w, ch0 = c.h;
+    const k = Math.min(shot.kMax || 1.25, 392 / cw0);   // poster px per app pt
+    const B = 2.5, EB = shot.extraBottom || 0;           // border width, extra space under the crop
+    const cw = cw0 * k, ch = ch0 * k;
+    const ow = cw + 2 * B, oh = ch + 2 * B + EB;
+    const centerY = PHONE_TOP + BEZEL + (62 + c.y + c.h / 2) * S + (shot.dy || 0);
+    const topY = Math.max(PHONE_TOP + 70, Math.min(H - 70 - oh, centerY - oh / 2));
+    const left = (W - ow) / 2;
+    callout = `
+      <div class="callout" style="left:${left}px;top:${topY}px;width:${ow}px;height:${oh}px;border-color:${shot.accent}${shot.softShadow ? ';box-shadow:0 6px 14px -6px rgba(15,20,30,.22)' : ''}">
+        <div style="position:absolute;left:0;top:0;width:${cw}px;height:${ch}px;background:url(${raw}) no-repeat;background-size:${440 * k}px auto;background-position:${-c.x * k}px ${-c.y * k}px"></div>
+      </div>`;
+  }
+
+  return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><style>
+  @font-face{font-family:Figtree;font-weight:300 900;src:url("${fontUrl('figtree-latin-wght-normal.woff2')}") format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+  @font-face{font-family:Figtree;font-weight:300 900;src:url("${fontUrl('figtree-latin-ext-wght-normal.woff2')}") format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:${W}px;height:${H}px;overflow:hidden}
+  body{background:${shot.bg};font-family:Figtree,sans-serif;position:relative;-webkit-font-smoothing:antialiased}
+  .text{position:absolute;left:30px;right:30px;top:58px}
+  .eyebrow{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;letter-spacing:.14em;color:${shot.accent}}
+  .eyebrow i{width:7px;height:7px;border-radius:50%;background:${shot.accent}}
+  h1{margin-top:14px;font-size:45px;line-height:1.06;font-weight:800;letter-spacing:-.025em;color:${dark ? '#ffffff' : '#131519'}}
+  p{margin-top:16px;font-size:17px;line-height:1.45;font-weight:500;text-wrap:balance;color:${dark ? '#b8bcc4' : '#4a4f57'};max-width:372px}
+  .phone{position:absolute;left:${PHONE_LEFT}px;top:${PHONE_TOP}px;width:${PHONE_W}px;height:${PHONE_H}px;border-radius:${SCREEN_RADIUS + BEZEL}px;background:#1b1c1f;
+    box-shadow:0 0 0 1.5px ${dark ? '#4a4d55' : '#5b5e66'} inset, 0 0 0 3px #0b0b0d inset, 0 30px 60px -20px rgba(15,20,30,${dark ? '.6' : '.35'}), 0 12px 24px -12px rgba(15,20,30,.25)}
+  .btn{position:absolute;background:#2a2b30;border-radius:2px}
+  .screen{position:absolute;left:${BEZEL}px;top:${BEZEL}px;width:${SCREEN_W}px;height:${SCREEN_H}px;border-radius:${SCREEN_RADIUS}px;overflow:hidden;background:${top}}
+  .pt{position:absolute;left:0;top:0;width:440px;height:956px;zoom:${S}}
+  .status{position:absolute;left:0;top:0;width:440px;height:62px;background:${top}}
+  .time{position:absolute;left:0;width:150px;top:18px;text-align:center;font-size:18px;font-weight:650;letter-spacing:-.01em;color:${ink}}
+  .icons{position:absolute;right:30px;top:23px;display:flex;align-items:center;gap:7px}
+  .island{position:absolute;left:157px;top:11px;width:126px;height:37px;border-radius:19px;background:#000}
+  .app{position:absolute;left:0;top:62px;width:440px;height:860px;display:block}
+  .home{position:absolute;left:0;top:922px;width:440px;height:34px;background:${bottom}}
+  /* The see-through tab bar shows page content under its labels: fade it out into the solid band below. */
+  .fade{position:absolute;left:0;top:910px;width:440px;height:12px;background:linear-gradient(to bottom,${bottom}00,${bottom} 80%)}
+  .home i{position:absolute;left:153px;bottom:8px;width:134px;height:5px;border-radius:3px;background:${ink}}
+  .callout{position:absolute;border:2.5px solid;border-radius:18px;overflow:hidden;background:${dark ? '#0d0f13' : '#fff'};
+    box-shadow:0 18px 40px -12px rgba(15,20,30,.35),0 4px 10px -4px rgba(15,20,30,.18)}
+  </style></head><body>
+  <div class="text"><div class="eyebrow"><i></i>${shot.eyebrow.toLocaleUpperCase('tr-TR')}</div><h1>${shot.title}</h1><p>${shot.sub}</p></div>
+  <div class="phone">
+    <div class="btn" style="left:-2.5px;top:${PHONE_H * 0.17}px;width:3px;height:20px"></div>
+    <div class="btn" style="left:-2.5px;top:${PHONE_H * 0.235}px;width:3px;height:38px"></div>
+    <div class="btn" style="left:-2.5px;top:${PHONE_H * 0.305}px;width:3px;height:38px"></div>
+    <div class="btn" style="right:-2.5px;top:${PHONE_H * 0.26}px;width:3px;height:60px"></div>
+    <div class="screen"><div class="pt">
+      <div class="status"><div class="time">9:41</div><div class="icons">${statusIcons(ink)}</div></div>
+      <img class="app" src="${raw}">
+      <div class="fade"></div>
+      <div class="home"><i></i></div>
+      <div class="island"></div>
+    </div></div>
+  </div>
+  ${callout}
+  </body></html>`;
+}
+
+(async () => {
+  fs.mkdirSync(OUT, { recursive: true });
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 3 });
+  for (const shot of SHOTS) {
+    if (process.argv[2] && !shot.name.startsWith(process.argv[2])) continue;
+    const file = path.join(DIR, `_${shot.name}.html`);
+    fs.writeFileSync(file, html(shot));
+    await page.goto('file://' + file);
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForFunction(() => [...document.images].every((i) => i.complete));
+    await page.waitForTimeout(200);
+    const fam = await page.evaluate(() => document.fonts.check('800 45px Figtree') && document.fonts.check('700 13px Figtree'));
+    await page.screenshot({ path: path.join(OUT, `${shot.name}.png`) });
+    if (!fam) throw new Error(`${shot.name}: Figtree yazı tipi yüklenmedi (npm ci yapıldı mı?)`);
+    console.log(shot.name, 'tamam');
+  }
+  await browser.close();
+})();

@@ -302,9 +302,31 @@ kuaför,berber,randevu,güzellik,manikür,pedikür,cilt bakımı,spa,masaj,salon
 
 ### Ekran görüntüleri
 
-`magaza/ios/ekran-goruntuleri/` klasöründe 5 hazır görüntü var. Hepsi **1320 × 2868** (6,9" iPhone), uygulama görünümünde ve canlı verilerle alındı.
-Sürüm sayfasında **iPhone 6.9" Display** kutusuna sırayla sürükle. iPad görüntüsü gerekmez; uygulama yalnızca iPhone için.
-İstersen demo işletmeyi açtıktan sonra simülatörde **iPhone 17 Pro Max** → `Cmd + S` ile kendi görüntülerini de alabilirsin. Randevu ve onay ekranları iyi olur.
+`magaza/ios/ekran-goruntuleri/` klasöründe yeni temada 7 hazır görsel var (20 Aralık 2026). Hepsi **1320 × 2868** (6,9" iPhone), PNG, saydamlık yok.
+Google Play görsellerinin (`magaza/android/ekran-goruntuleri/`) iPhone'a uyarlanmış hali: üstte başlık, ortada iPhone çerçevesinde uygulamanın gerçek iOS görünümü
+(İzmir / Alsancak, canlı veriler), 01–06'da bir öğe büyütülüp öne çıkarılmış. Apple başka platformun cihaz görselini kabul etmediği için Android çerçeveli Play görselleri burada kullanılmaz.
+01'in metni bilerek yalnızca güzellik hizmetlerinden söz eder: eğitim sektöründe henüz randevu alınabilecek işletme yok, sağlık/spor/evcil hayvan "yakında". Bu değişince (ilk eğitmen ya da yeni sektör) metni güncelle; mağaza metni uygulamada olmayan bir şeyi vaat ederse Apple 2.3 maddesinden reddeder.
+
+| Sıra | Dosya | Başlık |
+|---|---|---|
+| 1 | `01-kesfet.png` | Güzellik randevun tek uygulamada |
+| 2 | `02-isletmeler.png` | İlk boş saati kartta gör |
+| 3 | `03-arama.png` | Aradığın hizmeti hemen bul |
+| 4 | `04-isletme.png` | Gitmeden önce her şeyi bil |
+| 5 | `05-hizmetler.png` | Fiyatlar baştan belli |
+| 6 | `06-saat-sec.png` | Boş saati seç, randevun hazır |
+| 7 | `07-arama-koyu.png` | Gece de göz yormaz |
+
+**Yükleme:** App Store Connect → Apps → Rango → sol menüde iOS sürümü → **Previews and Screenshots** → **iPhone 6.9" Display**.
+Eski görsellerin her birinin üstüne gelip çarpıya bas, sonra yeni 7 görseli tabloda yazan sırayla kutuya sürükle (sırayı sürükleyerek değiştirebilirsin).
+Daha küçük iPhone ekranları için Apple 6,9" görsellerini kendisi küçültür. iPad görseli gerekmez; uygulama yalnızca iPhone için.
+
+**Sürüm incelemedeyse ("Waiting for Review" / "In Review"):** görseller yalnızca sürüm düzenlenebilir durumdayken değişir, yani kutu kilitlidir.
+Önce gönderimi geri çek: sol menüde **App Review** → **Submissions** altında gönderimi aç → sayfanın altındaki **Cancel Submission**
+(Account Holder, Admin ya da App Manager rolü gerekir). Sürüm yeniden düzenlenebilir olur: görselleri değiştir → **Add for Review** → **Submit to App Review**.
+Derleme aynı kalır, inceleme sırası baştan başlar (genelde 1 gün içinde sonuçlanır). Onaylanmış bir sürümün görselleri değiştirilemez; o zaman bir sonraki sürümle yüklenir.
+
+**Yeniden üretmek:** `magaza/ios/uret/` içindeki iki betik görselleri yeniden üretir: önce `yakala.cjs` uygulamadan ham ekranları alır, sonra `birlestir.cjs` çerçeve ve başlıkları ekler (kurulum ve komutlar `yakala.cjs`'nin başında). Büyüteçlerin kırpma değerleri 20 Aralık çekimine göre elle ayarlandı; yeni çekimden sonra her görseli açıp kontrol et (ayrıntı `birlestir.cjs`'nin başında).
 
 ### App Privacy (Uygulama Gizliliği) cevapları
 

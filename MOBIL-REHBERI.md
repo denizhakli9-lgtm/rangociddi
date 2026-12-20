@@ -173,33 +173,50 @@ Bundan sonra her sürümü elle yüklemek istemezsen 3b'deki hizmet hesabını k
 
 `magaza/android/` klasöründe yeni temanın mağaza görselleri var. Hepsi uygulamanın kendisinden, Android
 görünümünde ve canlı verilerle (İzmir, Alsancak) alındı; çizim ya da yapay zekâ görseli yok. Metinler App Store
-görselleriyle aynı.
+görselleriyle aynı (08 yalnızca Play'de).
 
-- `ekran-goruntuleri/01…07.png`: Play'e yüklenecek görseller, **1080 × 1920** (9:16; Play'in öne çıkarma için
+- `ekran-goruntuleri/01…08.png`: Play'e yüklenecek görseller, **1080 × 1920** (9:16; Play'in öne çıkarma için
   istediği boyut). Her birinde kısa bir başlık ve açıklama, telefon çerçevesinde uygulama ekranı ve önemli yerin
-  büyütülmüş hali var. Renkler temanın sektör renkleri, yazı tipi Figtree. Sırasıyla:
+  büyütülmüş hali var. Renkler temanın sektör renkleri (08'de altın), yazı tipi Figtree. Sırasıyla:
 
   | # | Üst yazı | Başlık | Büyütülen yer |
   |---|---|---|---|
-  | 01 | Keşfet | Güzellik randevun tek uygulamada | kategori düğmeleri |
+  | 01 | Keşfet | Hayat yoğun, randevu kolay | kategori düğmeleri |
   | 02 | Yakınındaki işletmeler | İlk boş saati kartta gör | kartın "İlk müsait" satırı |
   | 03 | Ara | Aradığın hizmeti hemen bul | "Saç kesimi" aramasında işletme kartı |
   | 04 | İşletme sayfası | Gitmeden önce her şeyi bil | ilk müsait saat ve "Randevu al" çubuğu |
   | 05 | Hizmetler | Fiyatlar baştan belli | süre, fiyat ve kapora satırı |
   | 06 | Randevu | Boş saati seç, randevun hazır | boş saatler |
   | 07 | Koyu tema | Gece de göz yormaz | (büyüteç yok) |
+  | 08 | Hizmet verenler için | İşinde iyiysen, yerin Rango’da | işletme kaydının üç adımı |
 
-  01 bilerek yalnızca güzellik sektöründen söz ediyor: Rango'da şu an kuaför, berber, güzellik merkezi, manikür,
-  cilt bakımı, masaj, spa gibi işletmeler var; eğitim ve sağlıkta henüz işletme yok. Bu sektörlerde işletmeler
-  açılınca metni genişletmek yeterli.
-- `sade-ekranlar/01…07.png`: aynı ekranların başlıksız, çerçevesiz hali (aynı boyut, Android durum çubuğu ve alt
+  Slogan ("Hayat yoğun, randevu kolay") bilerek tek bir sektörün adını anmıyor; Rango'yu yalnızca güzellik
+  uygulaması gibi göstermesin diye. 01'in alt yazısı ("Kuaförden masaja, manikürden kişisel gelişime") ve öne
+  çıkan grafikteki düğmeler ise yalnızca bugün uygulamada gerçekten randevu alınabilen kategorileri sayıyor.
+  Örnek işletmeler (sahibi olmayanlar, uygulamada gizli) ve hiç hizmeti olmayan işletmeler sayılmaz: bu yüzden
+  Spa (yalnızca örnek işletme var) ve Pet Kuaför (işletmenin henüz hizmeti yok) yok. Sağlık, spor ve evcil hayvan
+  uygulamada "yakında" görünüyor; eğitim açık (eğitmen kaydı alınıyor) ama henüz randevu alınabilecek eğitmen yok.
+  "Kişisel Gelişim" tek bir işletmeye dayanıyor (kategorisi Güzellik sektöründe; masaj ve biyoenerji hizmeti
+  veriyor): o işletme ayrılırsa ya da hizmetlerini kaldırırsa bu kategoriyi metinden çıkar. Bir kategoride randevu
+  alınabilir işletme açılınca düğmelere eklemek yeterli.
+
+  08 müşterilere değil hizmet verenlere sesleniyor (telefonda "İşletme" seçili kayıt ekranı). "Katılmak ücretsiz"
+  doğru: üyelik ya da aylık ücret yok. Ama "hiçbir ücret yok" ya da "ücretsiz hizmet ver" yazma: Rango tamamlanan
+  randevulardan komisyon alıyor ("İşletmeler için" sayfası da komisyonla çalışıldığını söylüyor; oran şu an %10, sayfada
+  rakam verilmiyor). Komisyon kaldırılırsa
+  metin güçlendirilebilir. 08 şimdilik yalnızca Play'de; App Store'a bir sonraki sürümle eklenebilir.
+- `sade-ekranlar/01…08.png`: aynı ekranların başlıksız, çerçevesiz hali (aynı boyut, Android durum çubuğu ve alt
   çubuk dahil).
-- `one-cikan-grafik.png`: öne çıkan grafik, **1024 × 500**: logo, "Güzellik randevun tek uygulamada", gerçekten
-  olan beş kategori, yan yana iki telefon (solda saat seçimi, sağda işletmeler) ve büyütülmüş "İlk müsait" satırı.
+- `one-cikan-grafik.png`: öne çıkan grafik, **1024 × 500**: logo, "Semtindeki hizmetler", "Hayat yoğun, randevu
+  kolay", randevu alınabilen beş kategori (Kuaför, Berber, Manikür, Masaj, Kişisel Gelişim) ve "ve daha
+  fazlası", yan yana iki telefon (solda saat seçimi, sağda işletmeler) ve büyütülmüş "İlk müsait" satırı.
+- Kısa açıklama önerisi (isteğe bağlı, sloganla uyumlu; Play'de en çok 80 karakter, bu 75): "Hayat yoğun, randevu
+  kolay: kuaför, berber, manikür, masaj ve daha fazlası." Yeri: Ana mağaza girişi → Uygulama ayrıntıları → Kısa
+  açıklama.
 
 Yüklemek (yeni sürüm gerekmez):
 1. Play Console → Rango → **Büyüme → Mağaza girişi → Ana mağaza girişi** → **Grafikler**.
-2. Öne çıkan grafiği "Öne çıkan grafik" kutusuna, ekran görüntülerini sırayla (01'den 07'ye) "Telefon ekran
+2. Öne çıkan grafiği "Öne çıkan grafik" kutusuna, ekran görüntülerini sırayla (01'den 08'e) "Telefon ekran
    görüntüleri" kutusuna sürükle (en az 2, en çok 8); eskilerini sil → **Kaydet**.
 3. **Kaydet tek başına yetmez:** sol menüde **Yayınlama özeti** (Publishing overview) → "İncelemeye gönderilmeye
    hazır değişiklikler" altında mağaza girişi değişikliğini gör → **Değişiklikleri incelemeye gönder**. Gönderilmeyen

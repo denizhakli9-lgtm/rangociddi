@@ -7,7 +7,10 @@
 //   node magaza/uret/birlestir-android.cjs 03       (yalnızca adı 03 ile başlayan ekran görüntüsü ve sade ekran)
 //
 // Playwright gerekir; kurulum ve çalıştırma yakala.cjs'nin başında. Metinler App Store görselleriyle
-// (birlestir-ios.cjs) aynı: 01 bilerek güzelliğe sınırlı, çünkü eğitimde henüz işletme yok.
+// (birlestir-ios.cjs) aynı; 08 (hizmet verenlere) yalnızca Play'de. Slogan ("Hayat yoğun, randevu kolay") bilerek
+// tek bir sektörün adını anmıyor; 01'in alt yazısı ve öne çıkan grafiğin düğmeleri yalnızca bugün uygulamada
+// gerçekten randevu alınabilen kategorileri sayıyor (örnek işletmeler ve hizmeti olmayan işletmeler sayılmaz;
+// sağlık, spor, eğitim ve evcil hayvanda henüz yok).
 //
 // DİKKAT: büyüteçlerin `crop` (uygulama dp'si, boşluk dahil), `kMax` (en çok büyütme) ve `dy` (dikey kaydırma,
 // poster px'i) değerleri 20 Aralık 2026 çekimine göre elle ayarlandı: büyüteç komşu yazıları ya tamamen örtsün ya
@@ -31,7 +34,7 @@ const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
 const fontUrl = (file) => pathToFileURL(path.join(FONTS, file)).href;
 
 const SHOTS = [
-  { name: '01-kesfet', accent: '#be1e5a', bg: '#fce9f0', eyebrow: 'Keşfet', title: 'Güzellik randevun<br>tek uygulamada', sub: 'Kuaför, berber, manikür, cilt&nbsp;bakımı ve daha fazlası bir arada.',
+  { name: '01-kesfet', accent: '#be1e5a', bg: '#fce9f0', eyebrow: 'Keşfet', title: 'Hayat yoğun,<br>randevu kolay', sub: 'Kuaförden masaja, manikürden kişisel&nbsp;gelişime: Boş saati gör, randevunu al.',
     crop: { x: 10, y: 342, w: 340, h: 136 }, kMax: 0.88, dy: 8 },
   { name: '02-isletmeler', accent: '#2450d6', bg: '#e6edff', eyebrow: 'Yakınındaki işletmeler', title: 'İlk boş saati<br>kartta gör', sub: 'Mesafe, başlangıç fiyatı ve en yakın boş saat bir bakışta.',
     crop: { x: 24, y: 465, w: 234, h: 37 }, dy: -3 },
@@ -44,6 +47,11 @@ const SHOTS = [
   { name: '06-saat-sec', accent: '#131519', bg: '#f5f5f2', eyebrow: 'Randevu', title: 'Boş saati seç,<br>randevun hazır', sub: 'Yalnızca gerçekten boş olan saatler gösterilir.',
     crop: { x: 8, y: 313, w: 344, h: 134 }, kMax: 0.72, dy: -4 },
   { name: '07-arama-koyu', accent: '#f58db4', bg: '#131519', eyebrow: 'Koyu tema', title: 'Gece de<br>göz yormaz', sub: 'Koyu temayla aynı kolaylık, daha rahat bir görünüm.', dark: true },
+  // For service providers (the only one that is not for customers): the business sign-up screen and its three steps.
+  // "Katılmak ücretsiz" is true (no membership or monthly fee); do not say providing services is free: Rango takes a
+  // commission on completed bookings (see the "İşletmeler için" page).
+  { name: '08-isletme-ol', accent: '#8f6a0c', bg: '#faf1d9', eyebrow: 'Hizmet verenler için', title: 'İşinde iyiysen,<br>yerin Rango’da', sub: 'Kuaförden özel ders hocasına, 81 ilde herkes başvurabilir. Katılmak ücretsiz.',
+    crop: { x: 22, y: 405, w: 304, h: 164 }, kMax: 0.8, dy: 1 },
 ];
 
 // The phone screen is drawn in dp (360 × 640: 24 dp status bar, 592 dp app capture, 24 dp gesture bar).
@@ -155,8 +163,8 @@ function plain(shot) {
 
 // Feature graphic: 512 × 250 CSS px at DPR 2 → 1024 × 500. Title on the left; on the right the time picker on the
 // back phone and the business list on the front one, with the business card's first free time enlarged.
-const FEATURE = { accent: '#be1e5a', bg: '#fce9f0', eyebrow: 'Online randevu', title: 'Güzellik randevun<br>tek uygulamada' };
-const CHIPS = ['Kuaför', 'Berber', 'Güzellik Merkezi', 'Manikür', 'Cilt Bakımı'];
+const FEATURE = { accent: '#be1e5a', bg: '#fce9f0', eyebrow: 'Semtindeki hizmetler', title: 'Hayat yoğun,<br>randevu kolay' };
+const CHIPS = ['Kuaför', 'Berber', 'Manikür', 'Masaj', 'Kişisel Gelişim'];   // only categories bookable in the app today
 function feature() {
   const back = SHOTS.find((x) => x.name === '06-saat-sec');
   const front = SHOTS.find((x) => x.name === '02-isletmeler');
@@ -185,7 +193,7 @@ function feature() {
       <span style="font-size:17px;font-weight:700;letter-spacing:-.01em;color:#131519">Rango</span>
     </div>
     ${textBlock(FEATURE, { eyebrow: 8, h1: 27, gap1: 7 })}
-    <div style="margin-top:13px;display:flex;flex-wrap:wrap;gap:5px;width:240px">${CHIPS.map(chip).join('')}<span style="display:inline-flex;align-items:center;height:20px;padding:0 4px;font-size:8.5px;font-weight:600;color:#4a4f57">ve daha fazlası</span></div>
+    <div style="margin-top:13px;display:flex;flex-wrap:wrap;gap:5px;width:215px">${CHIPS.map(chip).join('')}<span style="display:inline-flex;align-items:center;height:20px;padding:0 4px;font-size:8.5px;font-weight:600;color:#4a4f57">ve daha fazlası</span></div>
   </div>
   ${phone(back, meta[back.name], backPos)}
   ${phone(front, meta[front.name], frontPos)}

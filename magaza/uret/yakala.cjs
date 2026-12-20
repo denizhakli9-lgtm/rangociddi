@@ -1,4 +1,5 @@
-// Mağaza görselleri, 1. adım: uygulamanın 7 ham ekranını alır (App Store için `ios`, Google Play için `android`).
+// Mağaza görselleri, 1. adım: uygulamanın ham ekranlarını alır (App Store için `ios`, Google Play için `android`;
+// 08, hizmet verenlere seslenen kayıt ekranı, şimdilik yalnızca Play görsellerinde kullanılıyor).
 // Uygulamayı mobil uygulama gibi açar (CapacitorCustomPlatform), durum çubuğu ve alt çizgi hariç, 4x. Konum: İzmir / Alsancak.
 //   ios:     iPhone 17 Pro Max, 440 × 956 pt'den 62 pt durum çubuğu ve 34 pt ana ekran çizgisi düşülmüş (440 × 860)
 //   android: 360 × 640 dp telefon, 24 dp durum çubuğu ve 24 dp hareket çubuğu düşülmüş (360 × 592)
@@ -172,6 +173,9 @@ const SHOTS = [
       }, hb);
       await p.waitForTimeout(800);
     }, callout: async () => null },
+  // For service providers: the sign-up screen with "İşletme" chosen; the callout is its three steps.
+  { name: '08-isletme-ol', theme: 'light', url: '/kayit?tip=isletme', prep: async () => {},
+    callout: (p) => boxOf(p, 'Hesabınızı oluşturun', ['Onay ve yayın']) },
 ];
 
 (async () => {

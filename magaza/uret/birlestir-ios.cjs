@@ -6,8 +6,9 @@
 //
 // Playwright gerekir; kurulum ve çalıştırma yakala.cjs'nin başında.
 //
-// Renkler ve metinler Google Play görselleriyle (magaza/android/ekran-goruntuleri) aynı; yalnızca 01 bilerek
-// güzelliğe sınırlı (eğitimde henüz işletme yok; bkz. APP-STORE-REHBERI.md, "Ekran görüntüleri").
+// Renkler ve metinler Google Play görselleriyle (magaza/android/ekran-goruntuleri) aynı (08 hariç; o yalnızca
+// Play'de). 01'in sloganı ("Hayat yoğun, randevu kolay") tek bir sektörün adını anmıyor; alt yazısı yalnızca bugün
+// randevu alınabilen kategorileri sayıyor.
 //
 // DİKKAT: büyüteçlerin `crop` (uygulama pt'si, boşluk dahil), `dy` (dikey kaydırma, poster px'i), `kMax` ve
 // `extraBottom` değerleri 20 Aralık 2026 çekimine göre elle ayarlandı: büyüteç komşu yazıları ya tamamen
@@ -28,7 +29,7 @@ const meta = JSON.parse(fs.readFileSync(path.join(DIR, 'meta.json'), 'utf8'));
 const fontUrl = (file) => pathToFileURL(path.join(FONTS, file)).href;
 
 const SHOTS = [
-  { name: '01-kesfet', accent: '#be1e5a', bg: '#fce9f0', eyebrow: 'Keşfet', title: 'Güzellik randevun<br>tek uygulamada', sub: 'Kuaför, berber, manikür, cilt&nbsp;bakımı ve daha fazlası bir arada.', crop: { x: 6, y: 423, w: 376, h: 94 }, dy: 8 },
+  { name: '01-kesfet', accent: '#be1e5a', bg: '#fce9f0', eyebrow: 'Keşfet', title: 'Hayat yoğun,<br>randevu kolay', sub: 'Kuaförden masaja, manikürden kişisel&nbsp;gelişime: Boş saati gör, randevunu al.', crop: { x: 6, y: 423, w: 376, h: 94 }, dy: 8 },
   { name: '02-isletmeler', accent: '#2450d6', bg: '#e6edff', eyebrow: 'Yakınındaki işletmeler', title: 'İlk boş saati<br>kartta gör', sub: 'Mesafe, başlangıç fiyatı ve en yakın boş saat bir bakışta.', crop: { x: 22, y: 567, w: 270, h: 36 } },
   { name: '03-arama', accent: '#0b7772', bg: '#dcf3ef', eyebrow: 'Ara', title: 'Aradığın hizmeti<br>hemen bul', sub: 'Fiyatları ve ilk müsait saatleri yan yana karşılaştır.', crop: { x: 18, y: 692, w: 404, h: 105 }, extraBottom: 12, dy: -24, softShadow: true },
   { name: '04-isletme', accent: '#c2410c', bg: '#ffeadb', eyebrow: 'İşletme sayfası', title: 'Gitmeden önce<br>her şeyi bil', sub: 'Adres, yol tarifi, uzmanlar ve ilk müsait saat tek sayfada.', crop: { x: 6, y: 700, w: 274, h: 35 }, kMax: 1.35, dy: -19 },

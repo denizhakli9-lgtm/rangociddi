@@ -3,14 +3,19 @@ import { Check, ChevronRight, Copy, Map, MapPin, Navigation } from 'lucide-react
 import { Modal } from '@/components/ui/Modal';
 import { directionsUrl, fullAddress, hasExactPin, type MapApp, type MapTarget } from '@/lib/maps';
 import { useToast } from '@/contexts/ToastContext';
-import { systemLinkClick } from '@/lib/platform';
+import { isIOS, isNative, systemLinkClick } from '@/lib/platform';
 import { tx } from '@/i18n/locale';
 
-const APPS: { id: MapApp; label: [string, string]; hint: [string, string]; tone: string }[] = [
+const ALL_APPS: { id: MapApp; label: [string, string]; hint: [string, string]; tone: string }[] = [
   { id: 'google', label: ['Google Haritalar', 'Google Maps'], hint: ['Telefon ve web', 'Phone and web'], tone: 'from-sky-400/25 to-sky-600/10 text-sky-300' },
-  { id: 'apple', label: ['Apple Haritalar', 'Apple Maps'], hint: ['iPhone ve Mac', 'iPhone and Mac'], tone: 'from-slate-200/20 to-slate-400/5 text-slate-100' },
+  // Theme tokens ("white" is the text colour): a fixed light slate icon vanished on the light theme's tile.
+  { id: 'apple', label: ['Apple Haritalar', 'Apple Maps'], hint: ['iPhone ve Mac', 'iPhone and Mac'], tone: 'from-white/15 to-white/5 text-white' },
   { id: 'yandex', label: ['Yandex Haritalar', 'Yandex Maps'], hint: ['Trafik ve toplu taşıma', 'Traffic and public transport'], tone: 'from-amber-400/25 to-red-500/10 text-amber-300' },
 ];
+
+// On Android (the app and the browser) Apple Maps only opens its website, so it is not offered there.
+const onAndroid = isNative ? !isIOS : typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
+const APPS = onAndroid ? ALL_APPS.filter((app) => app.id !== 'apple') : ALL_APPS;
 
 interface SheetProps {
   open: boolean;

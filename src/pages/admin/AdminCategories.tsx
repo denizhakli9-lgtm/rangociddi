@@ -136,26 +136,36 @@ export default function AdminCategories() {
       ) : !data?.length ? (
         <EmptyState icon={<LayoutGrid className="h-6 w-6" />} title="Henüz kategori yok" />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        // grid-cols-1 (minmax(0,1fr)) keeps the column at the screen width; a bare `grid` grows to the
+        // widest card's unwrapped slug line and pushes the cards off a phone screen.
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {data.map((c) => (
-            <div key={c.id} className={`card flex items-center gap-4 p-4 ${c.is_active ? '' : 'opacity-60'}`}>
+            <div key={c.id} className={`card flex min-w-0 items-center gap-3 p-4 sm:gap-4 ${c.is_active ? '' : 'opacity-60'}`}>
               <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-gold-400/30 bg-gold-400/5 text-gold-300">
                 <CategoryIcon name={c.icon} />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-2 truncate font-medium text-white">
-                  {c.name} {!c.is_active && <Badge tone="neutral">Pasif</Badge>}
+                <p className="flex min-w-0 items-center gap-2 font-medium text-white">
+                  <span className="min-w-0 truncate">{c.name}</span>
+                  {!c.is_active && (
+                    <span className="shrink-0">
+                      <Badge tone="neutral">Pasif</Badge>
+                    </span>
+                  )}
                 </p>
                 <p className="truncate text-xs text-mist-2">
                   {sectorById(categorySector(c)).short.tr} · /{c.slug} · sıra {c.sort_order}
                 </p>
               </div>
-              <button onClick={() => setEditing(c)} className="rounded-lg p-2 text-mist transition hover:bg-white/5 hover:text-gold-300" aria-label="Düzenle">
-                <Pencil className="h-4 w-4" />
-              </button>
-              <button onClick={() => setRemoving(c)} className="rounded-lg p-2 text-mist transition hover:bg-white/5 hover:text-red-400" aria-label="Sil">
-                <Trash2 className="h-4 w-4" />
-              </button>
+              {/* 40px touch targets: the admin edits categories on a phone too. */}
+              <div className="flex shrink-0 items-center gap-1">
+                <button onClick={() => setEditing(c)} className="grid h-10 w-10 place-items-center rounded-lg text-mist transition hover:bg-white/5 hover:text-gold-300" aria-label="Düzenle">
+                  <Pencil className="h-4 w-4" />
+                </button>
+                <button onClick={() => setRemoving(c)} className="grid h-10 w-10 place-items-center rounded-lg text-mist transition hover:bg-white/5 hover:text-red-400" aria-label="Sil">
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
             </div>
           ))}
         </div>

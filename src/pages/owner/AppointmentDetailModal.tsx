@@ -209,8 +209,10 @@ export function AppointmentDetailModal({
                 </a>
               )}
               {appt.profiles?.email && (
-                <a href={`mailto:${appt.profiles.email}`} className="inline-flex items-center gap-1 truncate hover:text-gold-300">
-                  <Mail className="h-3 w-3" /> {appt.profiles.email}
+                // truncate on the text, not on the flex link: a flex container does not ellipsize its text.
+                <a href={`mailto:${appt.profiles.email}`} className="inline-flex min-w-0 max-w-full items-center gap-1 hover:text-gold-300">
+                  <Mail className="h-3 w-3 shrink-0" />
+                  <span className="min-w-0 truncate">{appt.profiles.email}</span>
                 </a>
               )}
             </div>

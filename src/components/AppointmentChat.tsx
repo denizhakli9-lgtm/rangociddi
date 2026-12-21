@@ -44,6 +44,12 @@ export function AppointmentChat({ appointmentId, role, canSend, otherName, onRea
   const listRef = useRef<HTMLDivElement>(null);
   const onReadRef = useRef(onRead);
   onReadRef.current = onRead;
+  // Touch screens, while the message field has focus (on-screen keyboard up): the notices around the
+  // list shrink to one line or hide, so the messages keep the little height that is left.
+  const [typing, setTyping] = useState(false);
+  const blurTimer = useRef<number | undefined>(undefined);
+  // Whether the list shows its newest message; kept when the list gets shorter.
+  const atBottom = useRef(true);
 
   const load = useCallback(async () => {
     const { data, error } = await supabase
@@ -126,6 +132,37 @@ export function AppointmentChat({ appointmentId, role, canSend, otherName, onRea
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages?.length]);
 
+  // The keyboard shrinks the WebView (and with it the list) without a scroll event: stay on the newest
+  // message if the list was showing it, instead of letting it slide out of view below.
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const onScroll = () => {
+      atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 32;
+    };
+    const observer = new ResizeObserver(() => {
+      if (atBottom.current) el.scrollTop = el.scrollHeight;
+    });
+    el.addEventListener('scroll', onScroll, { passive: true });
+    observer.observe(el);
+    return () => {
+      el.removeEventListener('scroll', onScroll);
+      observer.disconnect();
+    };
+  }, []);
+
+  useEffect(() => () => window.clearTimeout(blurTimer.current), []);
+  const onFieldFocus = () => {
+    window.clearTimeout(blurTimer.current);
+    setTyping(window.matchMedia('(pointer: coarse)').matches);
+  };
+  // The notices grow back a moment later, so the tap that moved the focus (e.g. on "Saati değiştir")
+  // lands before the buttons move.
+  const onFieldBlur = () => {
+    window.clearTimeout(blurTimer.current);
+    blurTimer.current = window.setTimeout(() => setTyping(false), 150);
+  };
+
   const send = async (e: FormEvent) => {
     e.preventDefault();
     const body = text.trim();
@@ -148,13 +185,14 @@ export function AppointmentChat({ appointmentId, role, canSend, otherName, onRea
       className={`flex flex-col border-line bg-ink/40 ${fill ? 'h-full min-h-0 sm:rounded-xl sm:border' : 'rounded-xl border'} ${className}`}
       aria-label={tx('Randevu mesajları', 'Booking messages')}
     >
+      {/* The small controls of the chat keep their look; their before: layers make them 44-48px to tap. */}
       <header className="flex items-center gap-2 border-b border-line px-3 py-2">
         {onClose && (
           <button
             type="button"
             onClick={onClose}
             aria-label={tx('Mesajları kapat', 'Close messages')}
-            className="-my-1 -ml-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-mist transition-colors hover:bg-white/5 hover:text-white"
+            className="relative -my-1 -ml-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-mist transition-colors before:absolute before:-inset-1.5 hover:bg-white/5 hover:text-white"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
@@ -177,7 +215,7 @@ export function AppointmentChat({ appointmentId, role, canSend, otherName, onRea
           <button
             type="button"
             onClick={() => setConfirmBlock(true)}
-            className="-my-1.5 inline-flex min-h-8 shrink-0 items-center gap-1 px-1 text-[10px] text-mist-2 transition-colors hover:text-white"
+            className="relative -my-1.5 inline-flex min-h-8 shrink-0 items-center gap-1 px-1 text-[10px] text-mist-2 transition-colors before:absolute before:-inset-x-1 before:-inset-y-1.5 hover:text-white"
           >
             <Ban className="h-3 w-3" />
             {tx('Engelle', 'Block')}
@@ -190,14 +228,14 @@ export function AppointmentChat({ appointmentId, role, canSend, otherName, onRea
           <p className="min-w-0 flex-1 text-[11px] leading-snug text-mist">
             {tx(`${otherName} engellensin mi? Mesajları size iletilmez ve birbirinize yazamazsınız. Randevunuz etkilenmez.`, `Block ${otherName}? Their messages will not reach you and neither of you can write. Your booking is not affected.`)}
           </p>
-          <button type="button" onClick={() => setConfirmBlock(false)} className="min-h-8 px-1 text-[11px] text-mist-2 hover:text-white">
+          <button type="button" onClick={() => setConfirmBlock(false)} className="relative min-h-8 px-1 text-[11px] text-mist-2 before:absolute before:-inset-x-1 before:-inset-y-1.5 hover:text-white">
             {tx('Vazgeç', 'Cancel')}
           </button>
           <button
             type="button"
             disabled={blocking}
             onClick={() => void changeBlock(true)}
-            className="min-h-8 rounded-lg border border-error-500/40 px-2.5 py-1 text-[11px] font-medium text-error-300 transition-colors hover:bg-error-500/10 disabled:opacity-50"
+            className="relative min-h-8 rounded-lg border border-error-500/40 px-2.5 py-1 text-[11px] font-medium text-error-300 transition-colors before:absolute before:-inset-x-1 before:-inset-y-2 hover:bg-error-500/10 disabled:opacity-50"
           >
             {tx('Engelle', 'Block')}
           </button>
@@ -208,17 +246,25 @@ export function AppointmentChat({ appointmentId, role, canSend, otherName, onRea
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line px-3 py-2">
           <p className="flex min-w-0 flex-1 items-start gap-1.5 text-[11px] leading-snug text-mist-2">
             <CalendarClock className="mt-px h-3.5 w-3.5 shrink-0 text-gold-400" />
-            <span>
-              {role === 'customer'
-                ? tx('Sohbette yeni bir saatte anlaşmanız randevunuzu değiştirmez; saati Rango üzerinden değiştirmeniz gerekir.', 'Agreeing on a new time in the chat does not change your booking; the time must be changed on Rango.')
-                : tx('Sohbette yeni bir saatte anlaşmak randevuyu değiştirmez; saati müşteri Rango üzerinden değiştirebilir.', 'Agreeing on a new time in the chat does not change the booking; the customer can change the time on Rango.')}
-            </span>
+            {typing ? (
+              <span className="min-w-0 truncate">
+                {role === 'customer'
+                  ? tx('Saat yalnızca Rango üzerinden değişir.', 'The time only changes on Rango.')
+                  : tx('Saati müşteri Rango üzerinden değiştirebilir.', 'The customer can change the time on Rango.')}
+              </span>
+            ) : (
+              <span>
+                {role === 'customer'
+                  ? tx('Sohbette yeni bir saatte anlaşmanız randevunuzu değiştirmez; saati Rango üzerinden değiştirmeniz gerekir.', 'Agreeing on a new time in the chat does not change your booking; the time must be changed on Rango.')
+                  : tx('Sohbette yeni bir saatte anlaşmak randevuyu değiştirmez; saati müşteri Rango üzerinden değiştirebilir.', 'Agreeing on a new time in the chat does not change the booking; the customer can change the time on Rango.')}
+              </span>
+            )}
           </p>
           {onReschedule && (
             <button
               type="button"
               onClick={onReschedule}
-              className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border border-line px-2.5 text-[11px] font-medium text-white transition hover:border-white/30"
+              className="relative inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border border-line px-2.5 text-[11px] font-medium text-white transition before:absolute before:inset-x-0 before:-inset-y-2 hover:border-white/30"
             >
               {tx('Saati değiştir', 'Change time')}
             </button>
@@ -254,7 +300,7 @@ export function AppointmentChat({ appointmentId, role, canSend, otherName, onRea
                   <p className="whitespace-pre-wrap break-words text-sm leading-snug">{m.body}</p>
                   <div className="mt-1 flex items-center gap-2 text-[10px] text-mist-2">
                     <span>{mine ? tx('Siz', 'You') : otherName} · {formatDateTime(m.created_at)}</span>
-                    {!mine && <ReportButton targetType="message" targetId={m.id} iconOnly className="-m-1.5 ml-auto inline-flex h-8 w-8 items-center justify-center rounded text-mist-3 transition-colors hover:text-white" />}
+                    {!mine && <ReportButton targetType="message" targetId={m.id} iconOnly className="relative -m-1.5 ml-auto inline-flex h-8 w-8 items-center justify-center rounded text-mist-3 transition-colors before:absolute before:-inset-1.5 hover:text-white" />}
                   </div>
                 </div>
               </div>
@@ -270,7 +316,7 @@ export function AppointmentChat({ appointmentId, role, canSend, otherName, onRea
             type="button"
             disabled={blocking}
             onClick={() => void changeBlock(false)}
-            className="shrink-0 text-[11px] font-medium text-white underline underline-offset-2 disabled:opacity-50"
+            className="relative shrink-0 text-[11px] font-medium text-white underline underline-offset-2 before:absolute before:-inset-x-2 before:-inset-y-3.5 disabled:opacity-50"
           >
             {tx('Engeli kaldır', 'Unblock')}
           </button>
@@ -284,10 +330,17 @@ export function AppointmentChat({ appointmentId, role, canSend, otherName, onRea
             maxLength={1000}
             value={text}
             onChange={(e) => setText(e.target.value)}
+            onFocus={onFieldFocus}
+            onBlur={onFieldBlur}
+            aria-describedby={`chat-note-${appointmentId}`}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
-                e.currentTarget.form?.requestSubmit();
+                const form = e.currentTarget.form;
+                // requestSubmit arrived in Safari 16 (the iOS app supports 15): without it, a submit
+                // event reaches the same onSubmit handler.
+                if (typeof form?.requestSubmit === 'function') form.requestSubmit();
+                else form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
               }
             }}
             placeholder={tx('Mesaj yazın…', 'Write a message…')}
@@ -308,7 +361,8 @@ export function AppointmentChat({ appointmentId, role, canSend, otherName, onRea
         </p>
       )}
       {canSend && !blocked && (
-        <p className="px-3 pb-2 text-[10px] leading-relaxed text-mist-3">
+        // Hidden (not removed) while typing on a touch screen: it still describes the message field.
+        <p id={`chat-note-${appointmentId}`} className={`px-3 pb-2 text-[10px] leading-relaxed text-mist-3 ${typing ? 'hidden' : ''}`}>
           {tx('Kart, şifre veya kimlik bilgisi paylaşmayın. Anlaşmazlık durumunda mesajlar Rango tarafından incelenebilir.', 'Do not share card, password or ID details. Messages may be reviewed by Rango in case of a dispute.')}
         </p>
       )}

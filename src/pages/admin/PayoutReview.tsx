@@ -63,7 +63,8 @@ export function PayoutReview({ businessId }: { businessId: string }) {
       ) : (
         <div className="space-y-3">
           <div className="flex items-center gap-2">
-            <p className="flex-1 select-all break-all font-mono text-sm tracking-wider text-white">{formatIban(account.iban)}</p>
+            {/* No break-all: lines may only break at the spaces between the 4-character groups, so the IBAN reads group by group. */}
+            <p className="flex-1 select-all break-words font-mono text-sm tracking-wider text-white">{formatIban(account.iban)}</p>
             <button
               type="button"
               onClick={() => copy(account.iban)}

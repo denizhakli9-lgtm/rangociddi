@@ -120,8 +120,10 @@ export default function FieldBusinesses() {
                     )}
                     {/* Owners who signed up by phone have no e-mail; their phone above is the contact. */}
                     {b.owner_email && !isReservedEmail(b.owner_email) && (
-                      <a href={`mailto:${b.owner_email}`} className="inline-flex min-w-0 items-center gap-1 truncate hover:text-gold-300">
-                        <Mail className="h-3 w-3" /> {b.owner_email}
+                      // truncate on the text, not on the flex link: a flex container does not ellipsize its text.
+                      <a href={`mailto:${b.owner_email}`} className="inline-flex min-w-0 max-w-full items-center gap-1 hover:text-gold-300">
+                        <Mail className="h-3 w-3 shrink-0" />
+                        <span className="min-w-0 truncate">{b.owner_email}</span>
                       </a>
                     )}
                   </div>

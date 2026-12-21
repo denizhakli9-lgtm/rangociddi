@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Field';
 import { EmptyState } from '@/components/ui/Feedback';
 import { tx } from '@/i18n/locale';
+import { isNative } from '@/lib/platform';
 
 /** The search box appears with categories, or when a flat list is longer than this. */
 const SEARCH_FROM = 8;
@@ -92,7 +93,16 @@ export function ServiceMenu({ services, categories, prices, business, disabled, 
             value={query}
             maxLength={80}
             onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setQuery('');
+              // App only. The list already filters while typing, so the keyboard's search key ("Ara") only has
+              // to put the keyboard away: on iPhone there is no other key for it, and the tab and booking bars
+              // stay hidden while it is up (kb-open). On the website Enter keeps doing nothing, so focus stays.
+              else if (isNative && e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                e.currentTarget.blur();
+              }
+            }}
             trailing={
               query ? (
                 <button type="button" onClick={() => setQuery('')} className="flex h-9 w-9 items-center justify-center rounded-lg text-mist-2 transition-colors hover:bg-white/5 hover:text-white" aria-label={tx('Aramayı temizle', 'Clear search')}>
@@ -131,7 +141,9 @@ export function ServiceMenu({ services, categories, prices, business, disabled, 
                 key={headingId(g.category)}
                 type="button"
                 onClick={() => jump(headingId(g.category))}
-                className="flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-coal px-3.5 py-2 text-[13px] font-medium text-mist transition-colors hover:border-white/40 hover:text-white"
+                // 38px to look at; the ::before reaches into the row's 8px padding above and below for a 44px tall
+                // target, and stays inside the scrolling row's padding box, so it is not clipped.
+                className="relative flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-coal px-3.5 py-2 text-[13px] font-medium text-mist transition-colors before:absolute before:inset-x-0 before:-inset-y-1 hover:border-white/40 hover:text-white"
               >
                 {g.category?.name ?? otherLabel()}
                 <span className="rounded bg-coal-3 px-1.5 text-[11px] tabular-nums">{g.services.length}</span>
@@ -169,39 +181,46 @@ function ServiceRow({ service: s, price, label, includes, business, disabled, di
   const finalPrice = discounted ? price.final_price : Number(s.price);
   const offer = discounted ? discountLabel(price.discount_type, price.discount_value) : '';
   const badge = discounted ? [price.campaign_name, offer && tx(`${offer} indirim`, `${offer} off`)].filter(Boolean).join(' · ') || tx('Kampanya', 'Offer') : '';
+  // Phones: the name, description and badge get the full width, with the price and "Ekle" on a line below
+  // (side by side, the price column and the button squeezed the name into one-word lines). From sm: one row.
   return (
-    <div className={`flex items-center gap-4 px-5 py-4 transition ${added ? 'bg-gold-500/[0.06]' : 'hover:bg-white/[0.02]'}`}>
-      <div className="min-w-0 flex-1">
+    <div className={`flex flex-wrap items-center gap-4 px-5 py-4 transition max-sm:gap-y-3 sm:flex-nowrap ${added ? 'bg-gold-500/[0.06]' : 'hover:bg-white/[0.02]'}`}>
+      <div className="min-w-0 flex-1 basis-full sm:basis-0">
         {label && <p className="mb-0.5 text-[11px] font-medium text-mist-2">{label}</p>}
         <p className="text-[15px] font-medium text-white">{s.name}</p>
         {s.description && <p className="mt-0.5 line-clamp-2 text-xs text-mist-2">{s.description}</p>}
         {includes.length > 0 && <p data-package-items className="mt-0.5 text-xs text-mist-2">{tx('Pakete dahil: ', 'Includes: ')}{includes.join(', ')}</p>}
         <p className="mt-1.5 flex items-center gap-1 text-xs text-mist"><Clock className="h-3 w-3" />{formatDuration(s.duration_minutes)}</p>
         {badge && (
-          <span className="mt-1.5 inline-flex max-w-full items-center gap-1 rounded-md border border-gold-500/40 bg-gold-500/10 px-2 py-0.5 text-[11px] font-medium text-gold-300">
-            <Tag className="h-3 w-3 shrink-0" />
-            <span className="truncate">{badge}</span>
+          // Wraps rather than cutting the campaign name off.
+          <span className="mt-1.5 inline-flex max-w-full items-start gap-1 rounded-md border border-gold-500/40 bg-gold-500/10 px-2 py-0.5 text-[11px] font-medium text-gold-300">
+            {/* One line box high, so the icon stays centred on the first line when the name wraps. 1.5em is the
+                inherited line height, for engines without the lh unit (Safari before 16.4). */}
+            <span className="flex h-[1.5em] shrink-0 items-center supports-[height:1lh]:h-[1lh]"><Tag className="h-3 w-3" /></span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{badge}</span>
           </span>
         )}
         {blockText && <p className="mt-1.5 text-[11px] leading-snug text-mist-2">{blockText}</p>}
       </div>
-      <div className="text-right">
-        {discounted && (
-          <p className="text-xs text-mist-2 line-through">
-            <span className="sr-only">{tx('Liste fiyatı', 'List price')} </span>
-            {formatTRY(listPrice)}
+      <div className="min-w-0 flex-1 sm:flex-none sm:text-right">
+        <div className="flex flex-wrap items-baseline gap-x-2 sm:block">
+          {discounted && (
+            <p className="text-xs text-mist-2 line-through">
+              <span className="sr-only">{tx('Liste fiyatı', 'List price')} </span>
+              {formatTRY(listPrice)}
+            </p>
+          )}
+          <p className={`font-semibold ${discounted ? 'text-gold-300' : 'text-white'}`}>
+            {discounted && <span className="sr-only">{tx('İndirimli fiyat', 'Discounted price')} </span>}
+            {formatTRY(finalPrice)}
           </p>
-        )}
-        <p className={`font-semibold ${discounted ? 'text-gold-300' : 'text-white'}`}>
-          {discounted && <span className="sr-only">{tx('İndirimli fiyat', 'Discounted price')} </span>}
-          {formatTRY(finalPrice)}
-        </p>
+        </div>
         <p className="text-[11px] text-mist-2">{tx('Kapora', 'Deposit')} {formatTRY(depositFor(finalPrice, business.deposit_type, Number(business.deposit_value)))}</p>
       </div>
       <Button
         size="sm"
         variant={added ? 'gold' : 'outline'}
-        className="shrink-0"
+        className="shrink-0 whitespace-nowrap"
         aria-pressed={added}
         aria-label={added ? tx(`${s.name}: eklendi, çıkarmak için dokunun`, `${s.name}: added, tap to remove`) : tx(`${s.name}: ekle`, `Add ${s.name}`)}
         disabled={disabled || !!block}

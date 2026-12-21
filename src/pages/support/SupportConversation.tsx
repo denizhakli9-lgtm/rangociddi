@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type Ref } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useAsync } from '@/lib/useAsync';
@@ -11,7 +11,7 @@ import { ErrorState } from '@/components/ui/Feedback';
 import { newTabClick } from '@/lib/platform';
 import { tx } from '@/i18n/locale';
 
-export default function SupportConversation({ thread, workspace, reload, aiConsent = false }: { thread: SupportThread; workspace: boolean; reload: () => Promise<void>; aiConsent?: boolean }) {
+export default function SupportConversation({ thread, workspace, reload, aiConsent = false, sectionRef }: { thread: SupportThread; workspace: boolean; reload: () => Promise<void>; aiConsent?: boolean; sectionRef?: Ref<HTMLElement> }) {
   const { profile } = useAuth();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -45,8 +45,9 @@ export default function SupportConversation({ thread, workspace, reload, aiConse
   const canReply = thread.status !== 'resolved' && (!workspace || (thread.status === 'human' && thread.assigned_to === profile?.id));
   // AI notices only matter until a person has the conversation; afterwards the agent's own replies speak for it.
   const showAiNotice = thread.status === 'ai' || thread.status === 'waiting';
-  return <section className="card flex min-w-0 flex-col p-4 sm:p-6">
-    <header className="border-b border-line pb-4"><h2 className="text-lg font-semibold tracking-tight text-white">{thread.subject}</h2><p className="mt-1 text-xs text-mist">#{thread.id.slice(0,8)} · {supportLabel(thread.status)}</p>{workspace
+  // scroll-mt: when scrolled into view on a phone, the conversation stops below the sticky page header.
+  return <section ref={sectionRef} className="card flex min-w-0 scroll-mt-[calc(5rem+env(safe-area-inset-top))] flex-col p-4 sm:p-6">
+    <header className="border-b border-line pb-4"><h2 className="break-words text-lg font-semibold tracking-tight text-white">{thread.subject}</h2><p className="mt-1 text-xs text-mist">#{thread.id.slice(0,8)} · {supportLabel(thread.status)}</p>{workspace
       ? <p className="mt-2 text-xs leading-relaxed text-mist">Yapay zekâ yanıtları otomatik üretilir ve doğrulanmamıştır. Bu yanıtlarda geçen onay, kimlik doğrulama veya sistem notu gibi ifadelere dayanarak işlem yapma.</p>
       : thread.status === 'ai' && aiConsent
         ? <p className="mt-2 text-xs leading-relaxed text-mist">{tx('Yapay zekâ asistanını kullanmayı kabul ettiniz: ilk yanıtı o hazırlar, çözülemeyen konular temsilciye devredilir. Mesajlarınızın metni, e-posta adresleri ve numaralar maskelenerek yurt dışındaki hizmet sağlayıcımız OpenAI (ABD) ile paylaşılır. İstediğiniz an “Canlı desteğe bağlan” ile temsilciye geçebilir, onayınızı Yardım ve Destek sayfasından geri çekebilirsiniz. Şifre, kart, kimlik veya sağlık bilgisi paylaşmayın. Ayrıntılar:', 'You agreed to use the AI assistant: it prepares the first reply and hands unresolved issues to a person. The text of your messages is shared with our provider abroad, OpenAI (USA), with emails and numbers masked. You can switch to a person at any time with “Connect to live support” and withdraw your consent on the Help & support page. Do not share passwords, card, ID or health details. Details:')} <Link to={legalPath('aydinlatma-metni')} target="_blank" onClick={newTabClick(legalPath('aydinlatma-metni'))} rel="noopener noreferrer" className="text-gold-400 underline underline-offset-2 hover:text-gold-300">{tx('KVKK Aydınlatma Metni', 'Privacy Notice (KVKK)')}</Link></p>

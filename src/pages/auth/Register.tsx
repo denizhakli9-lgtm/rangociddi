@@ -359,7 +359,8 @@ export default function Register() {
       </form>
       <p className="mt-8 text-center text-sm text-mist">
         {tx('Zaten hesabınız var mı?', 'Already have an account?')}{' '}
-        <Link to={loginPath} className="font-semibold text-gold-400 hover:text-gold-300">{tx('Giriş yapın', 'Sign in')}</Link>
+        {/* 44px tall to tap; -my-3 gives the extra height back, so the line stays where it was. */}
+        <Link to={loginPath} className="-my-3 inline-flex min-h-11 items-center font-semibold text-gold-400 hover:text-gold-300">{tx('Giriş yapın', 'Sign in')}</Link>
       </p>
     </AuthShell>
   );

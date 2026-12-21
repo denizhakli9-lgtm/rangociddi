@@ -21,8 +21,11 @@ const variants: Record<Variant, string> = {
   danger: 'border border-error-500/40 text-error-300 hover:bg-error-500/10',
 };
 
+// sm stays 36px tall where it is drawn (rows of actions, list rows), but a transparent ::before reaches past it
+// above and below, so a finger gets a 44px tall target (Apple's minimum) without moving anything around it. It is
+// placed from the padding box: 5px makes 44px with the 1px border of outline, dark and danger (46px without).
 const sizes: Record<Size, string> = {
-  sm: 'min-h-9 px-3.5 py-1.5 text-[13px] gap-1.5',
+  sm: 'relative min-h-9 px-3.5 py-1.5 text-[13px] gap-1.5 before:absolute before:inset-x-0 before:-inset-y-[5px]',
   md: 'min-h-11 px-5 py-2 text-sm gap-2',
   lg: 'min-h-[52px] px-6 py-2.5 text-[15px] gap-2.5',
 };

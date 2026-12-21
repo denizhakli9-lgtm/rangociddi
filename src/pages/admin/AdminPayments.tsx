@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { CreditCard } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAsync } from '@/lib/useAsync';
@@ -44,6 +44,25 @@ export default function AdminPayments() {
   const testRows = rows.filter(isTestCapture);
   const testSub = testRows.length ? 'Test ödemeleri hariç' : undefined;
 
+  // Shared by the table and the phone cards.
+  const cardText = (p: Row) => (p.card_last4 ? `${p.card_brand ?? ''} •••• ${p.card_last4}` : '—');
+  const amount = (p: Row) => (
+    <>
+      <p className={isTestCapture(p) ? 'text-mist-2 line-through decoration-mist-3' : 'text-white'}>{formatTRY(p.amount)}</p>
+      {isTestCapture(p) ? (
+        <p className="text-xs text-warning-300">Tahsilat yok</p>
+      ) : (
+        Number(p.refunded_amount) > 0 && <p className="text-xs text-mist-2">İade {formatTRY(p.refunded_amount)}</p>
+      )}
+    </>
+  );
+  const statusBadges = (p: Row) => (
+    <>
+      <PaymentStatusBadge status={p.status} />
+      {isTest(p) && <TestBadge />}
+    </>
+  );
+
   return (
     <div>
       <PageHeader eyebrow="Ödemeler" title="Ödeme izleme" text="Kart bilgileri Rango'da saklanmaz; yalnızca kart markası ve son 4 hane kayıt altındadır." />
@@ -80,49 +99,71 @@ export default function AdminPayments() {
           {!list.length ? (
             <EmptyState icon={<CreditCard className="h-6 w-6" />} title="Ödeme kaydı yok" />
           ) : (
-            <div className="card overflow-x-auto">
-              <table className="w-full min-w-[760px] text-sm">
-                <thead>
-                  <tr className="border-b border-line text-left text-xs text-mist-2">
-                    <th className="px-4 py-3 font-medium">Tarih</th>
-                    <th className="px-4 py-3 font-medium">Randevu</th>
-                    <th className="px-4 py-3 font-medium">İşletme</th>
-                    <th className="px-4 py-3 font-medium">Müşteri</th>
-                    <th className="px-4 py-3 font-medium">Kart</th>
-                    <th className="px-4 py-3 font-medium">Tutar</th>
-                    <th className="px-4 py-3 font-medium">Durum</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line-soft">
-                  {list.map((p) => (
-                    <tr key={p.id} className="transition hover:bg-white/[0.02]">
-                      <td className="whitespace-nowrap px-4 py-3 text-mist">{formatDateTime(p.created_at)}</td>
-                      <td className="px-4 py-3 font-mono text-xs text-gold-300">{p.appointments?.booking_code ?? '—'}</td>
-                      <td className="px-4 py-3 text-white">{p.businesses?.name ?? '—'}</td>
-                      <td className="px-4 py-3 text-mist">{p.profiles?.full_name ?? '—'}</td>
-                      <td className="px-4 py-3 text-mist">{p.card_last4 ? `${p.card_brand ?? ''} •••• ${p.card_last4}` : '—'}</td>
-                      <td className="px-4 py-3">
-                        <p className={isTestCapture(p) ? 'text-mist-2 line-through decoration-mist-3' : 'text-white'}>{formatTRY(p.amount)}</p>
-                        {isTestCapture(p) ? (
-                          <p className="text-xs text-warning-300">Tahsilat yok</p>
-                        ) : (
-                          Number(p.refunded_amount) > 0 && <p className="text-xs text-mist-2">İade {formatTRY(p.refunded_amount)}</p>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap gap-1">
-                          <PaymentStatusBadge status={p.status} />
-                          {isTest(p) && <TestBadge />}
-                        </div>
-                      </td>
+            <>
+              {/* One card per payment until the 760px table really fits, instead of a table whose status column
+                  needed a sideways swipe. Beside the 256px sidebar and the 24px page padding the card is 760px wide
+                  from a 1066px window, switched 16px later for a desktop scrollbar that takes room (the media query
+                  counts it, the card does not); below lg (no sidebar) it is only 718-770px on tablets. */}
+              <ul className="card divide-y divide-line-soft min-[1082px]:hidden">
+                {list.map((p) => (
+                  <li key={p.id} className="space-y-3 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="whitespace-nowrap pt-0.5 font-mono text-xs text-gold-300">{p.appointments?.booking_code ?? '—'}</span>
+                      <div className="flex min-w-0 flex-wrap justify-end gap-1">{statusBadges(p)}</div>
+                    </div>
+                    <p className="break-words font-medium text-white">{p.businesses?.name ?? '—'}</p>
+                    <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                      <CardItem label="Müşteri">{p.profiles?.full_name ?? '—'}</CardItem>
+                      <CardItem label="Tarih">{formatDateTime(p.created_at)}</CardItem>
+                      <CardItem label="Kart">{cardText(p)}</CardItem>
+                      <CardItem label="Tutar">{amount(p)}</CardItem>
+                    </dl>
+                  </li>
+                ))}
+              </ul>
+              <div className="card hidden overflow-x-auto min-[1082px]:block">
+                <table className="w-full min-w-[760px] text-sm">
+                  <thead>
+                    <tr className="border-b border-line text-left text-xs text-mist-2">
+                      <th className="px-4 py-3 font-medium">Tarih</th>
+                      <th className="px-4 py-3 font-medium">Randevu</th>
+                      <th className="px-4 py-3 font-medium">İşletme</th>
+                      <th className="px-4 py-3 font-medium">Müşteri</th>
+                      <th className="px-4 py-3 font-medium">Kart</th>
+                      <th className="px-4 py-3 font-medium">Tutar</th>
+                      <th className="px-4 py-3 font-medium">Durum</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-line-soft">
+                    {list.map((p) => (
+                      <tr key={p.id} className="transition hover:bg-white/[0.02]">
+                        <td className="whitespace-nowrap px-4 py-3 text-mist">{formatDateTime(p.created_at)}</td>
+                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-gold-300">{p.appointments?.booking_code ?? '—'}</td>
+                        <td className="px-4 py-3 text-white">{p.businesses?.name ?? '—'}</td>
+                        <td className="px-4 py-3 text-mist">{p.profiles?.full_name ?? '—'}</td>
+                        <td className="px-4 py-3 text-mist">{cardText(p)}</td>
+                        <td className="px-4 py-3">{amount(p)}</td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-wrap gap-1">{statusBadges(p)}</div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </>
       )}
+    </div>
+  );
+}
+
+function CardItem({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-mist-2">{label}</dt>
+      <dd className="mt-0.5 break-words text-mist">{children}</dd>
     </div>
   );
 }

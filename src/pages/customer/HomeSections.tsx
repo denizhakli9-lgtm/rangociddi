@@ -27,8 +27,13 @@ interface Props {
   filter?: ReactNode;
 }
 
-/** On phones the cards scroll sideways; from tablets up they form a grid. */
-const LIST = 'no-scrollbar -mx-4 mt-6 flex snap-x snap-mandatory scroll-pl-4 gap-3 overflow-x-auto px-4 pb-1 pt-px sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:p-0 lg:grid-cols-3';
+/**
+ * On phones the cards scroll sideways; from tablets up they form a grid. `relative` makes the row
+ * the containing block of the cards' absolutely placed parts (the sr-only "Bugün" label, badges):
+ * without it they escape the row's scrolling, the page itself becomes three screens wide and
+ * phones lay out the fixed tab bar off the bottom of the screen.
+ */
+const LIST = 'no-scrollbar relative -mx-4 mt-6 flex snap-x snap-mandatory scroll-pl-4 gap-3 overflow-x-auto px-4 pb-1 pt-px sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:p-0 lg:grid-cols-3';
 
 /**
  * A titled list of businesses on the home page, each with its first free time (today's free times
@@ -46,7 +51,7 @@ export function HomeBusinessSection({ title, description, href, items, loading, 
       {description && <p className={S.sectionText}>{description}</p>}
       {filter}
       {error ? <div className="mt-6"><ErrorState onRetry={reload} /></div> : loading ? (
-        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-label={tx('İşletmeler yükleniyor', 'Loading businesses')} aria-busy="true">
+        <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-label={tx('İşletmeler yükleniyor', 'Loading businesses')} aria-busy="true">
           {[0, 1, 2].map((i) => <div key={i} className={`skeleton h-[330px] !rounded-2xl ${i === 1 ? 'hidden sm:block' : i === 2 ? 'hidden lg:block' : ''}`} />)}
         </div>
       ) : (

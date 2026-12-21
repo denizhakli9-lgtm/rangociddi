@@ -35,6 +35,16 @@ const config: CapacitorConfig = {
       backgroundColor: '#ffffff',
       showSpinner: false,
     },
+    // Capacitor'ın kendi sistem çubukları eklentisi: Android'de durum ve gezinme çubuğu, iOS'ta
+    // durum çubuğu (aşağıdaki StatusBar ayarıyla aynı stil).
+    SystemBars: {
+      // index.html'de viewport-fit=cover var: WebView ilk karede tam ekran açılır, Capacitor etiketi
+      // okuyunca sayfa bir kez daha yerleşmez (env(safe-area-inset-*) baştan doğru gelir).
+      initialViewportFitValueHint: 'cover',
+      // Açılıştaki stil: 'LIGHT' = açık zemine koyu simgeler, uygulamanın varsayılan açık temasına uyar
+      // (telefon koyu modda olsa da). Kullanıcının temasını src/lib/native.ts hemen uygular.
+      style: 'LIGHT',
+    },
     // iOS, tam ekran bir pencere (uygulama içi tarayıcı, PayTR, kamera) kapanınca durum çubuğunu bu
     // stile döndürür: açık temaya uyan koyu yazı. Koyu temayı src/lib/native.ts yeniden uygular.
     StatusBar: {

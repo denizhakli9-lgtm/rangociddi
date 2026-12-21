@@ -9,6 +9,7 @@ import { buildLandingPage } from '@/lib/seo/pages/landing';
 import { DEFAULT_CITY, findDistrict } from '@/lib/seo/places';
 import { sectorBySlug } from '@/lib/sectors';
 import { useSeo } from '@/lib/seo/useSeo';
+import { isNative } from '@/lib/platform';
 import { categoryDescription, categoryName } from '@/i18n/categories';
 import { locale, tx } from '@/i18n/locale';
 
@@ -73,5 +74,9 @@ export default function Landing() {
       </div>
     );
   }
-  return <Blocks blocks={page.blocks} />;
+  // The app shows the businesses and the ways on (sectors, services, districts), not the website's
+  // marketing: "how booking works" and the call to business owners. The website renders the page
+  // afresh over its static HTML (main.tsx, createRoot), so this cannot disturb it.
+  const blocks = isNative ? page.blocks.filter((b) => b.kind !== 'steps' && b.kind !== 'cta') : page.blocks;
+  return <Blocks blocks={blocks} />;
 }

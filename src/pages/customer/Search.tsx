@@ -153,9 +153,11 @@ export default function SearchPage() {
       >
         <div className="relative flex-1">
           <SearchIcon className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-mist-2" strokeWidth={1.75} />
-          <input aria-label={tx('İşletme, hizmet veya semt ara', 'Search businesses, services or areas')} value={text} onChange={(e) => setText(e.target.value)} placeholder={tx('Hizmet, salon veya semt', 'Service, salon or area')} className="h-12 w-full rounded-2xl border border-line-strong bg-coal pl-12 pr-10 text-[15px] text-white placeholder:text-mist-2 focus:border-white/60 focus:outline-none" />
+          <input aria-label={tx('İşletme, hizmet veya semt ara', 'Search businesses, services or areas')} value={text} onChange={(e) => setText(e.target.value)} placeholder={tx('Hizmet, salon veya semt', 'Service, salon or area')} className="h-12 w-full rounded-2xl border border-line-strong bg-coal pl-12 pr-12 text-[15px] text-white placeholder:text-mist-2 focus:border-white/60 focus:outline-none" />
+          {/* The ::before makes the 24px clear button a 44px touch target; the field's right padding (pr-12) keeps the
+              typed text out from under it, so a tap at the end of the text never clears it. */}
           {text && (
-            <button type="button" onClick={() => { setText(''); update({ q: null }); }} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-mist-2 hover:text-white" aria-label={tx('Temizle', 'Clear')}>
+            <button type="button" onClick={() => { setText(''); update({ q: null }); }} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-mist-2 before:absolute before:-inset-2.5 hover:text-white" aria-label={tx('Temizle', 'Clear')}>
               <X className="h-4 w-4" />
             </button>
           )}
@@ -208,8 +210,9 @@ export default function SearchPage() {
             {SORTS.map((s) => <option key={s.value} value={s.value}>{tx(...s.label)}</option>)}
           </select>
           <div className="hidden h-10 items-center rounded-xl border border-line-strong bg-coal p-1 sm:flex">
-            <button type="button" onClick={() => setView('grid')} className={`rounded-lg p-1.5 ${view === 'grid' ? 'bg-primary text-primary-fg' : 'text-mist'}`} aria-label={tx('Izgara görünümü', 'Grid view')} aria-pressed={view === 'grid'}><LayoutGrid className="h-4 w-4" /></button>
-            <button type="button" onClick={() => setView('row')} className={`rounded-lg p-1.5 ${view === 'row' ? 'bg-primary text-primary-fg' : 'text-mist'}`} aria-label={tx('Liste görünümü', 'List view')} aria-pressed={view === 'row'}><List className="h-4 w-4" /></button>
+            {/* 28px squares in the 40px box; the ::before reaches past the box above and below for a 44px tall target. */}
+            <button type="button" onClick={() => setView('grid')} className={`relative rounded-lg p-1.5 before:absolute before:inset-x-0 before:-inset-y-2 ${view === 'grid' ? 'bg-primary text-primary-fg' : 'text-mist'}`} aria-label={tx('Izgara görünümü', 'Grid view')} aria-pressed={view === 'grid'}><LayoutGrid className="h-4 w-4" /></button>
+            <button type="button" onClick={() => setView('row')} className={`relative rounded-lg p-1.5 before:absolute before:inset-x-0 before:-inset-y-2 ${view === 'row' ? 'bg-primary text-primary-fg' : 'text-mist'}`} aria-label={tx('Liste görünümü', 'List view')} aria-pressed={view === 'row'}><List className="h-4 w-4" /></button>
           </div>
         </div>
       </div>
@@ -217,7 +220,7 @@ export default function SearchPage() {
       {error ? (
         <ErrorState onRetry={reload} error={import.meta.env.DEV ? error : undefined} />
       ) : pending ? (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="skeleton h-[330px] !rounded-2xl" />)}</div>
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="skeleton h-[330px] !rounded-2xl" />)}</div>
       ) : results.length === 0 && !q && !category && !day && !maxPrice && !minRating && !gender ? (
         <EmptyState
           icon={<MapPin className="h-6 w-6" />}
@@ -247,7 +250,7 @@ export default function SearchPage() {
           action={<Button variant="outline" onClick={() => setParams({}, { replace: true })}>{tx('Filtreleri temizle', 'Clear filters')}</Button>}
         />
       ) : (
-        <div className={view === 'grid' ? 'grid gap-5 sm:grid-cols-2 lg:grid-cols-3' : 'grid gap-3 lg:grid-cols-2'}>
+        <div className={view === 'grid' ? 'grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3' : 'grid grid-cols-1 gap-3 lg:grid-cols-2'}>
           {results.map((i) => (
             <BusinessCard
               key={i.business.id}

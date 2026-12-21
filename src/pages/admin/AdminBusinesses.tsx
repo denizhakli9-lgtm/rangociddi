@@ -45,12 +45,13 @@ export default function AdminBusinesses() {
         <Segmented<Tab>
           value={tab}
           onChange={setTab}
+          // 'Tümü' first, as on Kullanıcılar and Komisyon: the page opens on it, so the selected segment is in view.
           options={[
+            { value: 'all', label: 'Tümü', count: count('all') },
             { value: 'pending', label: 'Bekleyen', count: count('pending') },
             { value: 'approved', label: 'Onaylı', count: count('approved') },
             { value: 'suspended', label: 'Askıda', count: count('suspended') },
             { value: 'rejected', label: 'Reddedilen', count: count('rejected') },
-            { value: 'all', label: 'Tümü', count: count('all') },
           ]}
         />
       </div>
@@ -72,19 +73,31 @@ export default function AdminBusinesses() {
               <button key={b.id} type="button" onClick={() => setOpen(b)} className="flex w-full items-center gap-4 px-5 py-4 text-left transition hover:bg-white/[0.03]">
                 <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-line bg-coal-3">{thumb && <img src={thumb} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />}</div>
                 <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-1.5 truncate font-medium text-white">
-                    {b.name}
-                    {b.is_verified && <BadgeCheck className="h-4 w-4 shrink-0 text-gold-400" />}
-                    {b.is_featured && <Sparkles className="h-3.5 w-3.5 shrink-0 text-gold-300" />}
-                    {!b.owner_id && <Badge>Örnek işletme</Badge>}
-                    {/* min_price is 0 while the business has no active service (trigger services_min_price). */}
-                    {b.owner_id && !(Number(b.min_price) > 0) && <Badge tone="warning">Hizmet yok</Badge>}
-                  </p>
+                  {/* The name truncates on its own and the badges wrap below it instead of being clipped
+                      (on phones they always get a line of their own, together with the status). */}
+                  <div className="flex min-w-0 flex-col items-start gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2">
+                    <p className="flex min-w-0 max-w-full items-center gap-1.5 font-medium text-white">
+                      <span className="min-w-0 truncate">{b.name}</span>
+                      {b.is_verified && <BadgeCheck className="h-4 w-4 shrink-0 text-gold-400" />}
+                      {b.is_featured && <Sparkles className="h-3.5 w-3.5 shrink-0 text-gold-300" />}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1">
+                      {/* Phones: the status joins this line, which leaves the name the full width. */}
+                      <span className="flex sm:hidden">
+                        <BusinessStatusBadge status={b.status} />
+                      </span>
+                      {!b.owner_id && <Badge>Örnek işletme</Badge>}
+                      {/* min_price is 0 while the business has no active service (trigger services_min_price). */}
+                      {b.owner_id && !(Number(b.min_price) > 0) && <Badge tone="warning">Hizmet yok</Badge>}
+                    </div>
+                  </div>
                   <p className="truncate text-xs text-mist-2">
                     {b.categories?.name} · {b.district} · {formatDate(b.created_at, { day: 'numeric', month: 'short', year: 'numeric' })}
                   </p>
                 </div>
-                <BusinessStatusBadge status={b.status} />
+                <span className="hidden shrink-0 sm:block">
+                  <BusinessStatusBadge status={b.status} />
+                </span>
               </button>
             );
           })}
@@ -178,11 +191,15 @@ function BusinessModal({ business, onClose, onSaved }: { business: Business; onC
               {Number(business.min_price) > 0 ? `En düşük fiyat ${formatTRY(business.min_price)}` : 'Aktif hizmet yok: ana sayfada ve kategori sayfalarında görünmez'}
             </span>
           </p>
-          <Link to={`/yonetim/isletmeler/${business.id}`} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-gold-500/40 bg-gold-500/10 px-4 text-xs font-medium text-gold-300 transition hover:border-gold-400">
-            <Pencil className="h-3.5 w-3.5" /> Hizmet, fiyat, çalışan ve saatleri düzenle
+          {/* min-h + py instead of a fixed height: with large system text the label wraps inside the pill. */}
+          <Link
+            to={`/yonetim/isletmeler/${business.id}`}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-gold-500/40 bg-gold-500/10 px-4 py-2 text-left text-xs font-medium leading-snug text-gold-300 transition hover:border-gold-400"
+          >
+            <Pencil className="h-3.5 w-3.5 shrink-0" /> Hizmet, fiyat, çalışan ve saatleri düzenle
           </Link>
         </div>
-        <dl className="grid gap-4 text-sm sm:grid-cols-2">
+        <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
           <Item label="İşletme sahibi" value={business.owner_id ? owner?.full_name || '—' : 'Örnek işletme (sahibi yok, randevuya kapalı)'} />
           <Item label="Sahip iletişim" value={(owner && [owner.email, owner.phone].filter(Boolean).join(' · ')) || '—'} />
           <Item label="İşletme telefonu" value={contactText(contactQ.data?.phone)} />
@@ -209,7 +226,7 @@ function Item({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <dt className="text-xs text-mist-2">{label}</dt>
-      <dd className="mt-0.5 text-white">{value}</dd>
+      <dd className="mt-0.5 break-words text-white">{value}</dd>
     </div>
   );
 }

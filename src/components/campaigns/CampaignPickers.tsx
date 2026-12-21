@@ -72,7 +72,7 @@ export function ServicePicker({
 
   return (
     <div>
-      <div className={`grid gap-2 ${categories.length ? 'sm:grid-cols-[1fr_190px]' : ''}`}>
+      <div className={`grid grid-cols-1 gap-2 ${categories.length ? 'sm:grid-cols-[minmax(0,1fr)_190px]' : ''}`}>
         <Input aria-label="Hizmet ara" placeholder="Hizmet ara" value={query} onChange={(e) => setQuery(e.target.value)} icon={<Search className="h-4 w-4" />} />
         {categories.length > 0 && (
           <Select aria-label="Kategoriye göre süz" value={category} onChange={(e) => setCategory(e.target.value)}>

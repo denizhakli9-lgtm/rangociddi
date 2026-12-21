@@ -36,6 +36,9 @@ import {
 import { AppleLogo, GoogleLogo } from '@/components/SocialLoginButtons';
 import { EmailCodeStep } from '@/components/EmailCodeStep';
 import { Modal } from '@/components/ui/Modal';
+import { LegalFooter } from '@/components/legal/LegalFooter';
+import { isNative } from '@/lib/platform';
+import { InstagramRow } from '@/components/InstagramFollow';
 
 /**
  * "Bağlı hesaplar": which of Google / Apple can sign in to this customer account, and a "Bağla" button for the
@@ -67,6 +70,8 @@ function LinkedAccounts() {
 
   const rows = (['apple', 'google'] as const).filter((p) => linked?.includes(p) || available.includes(p));
   if (linked === null || !rows.length) return null;
+  // Only the providers listed below (the Android app offers only Google).
+  const rowNames = (['google', 'apple'] as const).filter((p) => rows.includes(p)).map((p) => PROVIDER_NAMES[p]);
 
   const runLink = async (provider: SocialProvider) => {
     setBusy(provider);
@@ -103,7 +108,7 @@ function LinkedAccounts() {
       <h2 className="mb-4 text-xl font-semibold tracking-tight text-white">{tx('Bağlı hesaplar', 'Linked accounts')}</h2>
       <div className="card divide-y divide-line">
         <p className="px-6 py-4 text-xs leading-relaxed text-mist-2">
-          {tx('Google veya Apple hesabınızı bağlayarak Rango’ya şifre yazmadan da giriş yapabilirsiniz.', 'Link your Google or Apple account to sign in to Rango without typing a password.')}
+          {tx(`${rowNames.join(' veya ')} hesabınızı bağlayarak Rango’ya şifre yazmadan da giriş yapabilirsiniz.`, `Link your ${rowNames.join(' or ')} account to sign in to Rango without typing a password.`)}
         </p>
         {rows.map((provider) => {
           const isLinked = linked.includes(provider);
@@ -212,12 +217,13 @@ export default function Profile() {
   ];
 
   return (
-    <div className="mx-auto grid max-w-4xl gap-8 lg:grid-cols-[300px_1fr]">
+    <div className="mx-auto grid max-w-4xl grid-cols-1 gap-8 lg:grid-cols-[300px_minmax(0,1fr)]">
       <aside className="space-y-4">
         <div className="card-gold flex flex-col items-center p-6 text-center">
           <Avatar name={profile.full_name || 'R'} src={profile.avatar_url} size="h-20 w-20 text-2xl" />
           <p className="mt-4 text-lg font-semibold tracking-tight text-white">{profile.full_name}</p>
-          <p className="text-xs text-mist-2">{shownEmail ?? loginPhone ?? profile.phone}</p>
+          {/* A long e-mail has no spaces: let it break instead of running out of the card. */}
+          <p className="max-w-full text-xs text-mist-2 [overflow-wrap:anywhere]">{shownEmail ?? loginPhone ?? profile.phone}</p>
           <span className="mt-3 rounded-full border border-gold-500/40 px-3 py-1 text-[11px] text-gold-300">{t.role[profile.role]}</span>
           <p className="mt-3 text-[11px] text-mist-3">{tx('Üyelik:', 'Member since')} {formatDate(profile.created_at, { month: 'long', year: 'numeric' })}</p>
         </div>
@@ -240,6 +246,8 @@ export default function Profile() {
                   <ChevronRight className="h-4 w-4 text-mist-3" />
                 </a>
               )}
+              {/* Rango's Instagram account; drawn only once a handle is set (src/lib/contact.ts). */}
+              {to === '/destek' && <InstagramRow />}
             </Fragment>
           ))}
           <button
@@ -291,6 +299,8 @@ export default function Profile() {
         {profile.role === 'customer' && <LinkedAccounts />}
         <PrivacyPanel profile={profile} />
       </section>
+      {/* The app has no website footer: the legal links and the payment provider notice live here. */}
+      {isNative && <LegalFooter className="lg:col-span-2" />}
     </div>
   );
 }

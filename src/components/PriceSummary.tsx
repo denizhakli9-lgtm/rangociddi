@@ -17,6 +17,9 @@ interface Props {
   className?: string;
 }
 
+// Amounts stay on one line at the right: with large system text '(0,00 ₺)' must not leave '₺)' alone below.
+const VALUE = 'whitespace-nowrap text-right';
+
 /**
  * The price lines every customer screen shows for a booking, all from the server snapshot:
  * service price, campaign discount, Rango service fee (0 ₺ today) and the total, then the
@@ -29,33 +32,33 @@ export function PriceSummary({ appt, testMode = false, showSplit = true, deposit
     <div className={`space-y-1.5 text-sm ${className}`}>
       <div className="flex justify-between gap-4 text-mist">
         <span>{tx('Hizmet bedeli', 'Service price')}</span>
-        <span className={p.discount > 0 ? 'text-mist-2 line-through' : 'text-white'}>{formatTRY(p.listPrice)}</span>
+        <span className={`${VALUE} ${p.discount > 0 ? 'text-mist-2 line-through' : 'text-white'}`}>{formatTRY(p.listPrice)}</span>
       </div>
       {p.discount > 0 && (
         <div className="flex justify-between gap-4 text-success-300">
           <span>{tx('İndirim', 'Discount')}{p.campaignName ? ` (${p.campaignName})` : ''}</span>
-          <span>−{formatTRY(p.discount)}</span>
+          <span className={VALUE}>−{formatTRY(p.discount)}</span>
         </div>
       )}
       <div className="flex justify-between gap-4 text-mist">
         <span>{tx('Rango hizmet bedeli', 'Rango service fee')}</span>
-        <span className="text-white">{p.serviceFee > 0 ? formatTRY(p.serviceFee) : tx('Ücretsiz (0,00 ₺)', 'Free (₺0.00)')}</span>
+        <span className={`${VALUE} text-white`}>{p.serviceFee > 0 ? formatTRY(p.serviceFee) : tx('Ücretsiz (0,00 ₺)', 'Free (₺0.00)')}</span>
       </div>
       <div className="flex justify-between gap-4 border-t border-line pt-2 font-semibold text-white">
         <span>{tx('Toplam', 'Total')}</span>
-        <span>{formatTRY(p.total)}</span>
+        <span className={VALUE}>{formatTRY(p.total)}</span>
       </div>
       {showSplit && (
         <>
           {p.deposit > 0 && (
             <div className="flex justify-between gap-4 text-mist">
               <span>{depositLabel ?? (testMode ? tx('Kapora (test, tahsil edilmez)', 'Deposit (test, not charged)') : tx('Şimdi ödenecek kapora', 'Deposit to pay now'))}</span>
-              <span className="text-gold-400">{formatTRY(p.deposit)}</span>
+              <span className={`${VALUE} text-gold-400`}>{formatTRY(p.deposit)}</span>
             </div>
           )}
           <div className="flex justify-between gap-4 text-mist">
             <span>{atBusinessLabel ?? tx('İşletmede ödenecek', 'To pay at the business')}</span>
-            <span className="text-white">{formatTRY(atBusiness)}</span>
+            <span className={`${VALUE} text-white`}>{formatTRY(atBusiness)}</span>
           </div>
         </>
       )}

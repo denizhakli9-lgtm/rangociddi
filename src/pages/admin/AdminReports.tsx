@@ -4,6 +4,7 @@ import { Check, EyeOff, Flag, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAsync } from '@/lib/useAsync';
 import { formatDateTime } from '@/lib/format';
+import { newTabClick } from '@/lib/platform';
 import { friendlyError } from '@/lib/errors';
 import { useToast } from '@/contexts/ToastContext';
 import { Button } from '@/components/ui/Button';
@@ -126,7 +127,7 @@ export default function AdminReports() {
                       {r.businesses && (
                         <>
                           {' · '}
-                          <Link to={`/i/${r.businesses.slug}`} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-white">{r.businesses.name}</Link>
+                          <Link to={`/i/${r.businesses.slug}`} target="_blank" rel="noreferrer" onClick={newTabClick(`/i/${r.businesses.slug}`)} className="underline underline-offset-2 hover:text-white">{r.businesses.name}</Link>
                         </>
                       )}
                     </p>
@@ -150,7 +151,8 @@ export default function AdminReports() {
                 </div>
 
                 <div className="mt-3 rounded-xl border border-line-soft bg-white/[0.02] p-3">
-                  <p className="mb-1 text-xs text-gold-300">Şikâyet edilen içerik{r.reported ? ` · ${r.reported.full_name || 'Kullanıcı'}${r.reported.email ? ` (${r.reported.email})` : ''}` : ''}</p>
+                  {/* break-words: a long e-mail address must wrap instead of pushing the page wider than the phone. */}
+                  <p className="mb-1 break-words text-xs text-gold-300">Şikâyet edilen içerik{r.reported ? ` · ${r.reported.full_name || 'Kullanıcı'}${r.reported.email ? ` (${r.reported.email})` : ''}` : ''}</p>
                   <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-mist">{r.content_snapshot || '—'}</p>
                 </div>
                 {r.note && (
@@ -159,7 +161,7 @@ export default function AdminReports() {
                     {r.note}
                   </p>
                 )}
-                <p className="mt-3 text-xs text-mist-2">
+                <p className="mt-3 break-words text-xs text-mist-2">
                   Şikâyet eden: {r.reporter?.full_name || 'Kullanıcı'}{r.reporter?.email ? ` (${r.reporter.email})` : ''}
                   {r.resolved_at && ` · Karar: ${formatDateTime(r.resolved_at)}`}
                   {r.reported_user_id && (

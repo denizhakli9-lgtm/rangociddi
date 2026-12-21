@@ -53,11 +53,13 @@ export function PrivacyPanel({ profile }: { profile: Profile }) {
             {isNative ? tx('Dışa aktar', 'Export') : tx('İndir', 'Download')}
           </Button>
         </div>
+        {/* 20px text links with 44px touch targets that leave the layout as it is: the first reaches up to the divider
+            above it, the second down to the next divider; between them each takes half of the 8px gap, so they never overlap. */}
         <div className="grid gap-2 border-t border-line pt-5 sm:grid-cols-2">
-          <Link to={legalPath('aydinlatma-metni')} className="flex items-center gap-2 text-sm text-mist transition hover:text-white">
+          <Link to={legalPath('aydinlatma-metni')} className="-mb-1 -mt-5 flex items-center gap-2 pb-1 pt-5 text-sm text-mist transition hover:text-white">
             <FileText className="h-4 w-4 text-gold-500" /> {tx('KVKK Aydınlatma Metni', 'Privacy Notice (KVKK)')}
           </Link>
-          <Link to={legalPath('kvkk-basvuru')} className="flex items-center gap-2 text-sm text-mist transition hover:text-white">
+          <Link to={legalPath('kvkk-basvuru')} className="-mb-5 -mt-1 flex items-center gap-2 pb-5 pt-1 text-sm text-mist transition hover:text-white">
             <ShieldCheck className="h-4 w-4 text-gold-500" /> {tx('KVKK kapsamında başvuru yap', 'Submit a data request (KVKK)')}
           </Link>
         </div>

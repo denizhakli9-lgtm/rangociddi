@@ -198,15 +198,18 @@ export default function Confirmation() {
       )}
 
       <div className="card-gold mt-8 animate-fade-up overflow-hidden text-left [animation-delay:120ms]">
-        <div className="flex items-center justify-between border-b border-line px-6 py-4">
-          <span className="text-xs uppercase tracking-[0.18em] text-mist-2">{tx('Rezervasyon kodu', 'Booking code')}</span>
-          <span className="font-mono text-sm font-semibold tracking-widest text-gold-300">{appt.booking_code}</span>
+        {/* The code is read out at the business: it never breaks (RNG- / 4K7Q would look like two codes); the label wraps instead. */}
+        <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4">
+          <span className="min-w-0 text-xs uppercase tracking-[0.18em] text-mist-2">{tx('Rezervasyon kodu', 'Booking code')}</span>
+          <span className="shrink-0 whitespace-nowrap font-mono text-sm font-semibold tracking-widest text-gold-300">{appt.booking_code}</span>
         </div>
         <div className="space-y-4 px-6 py-5">
           <div>
             <p className="text-lg font-semibold tracking-tight text-white">{appt.businesses?.name}</p>
             <p className="mt-1 flex items-center gap-1.5 text-xs text-mist-2"><MapPin className="h-3.5 w-3.5" />{appt.businesses?.address}</p>
-            {active && appt.businesses && <DirectionsButton target={appt.businesses} className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-gold-400 transition hover:text-gold-300" />}
+            {/* A 16px text link drawn as before, with a 44px touch target: pt-3 takes the place of the old mt-3 and the
+                bottom padding is given back with a negative margin, so nothing around it moves. */}
+            {active && appt.businesses && <DirectionsButton target={appt.businesses} className="-mb-4 inline-flex items-center gap-1.5 pb-4 pt-3 text-xs font-medium text-gold-400 transition hover:text-gold-300" />}
           </div>
           <div className="grid grid-cols-2 gap-4 text-sm">
             <div><p className="text-xs text-mist-2">{tx('Hizmet', 'Service')}</p><p className="text-white">{appt.service_name}</p></div>
@@ -243,7 +246,8 @@ export default function Confirmation() {
           <Button full>{tx('Randevularım', 'My bookings')}</Button>
         </Link>
       </div>
-      <Link to="/kesfet" className="mt-5 inline-block text-xs text-mist-2 hover:text-white">{tx('Keşfetmeye devam et', 'Keep exploring')}</Link>
+      {/* Same text position as before (mt-1.5 + py-3.5 = the old mt-5), with a 44px touch target. */}
+      <Link to="/kesfet" className="-mb-3.5 mt-1.5 inline-block py-3.5 text-xs text-mist-2 hover:text-white">{tx('Keşfetmeye devam et', 'Keep exploring')}</Link>
     </div>
   );
 }

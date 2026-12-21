@@ -28,6 +28,7 @@ import { PayoutAccountCard } from './PayoutAccountCard';
 import { parseTrNumber } from './number';
 import { newTabClick } from '@/lib/platform';
 import { fieldAgentUpdateBusiness } from '@/lib/fieldAgent';
+import { onTabBar } from '@/components/layout/tabBar';
 
 const MAX_GALLERY = 8;
 
@@ -275,7 +276,9 @@ export default function BusinessProfile() {
                   ) : (
                     <div className="grid h-full place-items-center bg-coal-3 p-2 text-center text-[10px] text-mist-3">Görsel gösterilemiyor</div>
                   )}
-                  <button type="button" aria-label="Görseli kaldır" onClick={() => setMedia((m) => ({ ...m, gallery: m.gallery.filter((g) => g !== url) }))} className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-ink/80 text-white opacity-100 transition focus-visible:opacity-100 can-hover:opacity-0 group-hover:opacity-100">
+                  {/* The ::before turns the 28px circle into a 44px tap target: it fills the tile's corner up to its
+                      edges (not past them, where the tile's overflow-hidden would cut it off) and reaches 10px inwards. */}
+                  <button type="button" aria-label="Görseli kaldır" onClick={() => setMedia((m) => ({ ...m, gallery: m.gallery.filter((g) => g !== url) }))} className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-ink/80 text-white opacity-100 transition before:absolute before:-bottom-2.5 before:-left-2.5 before:-right-1.5 before:-top-1.5 focus-visible:opacity-100 can-hover:opacity-0 group-hover:opacity-100">
                     <X className="h-3.5 w-3.5" />
                   </button>
                 </div>
@@ -358,7 +361,8 @@ export default function BusinessProfile() {
         {!isAgent && <PayoutAccountCard businessId={business.id} />}
       </div>
 
-      <div data-save-bar className="fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] z-30 border-t border-line bg-ink/90 p-4 backdrop-blur lg:bottom-0 lg:left-64 lg:pb-[calc(1rem+env(safe-area-inset-bottom))]">
+      {/* On phones it sits on the tab bar, whose height grows with large system text (tabBar.ts). */}
+      <div data-save-bar className={`fixed inset-x-0 z-30 border-t border-line bg-ink/90 p-4 backdrop-blur lg:bottom-0 lg:left-64 lg:pb-[calc(1rem+env(safe-area-inset-bottom))] ${onTabBar}`}>
         <div className="mx-auto flex max-w-5xl items-center justify-end gap-3">
           <span className="hidden text-xs text-mist-2 sm:block">
             {isAgent ? 'Kaydedilen değişiklikler işletmenin müşteri sayfasına yansır ve işletme sahibine bildirilir.' : 'Değişiklikler kaydedildiğinde müşteri sayfanız güncellenir.'}

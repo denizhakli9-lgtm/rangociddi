@@ -182,7 +182,8 @@ function Section({ title, to, children }: { title: string; to: string; children:
     <section>
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-base font-semibold text-white">{title}</h2>
-        <Link to={to} className="inline-flex items-center gap-1 text-xs text-gold-400 transition hover:text-gold-300">
+        {/* The ::before makes the small text link a 44px tall tap target without moving it (sections are 32px apart). */}
+        <Link to={to} className="relative inline-flex items-center gap-1 text-xs text-gold-400 transition before:absolute before:-inset-x-2 before:-inset-y-3.5 hover:text-gold-300">
           Tümü <ArrowRight className="h-3 w-3" />
         </Link>
       </div>

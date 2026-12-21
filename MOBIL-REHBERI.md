@@ -169,24 +169,98 @@ Bu sürüm (aranan hizmetin fiyatı, ilk boş saat, tarih/saat araması, paket �
 
 Bundan sonra her sürümü elle yüklemek istemezsen 3b'deki hizmet hesabını kur; her `main` derlemesi Play'e kendiliğinden gider.
 
-## 3e. Play mağaza görselleri (yeni tema, 17 Aralık 2026)
+## 3e. Play mağaza görselleri (yeni tema, 20 Aralık 2026)
 
 `magaza/android/` klasöründe yeni temanın mağaza görselleri var. Hepsi uygulamanın kendisinden, Android
-görünümünde ve canlı verilerle (İzmir, Alsancak) alındı; çizim ya da yapay zekâ görseli yok.
+görünümünde ve canlı verilerle (İzmir, Alsancak) alındı; çizim ya da yapay zekâ görseli yok. Metinler App Store
+görselleriyle aynı, tek fark 02: App Store'da "Mahallende neler var?" ekranı ("Hem yakın hem müsait"), burada
+işletme kartları. Bu görseller "Mahallende neler var?" sürümünden önceki arayüzü gösteriyor (kartlarda saat
+düğmeleri yok, hizmet listesi eski düzende). O sürüm Play'e çıkınca görselleri de yenile: `yakala.cjs` artık
+Göztepe'den çekiyor ve kesilen yazıları kendisi bildiriyor; Android'in kaydırma payları ile büyüteçleri yeni
+arayüze göre yeniden ayarlanmalı (App Store görsellerinde yapıldığı gibi, `APP-STORE-REHBERI.md`).
 
-- `ekran-goruntuleri/01…07.png`: Play'e yüklenecek görseller, **1080 × 1920** (9:16; Play'in öne çıkarma için
+- `ekran-goruntuleri/01…08.png`: Play'e yüklenecek görseller, **1080 × 1920** (9:16; Play'in öne çıkarma için
   istediği boyut). Her birinde kısa bir başlık ve açıklama, telefon çerçevesinde uygulama ekranı ve önemli yerin
-  büyütülmüş hali var. Renkler temanın sektör renkleri, yazı tipi Figtree. Sırasıyla: Keşfet (beş sektör), işletmeler (ilk boş
-  saat), "Saç kesimi" araması, işletme sayfası, hizmetler ve fiyatlar, saat seçimi, koyu tema.
-- `sade-ekranlar/01…07.png`: aynı ekranların başlıksız, çerçevesiz hali (aynı boyut).
-- `one-cikan-grafik.png`: öne çıkan grafik, **1024 × 500**; ekran görüntüleriyle aynı tarzda (başlık, iki telefon,
-  büyütülmüş "İlk müsait" kartı).
+  büyütülmüş hali var. Renkler temanın sektör renkleri (08'de altın), yazı tipi Figtree. Sırasıyla:
 
-Play Console → Rango → **Büyüme → Mağaza girişi → Ana mağaza girişi** → **Grafikler**: öne çıkan grafiği
-"Öne çıkan grafik" kutusuna, ekran görüntülerini sırayla "Telefon ekran görüntüleri" kutusuna sürükle (en az 2,
-en çok 8), eski (siyah-altın) görüntüleri sil → **Kaydet**. Mağaza girişi değişikliği ayrıca incelemeye gider.
+  | # | Üst yazı | Başlık | Büyütülen yer |
+  |---|---|---|---|
+  | 01 | Keşfet | Hayat yoğun, randevu kolay | kategori düğmeleri |
+  | 02 | Yakınındaki işletmeler | İlk boş saati kartta gör | kartın "İlk müsait" satırı |
+  | 03 | Ara | Aradığın hizmeti hemen bul | "Saç kesimi" aramasında işletme kartı |
+  | 04 | İşletme sayfası | Gitmeden önce her şeyi bil | ilk müsait saat ve "Randevu al" çubuğu |
+  | 05 | Hizmetler | Fiyatlar baştan belli | süre, fiyat ve kapora satırı |
+  | 06 | Randevu | Boş saati seç, randevun hazır | boş saatler |
+  | 07 | Koyu tema | Gece de göz yormaz | (büyüteç yok) |
+  | 08 | Hizmet verenler için | İşinde iyiysen, yerin Rango’da | işletme kaydının üç adımı |
+
+  Slogan ("Hayat yoğun, randevu kolay") bilerek tek bir sektörün adını anmıyor; Rango'yu yalnızca güzellik
+  uygulaması gibi göstermesin diye. 01'in alt yazısı ("Kuaförden masaja, manikürden kişisel gelişime") ve öne
+  çıkan grafikteki düğmeler ise yalnızca bugün uygulamada gerçekten randevu alınabilen kategorileri sayıyor.
+  Örnek işletmeler (sahibi olmayanlar, uygulamada gizli) ve hiç hizmeti olmayan işletmeler sayılmaz: bu yüzden
+  Spa (yalnızca örnek işletme var) ve Pet Kuaför (işletmenin henüz hizmeti yok) yok. Sağlık, spor ve evcil hayvan
+  uygulamada "yakında" görünüyor; eğitim açık (eğitmen kaydı alınıyor) ama henüz randevu alınabilecek eğitmen yok.
+  "Kişisel Gelişim" tek bir işletmeye dayanıyor (kategorisi Güzellik sektöründe; masaj ve biyoenerji hizmeti
+  veriyor): o işletme ayrılırsa ya da hizmetlerini kaldırırsa bu kategoriyi metinden çıkar. Bir kategoride randevu
+  alınabilir işletme açılınca düğmelere eklemek yeterli.
+
+  08 müşterilere değil hizmet verenlere sesleniyor (telefonda "İşletme" seçili kayıt ekranı). "Katılmak ücretsiz"
+  doğru: üyelik ya da aylık ücret yok. Ama "hiçbir ücret yok" ya da "ücretsiz hizmet ver" yazma: Rango tamamlanan
+  randevulardan komisyon alıyor ("İşletmeler için" sayfası da komisyonla çalışıldığını söylüyor; oran şu an %10, sayfada
+  rakam verilmiyor). Komisyon kaldırılırsa
+  metin güçlendirilebilir. 08 App Store görsellerinde de var (`APP-STORE-REHBERI.md`).
+- `sade-ekranlar/01…08.png`: aynı ekranların başlıksız, çerçevesiz hali (aynı boyut, Android durum çubuğu ve alt
+  çubuk dahil).
+- `one-cikan-grafik.png`: öne çıkan grafik, **1024 × 500**: logo, "Semtindeki hizmetler", "Hayat yoğun, randevu
+  kolay", randevu alınabilen beş kategori (Kuaför, Berber, Manikür, Masaj, Kişisel Gelişim) ve "ve daha
+  fazlası", yan yana iki telefon (solda saat seçimi, sağda işletmeler) ve büyütülmüş "İlk müsait" satırı.
+- Kısa açıklama önerisi (isteğe bağlı, sloganla uyumlu; Play'de en çok 80 karakter, bu 75): "Hayat yoğun, randevu
+  kolay: kuaför, berber, manikür, masaj ve daha fazlası." Yeri: Ana mağaza girişi → Uygulama ayrıntıları → Kısa
+  açıklama.
+
+Yüklemek (yeni sürüm gerekmez):
+1. Play Console → Rango → **Büyüme → Mağaza girişi → Ana mağaza girişi** → **Grafikler**.
+2. Öne çıkan grafiği "Öne çıkan grafik" kutusuna, ekran görüntülerini sırayla (01'den 08'e) "Telefon ekran
+   görüntüleri" kutusuna sürükle (en az 2, en çok 8); eskilerini sil → **Kaydet**.
+3. **Kaydet tek başına yetmez:** sol menüde **Yayınlama özeti** (Publishing overview) → "İncelemeye gönderilmeye
+   hazır değişiklikler" altında mağaza girişi değişikliğini gör → **Değişiklikleri incelemeye gönder**. Gönderilmeyen
+   değişiklik incelemeye girmez ve yayına çıkmaz. Onaydan sonra kendiliğinden yayına çıkar (Yönetilen yayınlama
+   açıksa oradan ayrıca **Yayınla** demek gerekir).
+
+**Yeniden üretmek** (uygulama ekranları değişince): görseller `magaza/uret/` altındaki iki adımlı betikle
+üretilir: önce `yakala.cjs android` uygulamanın ham ekranlarını alır (yalnızca bazılarını yenilemek için
+`yakala.cjs android 03,05` gibi), sonra `birlestir-android.cjs` görselleri, sade ekranları ve öne çıkan grafiği
+yazar. Komutlar ve kurulum `magaza/uret/yakala.cjs` dosyasının başında. Ekranların kaydırma yerleri ve
+büyüteçlerin kesim yerleri 20 Aralık 2026 çekimine göre ayarlı (hiçbir yazı bir çubuğun ya da büyütecin
+kenarında ikiye bölünmesin diye); yeni çekimden sonra her görseli, öne çıkan grafik dahil, açıp kontrol et.
 
 ---
+
+## 3f. Yeni sürüm: Google Play – "Mahallende neler var?", Instagram, Android düzeltmeleri (21 Aralık 2026)
+
+`main`'deki son "Android uygulaması" çalıştırmasının `.aab` dosyasını 3d'deki gibi indirip Play Console → **Üretim** → **Yeni sürüm oluştur** ile yükle. Yazı boyutu sınırı, ekran yönü ve gezinme çubuğu rengi yalnızca bu yeni derlemeyle telefona ulaşır.
+
+Sürüm notları (Türkçe, 390 karakter; sınır 500):
+```
+Bu sürümde:
+• Yeni "Mahallende neler var?": Keşfet'te semtinize yakın işletmeler; mesafe, yürüme süresi ve bugünkü boş saatle.
+• "Bugün boş saat", "Şu an açık" ve "Yeni" süzgeçleri.
+• Bizi Instagram'da takip edin: @rangorandevu
+• Klavye açıkken alt çubuklar gizlenir, yazdığınız alan görünür kalır.
+• Keşfet'te alt menünün ekrandan kayması düzeltildi.
+• Hata düzeltmeleri ve iyileştirmeler.
+```
+İngilizce (Play sayfasında İngilizce de varsa, 405 karakter):
+```
+In this version:
+• New "What’s in your neighbourhood?" on Discover: businesses near your area, with distance, walking time and today’s free times.
+• "Free today", "Open now" and "New" filters.
+• Follow us on Instagram: @rangorandevu
+• With the keyboard open, the bottom bars hide so the field you type in stays visible.
+• Fixed the bottom menu sliding off screen on Discover.
+• Bug fixes and improvements.
+```
+Play metinlerinde iPhone, iOS ve App Store geçmez. Bu sürüm çıkınca Play görsellerini de yenile (3e).
 
 ## 4. Simge ve açılış ekranı
 

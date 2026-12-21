@@ -7,16 +7,19 @@
 //   node magaza/uret/birlestir-android.cjs 03       (yalnızca adı 03 ile başlayan ekran görüntüsü ve sade ekran)
 //
 // Playwright gerekir; kurulum ve çalıştırma yakala.cjs'nin başında. Metinler App Store görselleriyle
-// (birlestir-ios.cjs) aynı; tek fark 02: burada işletme kartları, App Store'da "Mahallende neler var?". Slogan ("Hayat yoğun, randevu kolay") bilerek
+// (birlestir-ios.cjs) aynı. Slogan ("Hayat yoğun, randevu kolay") bilerek
 // tek bir sektörün adını anmıyor; 01'in alt yazısı ve öne çıkan grafiğin düğmeleri yalnızca bugün uygulamada
 // gerçekten randevu alınabilen kategorileri sayıyor (örnek işletmeler ve hizmeti olmayan işletmeler sayılmaz;
 // sağlık, spor, eğitim ve evcil hayvanda henüz yok).
 //
 // DİKKAT: büyüteçlerin `crop` (uygulama dp'si, boşluk dahil), `kMax` (en çok büyütme) ve `dy` (dikey kaydırma,
-// poster px'i) değerleri 20 Aralık 2026 çekimine göre elle ayarlandı: büyüteç komşu yazıları ya tamamen örtsün ya
-// hiç kesmesin diye. Öne çıkan grafik 02'nin daha kısa bir `crop`'unu kullanır; o kesit, telefonlarının ve büyütecinin
-// konumu feature() içinde aynı çekime göre ayarlı. Yeni bir çekimden sonra her görseli (öne çıkan grafik dahil) açıp kontrol et,
-// gerekirse yeniden ayarla. `crop` verilmeyen görselde yakala.cjs'nin ölçtüğü kutu kullanılır.
+// poster px'i) değerleri 21 Aralık 2026 çekimine (İzmir / Göztepe) göre ayarlandı: her olası değer yakala.cjs'nin
+// ölçtüğü satırlara karşı denendi ve hiçbir uyarı vermeyen, boşlukları en dengeli olan seçildi. Betik her posterde
+// birlestir-ios.cjs'deki gibi UYARI yazar (büyüteç kenarının telefondaki bir yazıyı kesmesi ya da ona yapışması,
+// kırpıntı kenarının bir yazıyı kesmesi, bir kart kenarının kırpıntının içinde ince bir şerit olarak görünmesi) ve
+// hata koduyla biter; DRY=1 ile görsel çizmeden yalnızca uyarıları yazar. Öne çıkan grafiğin kesiti ve telefonlarının
+// konumu feature() içinde aynı çekime göre ayarlı. Yeni bir çekimden sonra uyarıları gider, her görseli (öne çıkan
+// grafik dahil) açıp kontrol et. `crop` verilmeyen görselde yakala.cjs'nin ölçtüğü kutu kullanılır.
 const { chromium } = require('playwright');
 const { pathToFileURL } = require('url');
 const fs = require('fs');
@@ -35,23 +38,24 @@ const fontUrl = (file) => pathToFileURL(path.join(FONTS, file)).href;
 
 const SHOTS = [
   { name: '01-kesfet', accent: '#be1e5a', bg: '#fce9f0', eyebrow: 'Keşfet', title: 'Hayat yoğun,<br>randevu kolay', sub: 'Kuaförden masaja, manikürden kişisel&nbsp;gelişime: Boş saati gör, randevunu al.',
-    crop: { x: 10, y: 342, w: 340, h: 136 }, kMax: 0.88, dy: 8 },
-  { name: '02-isletmeler', accent: '#2450d6', bg: '#e6edff', eyebrow: 'Yakınındaki işletmeler', title: 'İlk boş saati<br>kartta gör', sub: 'Mesafe, başlangıç fiyatı ve en yakın boş saat bir bakışta.',
-    crop: { x: 24, y: 465, w: 234, h: 37 }, dy: -3 },
+    crop: { x: 12, y: 332, w: 336, h: 156 }, kMax: 0.88, dy: 0 },
+  // The "Mahallende neler var?" list; the callout is its first row (same text as the App Store set).
+  { name: '02-mahallende', accent: '#2450d6', bg: '#e6edff', eyebrow: 'Çevrende', title: 'Hem yakın<br>hem müsait', sub: 'Hangi işletme kaç km ötede,<br>bugün saat kaçta boş: hepsi bir bakışta.',
+    crop: { x: 18, y: 259, w: 324, h: 95 }, dy: -12.5 },
   { name: '03-arama', accent: '#0b7772', bg: '#dcf3ef', eyebrow: 'Ara', title: 'Aradığın hizmeti<br>hemen bul', sub: 'Fiyatları ve ilk müsait saatleri yan yana karşılaştır.',
-    crop: { x: 18, y: 391, w: 324, h: 113 }, dy: -8.5, softShadow: true },
+    crop: { x: 8, y: 387, w: 344, h: 146 }, dy: -24.5, softShadow: true },
   { name: '04-isletme', accent: '#c2410c', bg: '#ffeadb', eyebrow: 'İşletme sayfası', title: 'Gitmeden önce<br>her şeyi bil', sub: 'Adres, yol tarifi, uzmanlar ve ilk müsait saat tek sayfada.',
-    crop: { x: 6, y: 434, w: 348, h: 94 }, kMax: 0.74, dy: -2.5 },
+    crop: { x: 10, y: 434, w: 340, h: 92 }, kMax: 0.74, dy: 0 },
   { name: '05-hizmetler', accent: '#1a7f45', bg: '#e1f4e7', eyebrow: 'Hizmetler', title: 'Fiyatlar<br>baştan belli', sub: 'Her hizmetin süresi, fiyatı ve kaporası net. Sürpriz yok.',
-    crop: { x: 19, y: 140, w: 322, h: 72 }, kMax: 0.9, dy: -2 },
+    crop: { x: 21, y: 173, w: 318, h: 117 }, kMax: 0.8, dy: 0 },
   { name: '06-saat-sec', accent: '#131519', bg: '#f5f5f2', eyebrow: 'Randevu', title: 'Boş saati seç,<br>randevun hazır', sub: 'Yalnızca gerçekten boş olan saatler gösterilir.',
-    crop: { x: 8, y: 313, w: 344, h: 134 }, kMax: 0.72, dy: -4 },
+    crop: { x: 2, y: 310, w: 356, h: 56 }, kMax: 0.9, dy: -3.5 },
   { name: '07-arama-koyu', accent: '#f58db4', bg: '#131519', eyebrow: 'Koyu tema', title: 'Gece de<br>göz yormaz', sub: 'Koyu temayla aynı kolaylık, daha rahat bir görünüm.', dark: true },
   // For service providers (the only one that is not for customers): the business sign-up screen and its three steps.
   // "Katılmak ücretsiz" is true (no membership or monthly fee); do not say providing services is free: Rango takes a
   // commission on completed bookings (see the "İşletmeler için" page).
   { name: '08-isletme-ol', accent: '#8f6a0c', bg: '#faf1d9', eyebrow: 'Hizmet verenler için', title: 'İşinde iyiysen,<br>yerin Rango’da', sub: 'Kuaförden özel ders hocasına, 81 ilde herkes başvurabilir. Katılmak ücretsiz.',
-    crop: { x: 22, y: 405, w: 304, h: 164 }, kMax: 0.8, dy: 1 },
+    crop: { x: 20, y: 403, w: 320, h: 174 }, kMax: 0.8, dy: -7.5 },
 ];
 
 // The phone screen is drawn in dp (360 × 640: 24 dp status bar, 592 dp app capture, 24 dp gesture bar).
@@ -105,6 +109,78 @@ function phone(shot, m, { left, top, s, bezel }) {
     </div>
   </div>`;
 }
+
+// The poster callout's crop (app dp), zoom k (poster px per dp) and box (poster px), as callout() draws it.
+function geometry(shot, m) {
+  if (!m.callout && !shot.crop) return null;
+  const PAD = m.callout && m.callout.h < 40 ? 10 : 8;
+  const c = shot.crop || { x: m.callout.x - PAD, y: m.callout.y - PAD, w: m.callout.w + 2 * PAD, h: m.callout.h + 2 * PAD };
+  const B = 2, EB = shot.extraBottom || 0;
+  const k = Math.min(shot.kMax || 1.25, 316 / c.w);
+  const ow = c.w * k + 2 * B, oh = c.h * k + 2 * B + EB;
+  const centerY = P.PHONE_TOP + P.BEZEL + (STATUS + c.y + c.h / 2) * P.S + (shot.dy || 0);
+  const topY = Math.max(P.PHONE_TOP + 40, Math.min(P.H - 10 - oh, centerY - oh / 2));
+  return { c, k, B, EB, ow, oh, topY };
+}
+
+// What a reader would see as a flaw (as in birlestir-ios.cjs): a callout edge cutting a line of text or a small control
+// on the phone, a line glued to an edge (closer than GLUE poster px), the crop's edge cutting a line, or a card's edge
+// showing as a sliver just inside the crop or glued just outside the callout. Lines and boxes come from yakala.cjs.
+const GLUE = 3;
+function problems(shot, m) {
+  const g = geometry(shot, m);
+  if (!g) return [];
+  if (!m.lines || !m.free) return ['meta.json satır kutularını içermiyor: yakala.cjs android ile yeniden çek'];
+  // What one sees: the header's and bars' own lines, and the page's lines between the header and the bars (the
+  // page scrolls under them, so a line or card wholly behind a bar is not visible).
+  const [eTop, eBottom] = m.edges;
+  const key = (x) => x.join();
+  const page = new Set(m.free.map(key));
+  const lines = m.lines.filter((x) => !page.has(key(x)) || (x[1] >= eTop && x[3] <= eBottom));
+  const boxes = (m.boxes || []).filter((x) => x[1] < eBottom + 1 && x[3] > eTop - 1);
+  const out = [];
+  const fmt = (v) => v.toFixed(1);
+  const S = P.S;
+  const appY = (py) => (py - P.PHONE_TOP - P.BEZEL) / S - STATUS;
+  const top = appY(g.topY), bottom = appY(g.topY + g.oh);
+  for (const [, t, , b] of lines) {
+    if (b <= 0 || t >= APP_H) continue;
+    for (const [e, side] of [[top, 'üst'], [bottom, 'alt']]) {
+      if (t < e && b > e) out.push(`büyütecin ${side} kenarı telefondaki bir satırı kesiyor (satır ${fmt(t)}–${fmt(b)} dp, kenar ${fmt(e)})`);
+    }
+    if (b <= top && (top - b) * S < GLUE) out.push(`telefondaki bir satır büyütecin üst kenarına yapışık (${fmt((top - b) * S)} px)`);
+    if (t >= bottom && (t - bottom) * S < GLUE) out.push(`telefondaki bir satır büyütecin alt kenarına yapışık (${fmt((t - bottom) * S)} px)`);
+  }
+  const { c, k } = g;
+  const r = c.x + c.w, d = c.y + c.h;
+  for (const [l, t, rr, b] of lines) {
+    if (!(l < r && rr > c.x && t < d && b > c.y)) continue;
+    if (t < c.y) out.push(`kırpıntının üst kenarı bir satırı kesiyor (${fmt(t)}–${fmt(b)} dp)`);
+    else if ((t - c.y) * k < GLUE) out.push(`bir satır kırpıntının üst kenarına yapışık (${fmt((t - c.y) * k)} px)`);
+    if (b > d) out.push(`kırpıntının alt kenarı bir satırı kesiyor (${fmt(t)}–${fmt(b)} dp)`);
+    else if ((d - b) * k + g.EB < GLUE) out.push(`bir satır kırpıntının alt kenarına yapışık (${fmt((d - b) * k + g.EB)} px)`);
+    if (l < c.x) out.push(`kırpıntının sol kenarı bir satırı kesiyor (x ${fmt(l)}–${fmt(rr)} dp)`);
+    else if ((l - c.x) * k < GLUE) out.push(`bir satır kırpıntının sol kenarına yapışık (${fmt((l - c.x) * k)} px)`);
+    if (rr > r) out.push(`kırpıntının sağ kenarı bir satırı kesiyor (x ${fmt(l)}–${fmt(rr)} dp)`);
+    else if ((r - rr) * k < GLUE) out.push(`bir satır kırpıntının sağ kenarına yapışık (${fmt((r - rr) * k)} px)`);
+  }
+  for (const [l, t, rr, b] of boxes) {
+    const xs = l < r && rr > c.x, ys = t < d && b > c.y;
+    if (xs) for (const y of [t, b]) {
+      if (y > c.y && y < d && Math.min(y - c.y, d - y) * k < GLUE) out.push(`bir kartın kenarı kırpıntının ${y - c.y < d - y ? 'üst' : 'alt'} kenarına yapışık (${fmt(Math.min(y - c.y, d - y) * k)} px)`);
+    }
+    if (ys) for (const x of [l, rr]) {
+      if (x > c.x && x < r && Math.min(x - c.x, r - x) * k < GLUE) out.push(`bir kartın kenarı kırpıntının ${x - c.x < r - x ? 'sol' : 'sağ'} kenarına yapışık (${fmt(Math.min(x - c.x, r - x) * k)} px)`);
+    }
+    if (t >= bottom && (t - bottom) * S < GLUE && b < APP_H) out.push(`telefondaki bir kartın üst kenarı büyütecin alt kenarına yapışık (${fmt((t - bottom) * S)} px)`);
+    if (b <= top && (top - b) * S < GLUE && t > 0) out.push(`telefondaki bir kartın alt kenarı büyütecin üst kenarına yapışık (${fmt((top - b) * S)} px)`);
+  }
+  return [...new Set(out)];
+}
+const summary = (shot, m) => {
+  const g = geometry(shot, m);
+  return g ? `k ${g.k.toFixed(3)}, büyüteç ${g.ow.toFixed(0)}×${g.oh.toFixed(0)} px, telefon dp ${((g.topY - P.PHONE_TOP - P.BEZEL) / P.S - STATUS).toFixed(1)}–${((g.topY + g.oh - P.PHONE_TOP - P.BEZEL) / P.S - STATUS).toFixed(1)}` : 'büyüteç yok';
+};
 
 /** The enlarged copy of one element, placed over the phone where that element is. */
 // `width` and `top` (canvas px) place it exactly instead (the feature graphic).
@@ -162,26 +238,27 @@ function plain(shot) {
 }
 
 // Feature graphic: 512 × 250 CSS px at DPR 2 → 1024 × 500. Title on the left; on the right the time picker on the
-// back phone and the business list on the front one, with the business card's first free time enlarged.
+// back phone and "Mahallende neler var?" on the front one, with its first row (distance, today's free time) enlarged.
 const FEATURE = { accent: '#be1e5a', bg: '#fce9f0', eyebrow: 'Semtindeki hizmetler', title: 'Hayat yoğun,<br>randevu kolay' };
 const CHIPS = ['Kuaför', 'Berber', 'Manikür', 'Masaj', 'Kişisel Gelişim'];   // only categories bookable in the app today
 function feature() {
   const back = SHOTS.find((x) => x.name === '06-saat-sec');
-  const front = SHOTS.find((x) => x.name === '02-isletmeler');
+  const front = SHOTS.find((x) => x.name === '02-mahallende');
   const s = 0.29, bezel = 5, phoneW = DEV_W * s + 2 * bezel;
   // Side by side: the front phone covers only the back phone's right bezel, so no phone edge crosses any content.
   const frontLeft = 512 - 24 - phoneW;
-  const backPos = { left: frontLeft - phoneW + bezel, top: 107.5, s, bezel };
-  // The enlarged "İlk müsait" row spans both phones. Its crop is shorter than poster 02's (the text is dp 476.5-489)
-  // so that both of its edges land on blank rows of both phones. App dp, measured on the 20 Dec capture:
-  //   back phone:  top 60.5, 3 px under the "Giriş yap" pill (ends 51.5); its border hides the header line (64).
-  //                Bottom ~188, between the step bar (ends 171) and the dates (start 203).
-  //   front phone: top 392, under the cards' location line (ends 378.75); bottom ~519, which hides the card's
-  //                bottom edge (510) and stays clear of the tab bar (531). This also covers the original row.
-  // The canvas ends at back dp 450, between the 15:00 row (ends 439) and the "AKŞAM" heading (462).
-  const crop = { x: 24, y: 465.5, w: 234, h: 35 };
-  const cTop = backPos.top + bezel + (STATUS + 60.5) * s;
-  const frontPos = { left: frontLeft, top: cTop - bezel - (STATUS + 392) * s, s, bezel };
+  const backLeft = frontLeft - phoneW + bezel;
+  // The enlarged row spans both phones (its crop is the row card with its padding). Both phones are whole on the
+  // canvas. Where its top edge falls, in app dp (21 Dec 2026 capture, found by searching every position against the
+  // lines yakala.cjs measured, at least 4 dp clear of any line):
+  //   front phone: dp 192, between the section's intro text and the filter chips; its bottom edge (~444) falls
+  //                between the second and third rows, and the box hides the original row.
+  //   back phone:  dp 120, between the step bar and the dates; its bottom edge (~372) falls between the
+  //                afternoon times and the "AKŞAM" heading.
+  const crop = { x: 16, y: 255, w: 328, h: 103 };
+  const cTop = 91.5;
+  const frontPos = { left: frontLeft, top: cTop - bezel - (STATUS + 192) * s, s, bezel };
+  const backPos = { left: backLeft, top: cTop - bezel - (STATUS + 120) * s, s, bezel };
   const chip = (t) => `<span style="display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 9px;border-radius:10px;background:#fff;font-size:8.5px;font-weight:600;color:#131519;box-shadow:0 1px 2px rgba(15,20,30,.06)"><i style="width:4.5px;height:4.5px;border-radius:50%;background:${FEATURE.accent}"></i>${t}</span>`;
   return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><style>${fontFaces}
   html,body{width:512px;height:250px}
@@ -226,6 +303,11 @@ async function render(page, file, html, out, size) {
   const browser = await chromium.launch();
   const p3 = await browser.newPage({ deviceScaleFactor: 3 });
   for (const shot of shots) {
+    const warn = problems(shot, meta[shot.name]);
+    console.log(shot.name + ':', summary(shot, meta[shot.name]));
+    for (const w of warn) console.log('  UYARI', w);
+    if (warn.length) process.exitCode = 1;
+    if (process.env.DRY) continue;   // DRY=1: only the warnings, no images
     await render(p3, path.join(DIR, `_${shot.name}.html`), poster(shot), path.join(OUT, 'ekran-goruntuleri', `${shot.name}.png`), { width: P.W, height: P.H });
     await render(p3, path.join(DIR, `_sade-${shot.name}.html`), plain(shot), path.join(OUT, 'sade-ekranlar', `${shot.name}.png`), { width: DEV_W, height: DEV_H });
   }

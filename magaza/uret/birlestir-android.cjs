@@ -7,7 +7,7 @@
 //   node magaza/uret/birlestir-android.cjs 03       (yalnızca adı 03 ile başlayan ekran görüntüsü ve sade ekran)
 //
 // Playwright gerekir; kurulum ve çalıştırma yakala.cjs'nin başında. Metinler App Store görselleriyle
-// (birlestir-ios.cjs) aynı; 08 (hizmet verenlere) yalnızca Play'de. Slogan ("Hayat yoğun, randevu kolay") bilerek
+// (birlestir-ios.cjs) aynı; tek fark 02: burada işletme kartları, App Store'da "Mahallende neler var?". Slogan ("Hayat yoğun, randevu kolay") bilerek
 // tek bir sektörün adını anmıyor; 01'in alt yazısı ve öne çıkan grafiğin düğmeleri yalnızca bugün uygulamada
 // gerçekten randevu alınabilen kategorileri sayıyor (örnek işletmeler ve hizmeti olmayan işletmeler sayılmaz;
 // sağlık, spor, eğitim ve evcil hayvanda henüz yok).

@@ -173,7 +173,11 @@ Bundan sonra her sürümü elle yüklemek istemezsen 3b'deki hizmet hesabını k
 
 `magaza/android/` klasöründe yeni temanın mağaza görselleri var. Hepsi uygulamanın kendisinden, Android
 görünümünde ve canlı verilerle (İzmir, Alsancak) alındı; çizim ya da yapay zekâ görseli yok. Metinler App Store
-görselleriyle aynı (08 yalnızca Play'de).
+görselleriyle aynı, tek fark 02: App Store'da "Mahallende neler var?" ekranı ("Hem yakın hem müsait"), burada
+işletme kartları. Bu görseller "Mahallende neler var?" sürümünden önceki arayüzü gösteriyor (kartlarda saat
+düğmeleri yok, hizmet listesi eski düzende). O sürüm Play'e çıkınca görselleri de yenile: `yakala.cjs` artık
+Göztepe'den çekiyor ve kesilen yazıları kendisi bildiriyor; Android'in kaydırma payları ile büyüteçleri yeni
+arayüze göre yeniden ayarlanmalı (App Store görsellerinde yapıldığı gibi, `APP-STORE-REHBERI.md`).
 
 - `ekran-goruntuleri/01…08.png`: Play'e yüklenecek görseller, **1080 × 1920** (9:16; Play'in öne çıkarma için
   istediği boyut). Her birinde kısa bir başlık ve açıklama, telefon çerçevesinde uygulama ekranı ve önemli yerin
@@ -204,7 +208,7 @@ görselleriyle aynı (08 yalnızca Play'de).
   doğru: üyelik ya da aylık ücret yok. Ama "hiçbir ücret yok" ya da "ücretsiz hizmet ver" yazma: Rango tamamlanan
   randevulardan komisyon alıyor ("İşletmeler için" sayfası da komisyonla çalışıldığını söylüyor; oran şu an %10, sayfada
   rakam verilmiyor). Komisyon kaldırılırsa
-  metin güçlendirilebilir. 08 şimdilik yalnızca Play'de; App Store'a bir sonraki sürümle eklenebilir.
+  metin güçlendirilebilir. 08 App Store görsellerinde de var (`APP-STORE-REHBERI.md`).
 - `sade-ekranlar/01…08.png`: aynı ekranların başlıksız, çerçevesiz hali (aynı boyut, Android durum çubuğu ve alt
   çubuk dahil).
 - `one-cikan-grafik.png`: öne çıkan grafik, **1024 × 500**: logo, "Semtindeki hizmetler", "Hayat yoğun, randevu

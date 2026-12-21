@@ -302,24 +302,27 @@ kuaför,berber,randevu,güzellik,manikür,pedikür,cilt bakımı,spa,masaj,salon
 
 ### Ekran görüntüleri
 
-`magaza/ios/ekran-goruntuleri/` klasöründe yeni temada 7 hazır görsel var (20 Aralık 2026). Hepsi **1320 × 2868** (6,9" iPhone), PNG, saydamlık yok.
-Google Play görsellerinin (`magaza/android/ekran-goruntuleri/`) iPhone'a uyarlanmış hali: üstte başlık, ortada iPhone çerçevesinde uygulamanın gerçek iOS görünümü
-(İzmir / Alsancak, canlı veriler), 01–06'da bir öğe büyütülüp öne çıkarılmış. Apple başka platformun cihaz görselini kabul etmediği için Android çerçeveli Play görselleri burada kullanılmaz.
+`magaza/ios/ekran-goruntuleri/` klasöründe 8 hazır görsel var (21 Aralık 2026). Hepsi **1320 × 2868** (6,9" iPhone), PNG, saydamlık yok.
+Üstte başlık, ortada iPhone çerçevesinde uygulamanın gerçek iOS görünümü (İzmir / Göztepe, canlı veriler), 01–06 ve 08'de bir öğe büyütülüp öne çıkarılmış.
+Ekranlar `main`'deki güncel arayüzden alındı: "Mahallende neler var?" bölümü, ilk boş saatleri gösteren kartlar ve yeni hizmet listesi. Bu yüzden görseller bu arayüzü taşıyan sürümle (mobil arayüz düzeltmeleri, "Mahallende neler var?" ve Instagram, `YAYINLAMA-REHBERI.md`) yüklenir; yayındaki 1.1.0'da bu bölüm yok, görselleri de zaten kilitli.
+Metinler Google Play görselleriyle (`magaza/android/ekran-goruntuleri/`) aynı, tek fark 02: burada "Mahallende neler var?" ekranı, Play'de işletme kartları ("İlk boş saati kartta gör"; ikisi de yakındaki işletmeleri ve ilk boş saati anlatıyor, App Store'da yeni bölüm öne alındı). Apple başka platformun cihaz görselini kabul etmediği için Android çerçeveli Play görselleri burada kullanılmaz.
+Konum Göztepe, çünkü "Mahallende neler var?" seçili semtin 5 km'sine kadar bakar: çekim günü Göztepe'nin çevresinde 5 işletme vardı, Alsancak'ın yalnızca 1. 02'nin başlığı ("Hem yakın hem müsait") bu yüzden "yürüme mesafesi" demiyor: 2 km'de üçten az işletme olduğunda bölüm 5 km'ye genişliyor.
 01'in sloganı ("Hayat yoğun, randevu kolay") bilerek tek bir sektörün adını anmaz; alt yazısı ("Kuaförden masaja, manikürden kişisel gelişime") yalnızca bugün uygulamada randevu alınabilen kategorileri sayar. Sağlık, spor, eğitim ve evcil hayvanda henüz randevu alınabilecek işletme yok (uygulama sağlık, spor ve evcil hayvanı "yakında" gösteriyor; eğitimde eğitmen kaydı açık); bunları mağaza görsellerinde "var" diye gösterme: mağaza metni uygulamada olmayan bir şeyi vaat ederse Apple 2.3 maddesinden reddeder.
-Yayındaki 1.1.0 sürümünde 01'in eski hali ("Güzellik randevun tek uygulamada") duruyor; klasördeki yeni 01 bir sonraki sürümle yüklenir.
+08 hizmet verenlere seslenir: "Katılmak ücretsiz" doğru (üyelik ya da aylık ücret yok), ama "hizmet vermek ücretsiz" deme: tamamlanan randevulardan komisyon alınıyor.
 
-| Sıra | Dosya | Başlık |
-|---|---|---|
-| 1 | `01-kesfet.png` | Hayat yoğun, randevu kolay |
-| 2 | `02-isletmeler.png` | İlk boş saati kartta gör |
-| 3 | `03-arama.png` | Aradığın hizmeti hemen bul |
-| 4 | `04-isletme.png` | Gitmeden önce her şeyi bil |
-| 5 | `05-hizmetler.png` | Fiyatlar baştan belli |
-| 6 | `06-saat-sec.png` | Boş saati seç, randevun hazır |
-| 7 | `07-arama-koyu.png` | Gece de göz yormaz |
+| Sıra | Dosya | Üst yazı | Başlık | Büyütülen yer |
+|---|---|---|---|---|
+| 1 | `01-kesfet.png` | Keşfet | Hayat yoğun, randevu kolay | kategori düğmeleri |
+| 2 | `02-mahallende.png` | Çevrende | Hem yakın hem müsait | "Mahallende neler var?" listesinin ilk satırı (uzaklık, bugünkü ilk boş saat) |
+| 3 | `03-arama.png` | Ara | Aradığın hizmeti hemen bul | "Saç kesimi" aramasında işletme kartı |
+| 4 | `04-isletme.png` | İşletme sayfası | Gitmeden önce her şeyi bil | ilk müsait saat satırı |
+| 5 | `05-hizmetler.png` | Hizmetler | Fiyatlar baştan belli | süre, fiyat ve kapora |
+| 6 | `06-saat-sec.png` | Randevu | Boş saati seç, randevun hazır | boş saatler |
+| 7 | `07-arama-koyu.png` | Koyu tema | Gece de göz yormaz | (büyüteç yok) |
+| 8 | `08-isletme-ol.png` | Hizmet verenler için | İşinde iyiysen, yerin Rango’da | işletme kaydının üç adımı |
 
-**Yükleme:** App Store Connect → Apps → Rango → sol menüde iOS sürümü → **Previews and Screenshots** → **iPhone 6.9" Display**.
-Eski görsellerin her birinin üstüne gelip çarpıya bas, sonra yeni 7 görseli tabloda yazan sırayla kutuya sürükle (sırayı sürükleyerek değiştirebilirsin).
+**Yükleme:** Görseller yalnızca düzenlenebilir bir sürümde değişir. Yeni sürümü aç: App Store Connect → Apps → Rango → sol menüde **iOS App** yanındaki **+** → sürüm numarası (ör. 1.2.0). Apple önceki sürümün görsellerini yeni sürüme kopyalar.
+Yeni sürümün sayfasında **Previews and Screenshots** → **iPhone 6.9" Display**: eski görsellerin her birinin üstüne gelip çarpıya bas, sonra yeni 8 görseli tabloda yazan sırayla kutuya sürükle (sırayı sürükleyerek değiştirebilirsin). Aynı sayfada derlemeyi seç (7. adım), **Add for Review** → **Submit to App Review**.
 Daha küçük iPhone ekranları için Apple 6,9" görsellerini kendisi küçültür. iPad görseli gerekmez; uygulama yalnızca iPhone için.
 
 **Sürüm incelemedeyse ("Waiting for Review" / "In Review"):** görseller yalnızca sürüm düzenlenebilir durumdayken değişir, yani kutu kilitlidir.
@@ -327,7 +330,7 @@ Daha küçük iPhone ekranları için Apple 6,9" görsellerini kendisi küçült
 (Account Holder, Admin ya da App Manager rolü gerekir). Sürüm yeniden düzenlenebilir olur: görselleri değiştir → **Add for Review** → **Submit to App Review**.
 Derleme aynı kalır, inceleme sırası baştan başlar (genelde 1 gün içinde sonuçlanır). Onaylanmış bir sürümün görselleri değiştirilemez; o zaman bir sonraki sürümle yüklenir.
 
-**Yeniden üretmek:** `magaza/uret/` içindeki betikler görselleri yeniden üretir: önce `yakala.cjs ios` uygulamadan ham ekranları alır, sonra `birlestir-ios.cjs` çerçeve ve başlıkları ekler (kurulum ve komutlar `yakala.cjs`'nin başında). Büyüteçlerin kırpma değerleri 20 Aralık çekimine göre elle ayarlandı; yeni çekimden sonra her görseli açıp kontrol et (ayrıntı `birlestir-ios.cjs`'nin başında).
+**Yeniden üretmek:** `magaza/uret/` içindeki betikler görselleri yeniden üretir: önce `yakala.cjs ios` uygulamadan ham ekranları alır, sonra `birlestir-ios.cjs` çerçeve ve başlıkları ekler (kurulum ve komutlar `yakala.cjs`'nin başında). Kaydırma payları ve büyüteçlerin kırpma değerleri 21 Aralık çekimine göre elle ayarlandı. İki betik de kusurları kendisi yazar: `yakala.cjs` başlığın ya da alttaki çubukların kestiği yazıları `KESİLEN`, `birlestir-ios.cjs` büyüteç kenarının kestiği ya da kenara yapışan yazıları `UYARI` diye. Yeni çekimden sonra bunları gider, her görseli açıp büyüteçlerin doğru öğeyi gösterdiğini de kontrol et (ayrıntı `birlestir-ios.cjs`'nin başında).
 
 ### App Privacy (Uygulama Gizliliği) cevapları
 

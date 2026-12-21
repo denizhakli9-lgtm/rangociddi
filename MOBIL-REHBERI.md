@@ -264,7 +264,9 @@ Play metinlerinde iPhone, iOS ve App Store geçmez. Bu sürüm çıkınca Play g
 
 ## 4. Simge ve açılış ekranı
 
-Android'de bu adım `scripts/android-prepare.mjs` ile kendiliğinden yapılır. `assets/` klasöründe sitedeki logodan üretilmiş 1024×1024 `icon.png`, 2732×2732 `splash.png` (açık zemin `#f8f7f3`) ve `splash-dark.png` (koyu tema) var. Değiştirmek için bu dosyaları aynı boyutta yenileriyle değiştir.
+Android'de bu adım `scripts/android-prepare.mjs` ile kendiliğinden yapılır. `assets/` klasöründe 1024×1024 `icon.png`, 2732×2732 `splash.png` (açık zemin `#f8f7f3`) ve `splash-dark.png` (koyu tema) var. Değiştirmek için bu dosyaları aynı boyutta yenileriyle değiştir.
+
+Simge, Google Play'deki mağaza simgesiyle aynıdır: koyu zemin (`#131519`), beyaz "R" ve altında sektör renklerinde beş nokta (pembe `#F58DB4`, turkuaz `#5FCFC9`, turuncu `#F9A56F`, mavi `#92B1FF`, yeşil `#7FD69D`). Vektör kaynağı `magaza/uygulama-simgesi.svg`; Play'deki 512 × 512 simgeden ölçülerek çizildi (21 Aralık 2026). `icon.png` saydamlık içermez (App Store şartı). Android'in uyarlanabilir simgesinde tüm simge görünür alana sığdırılır, yuvarlak ve köşeli maskelerde noktalar kesilmez.
 iOS'ta da aynı dosyalardan `scripts/ios-prepare.mjs` üretir (`npm run ios`).
 
 ---

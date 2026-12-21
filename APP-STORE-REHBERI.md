@@ -305,11 +305,12 @@ kuaför,berber,randevu,güzellik,manikür,pedikür,cilt bakımı,spa,masaj,salon
 `magaza/ios/ekran-goruntuleri/` klasöründe yeni temada 7 hazır görsel var (20 Aralık 2026). Hepsi **1320 × 2868** (6,9" iPhone), PNG, saydamlık yok.
 Google Play görsellerinin (`magaza/android/ekran-goruntuleri/`) iPhone'a uyarlanmış hali: üstte başlık, ortada iPhone çerçevesinde uygulamanın gerçek iOS görünümü
 (İzmir / Alsancak, canlı veriler), 01–06'da bir öğe büyütülüp öne çıkarılmış. Apple başka platformun cihaz görselini kabul etmediği için Android çerçeveli Play görselleri burada kullanılmaz.
-01'in metni bilerek yalnızca güzellik hizmetlerinden söz eder: eğitim sektöründe henüz randevu alınabilecek işletme yok, sağlık/spor/evcil hayvan "yakında". Bu değişince (ilk eğitmen ya da yeni sektör) metni güncelle; mağaza metni uygulamada olmayan bir şeyi vaat ederse Apple 2.3 maddesinden reddeder.
+01'in sloganı ("Hayat yoğun, randevu kolay") bilerek tek bir sektörün adını anmaz; alt yazısı ("Kuaförden masaja, manikürden kişisel gelişime") yalnızca bugün uygulamada randevu alınabilen kategorileri sayar. Sağlık, spor, eğitim ve evcil hayvanda henüz randevu alınabilecek işletme yok (uygulama sağlık, spor ve evcil hayvanı "yakında" gösteriyor; eğitimde eğitmen kaydı açık); bunları mağaza görsellerinde "var" diye gösterme: mağaza metni uygulamada olmayan bir şeyi vaat ederse Apple 2.3 maddesinden reddeder.
+Yayındaki 1.1.0 sürümünde 01'in eski hali ("Güzellik randevun tek uygulamada") duruyor; klasördeki yeni 01 bir sonraki sürümle yüklenir.
 
 | Sıra | Dosya | Başlık |
 |---|---|---|
-| 1 | `01-kesfet.png` | Güzellik randevun tek uygulamada |
+| 1 | `01-kesfet.png` | Hayat yoğun, randevu kolay |
 | 2 | `02-isletmeler.png` | İlk boş saati kartta gör |
 | 3 | `03-arama.png` | Aradığın hizmeti hemen bul |
 | 4 | `04-isletme.png` | Gitmeden önce her şeyi bil |
@@ -326,7 +327,7 @@ Daha küçük iPhone ekranları için Apple 6,9" görsellerini kendisi küçült
 (Account Holder, Admin ya da App Manager rolü gerekir). Sürüm yeniden düzenlenebilir olur: görselleri değiştir → **Add for Review** → **Submit to App Review**.
 Derleme aynı kalır, inceleme sırası baştan başlar (genelde 1 gün içinde sonuçlanır). Onaylanmış bir sürümün görselleri değiştirilemez; o zaman bir sonraki sürümle yüklenir.
 
-**Yeniden üretmek:** `magaza/ios/uret/` içindeki iki betik görselleri yeniden üretir: önce `yakala.cjs` uygulamadan ham ekranları alır, sonra `birlestir.cjs` çerçeve ve başlıkları ekler (kurulum ve komutlar `yakala.cjs`'nin başında). Büyüteçlerin kırpma değerleri 20 Aralık çekimine göre elle ayarlandı; yeni çekimden sonra her görseli açıp kontrol et (ayrıntı `birlestir.cjs`'nin başında).
+**Yeniden üretmek:** `magaza/uret/` içindeki betikler görselleri yeniden üretir: önce `yakala.cjs ios` uygulamadan ham ekranları alır, sonra `birlestir-ios.cjs` çerçeve ve başlıkları ekler (kurulum ve komutlar `yakala.cjs`'nin başında). Büyüteçlerin kırpma değerleri 20 Aralık çekimine göre elle ayarlandı; yeni çekimden sonra her görseli açıp kontrol et (ayrıntı `birlestir-ios.cjs`'nin başında).
 
 ### App Privacy (Uygulama Gizliliği) cevapları
 

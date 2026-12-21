@@ -35,7 +35,7 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 1. **Site:** `main`'e birleştirme (Hostinger yayınlar). Veritabanı ve Supabase fonksiyonu değişikliği yoktur.
 2. **Android:** Yeni sürüm (AAB) gerekir. Yazı boyutu sınırı, ekran yönü ve gezinme çubuğu rengi `scripts/android-prepare.mjs`'in derlemede ürettiği `MainActivity.java` ile, durum çubuğu ayarı `capacitor.config.ts` ile gelir; bunlar yalnızca yeni derlemeyle telefona ulaşır. Sürüm kodunu artırıp `MOBIL-REHBERI.md` 3b/3d'deki gibi derleyin.
-3. **iOS:** Yeni sürüm gerekir (`ios/` klasöründe değişiklik yok, değişikliklerin hepsi web kodunda). Mac'te `npm run ios`, sonra Xcode'da Product → Archive (`IOS_BUILD_NUMBER`'ı artırın, `APP-STORE-REHBERI.md` 7. adım). Yeni sürümün App Store sayfasında ekran görüntülerini de değiştirin: `magaza/ios/ekran-goruntuleri/` içindeki 8 görsel bu sürümün arayüzünden alındı ("Mahallende neler var?" dahil; `APP-STORE-REHBERI.md` → Ekran görüntüleri).
+3. **iOS:** Yeni sürüm gerekir (`ios/` klasöründe değişiklik yok, değişikliklerin hepsi web kodunda). Yenilikler metni ve inceleme notu: `APP-STORE-REHBERI.md` → "Yeni sürüm: Mahallende neler var?…" bölümü; Play sürüm notları: `MOBIL-REHBERI.md` 3f. Mac'te `npm run ios`, sonra Xcode'da Product → Archive (`IOS_BUILD_NUMBER`'ı artırın, `APP-STORE-REHBERI.md` 7. adım). Yeni sürümün App Store sayfasında ekran görüntülerini de değiştirin: `magaza/ios/ekran-goruntuleri/` içindeki 8 görsel bu sürümün arayüzünden alındı ("Mahallende neler var?" dahil; `APP-STORE-REHBERI.md` → Ekran görüntüleri).
 
 Uygulamalar mağaza sürümü çıkana kadar eski görünümle çalışır; Instagram satırı ve "Mahallende neler var?" sitede birleştirmeyle hemen görünür.
 

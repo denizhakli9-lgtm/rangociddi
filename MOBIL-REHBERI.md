@@ -236,6 +236,32 @@ kenarında ikiye bölünmesin diye); yeni çekimden sonra her görseli, öne ç�
 
 ---
 
+## 3f. Yeni sürüm: Google Play – "Mahallende neler var?", Instagram, Android düzeltmeleri (21 Aralık 2026)
+
+`main`'deki son "Android uygulaması" çalıştırmasının `.aab` dosyasını 3d'deki gibi indirip Play Console → **Üretim** → **Yeni sürüm oluştur** ile yükle. Yazı boyutu sınırı, ekran yönü ve gezinme çubuğu rengi yalnızca bu yeni derlemeyle telefona ulaşır.
+
+Sürüm notları (Türkçe, 390 karakter; sınır 500):
+```
+Bu sürümde:
+• Yeni "Mahallende neler var?": Keşfet'te semtinize yakın işletmeler; mesafe, yürüme süresi ve bugünkü boş saatle.
+• "Bugün boş saat", "Şu an açık" ve "Yeni" süzgeçleri.
+• Bizi Instagram'da takip edin: @rangorandevu
+• Klavye açıkken alt çubuklar gizlenir, yazdığınız alan görünür kalır.
+• Keşfet'te alt menünün ekrandan kayması düzeltildi.
+• Hata düzeltmeleri ve iyileştirmeler.
+```
+İngilizce (Play sayfasında İngilizce de varsa, 405 karakter):
+```
+In this version:
+• New "What’s in your neighbourhood?" on Discover: businesses near your area, with distance, walking time and today’s free times.
+• "Free today", "Open now" and "New" filters.
+• Follow us on Instagram: @rangorandevu
+• With the keyboard open, the bottom bars hide so the field you type in stays visible.
+• Fixed the bottom menu sliding off screen on Discover.
+• Bug fixes and improvements.
+```
+Play metinlerinde iPhone, iOS ve App Store geçmez. Bu sürüm çıkınca Play görsellerini de yenile (3e).
+
 ## 4. Simge ve açılış ekranı
 
 Android'de bu adım `scripts/android-prepare.mjs` ile kendiliğinden yapılır. `assets/` klasöründe sitedeki logodan üretilmiş 1024×1024 `icon.png`, 2732×2732 `splash.png` (açık zemin `#f8f7f3`) ve `splash-dark.png` (koyu tema) var. Değiştirmek için bu dosyaları aynı boyutta yenileriyle değiştir.

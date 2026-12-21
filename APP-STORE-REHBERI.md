@@ -13,6 +13,60 @@ Apple incelemesi genelde 1–2 gün.
 
 ---
 
+## Yeni sürüm: "Mahallende neler var?", Instagram ve mobil düzeltmeler (21 Aralık 2026)
+
+Yeni yerel eklenti yok, veritabanı değişikliği yok; değişikliklerin hepsi uygulamanın içindeki sitede. Mağazadaki kullanıcıların görmesi için **yeni derleme** gerekir. Ayrıntılar: `YAYINLAMA-REHBERI.md` → "Mobil arayüz düzeltmeleri…".
+
+**Mac'te:**
+```bash
+git pull && npm ci
+```
+```bash
+VITE_GOOGLE_IOS_CLIENT_ID=<Google iOS istemci kimliği> IOS_VERSION=1.2.0 IOS_BUILD_NUMBER=<öncekinden büyük> npm run ios
+```
+- Sonra Adım 7 (Arşivle ve yükle) ve Adım 8 (TestFlight'ta dene). Telefonda özellikle dene:
+  - Keşfet → üstteki konum → "Göztepe" ara ve seç → aşağıda "Mahallende neler var?" ve süzgeçler.
+  - Profil → "Instagram'da takip edin" → Instagram açılıyor.
+  - İşletme panelinde "Hizmet ekle" → "Açıklama" alanına dokun: pencere başlığı ve Kaydet ekranda kalmalı.
+- App Store Connect → iOS App'in yanındaki **+** → `1.2.0` → derlemeyi seç.
+- **Ekran görüntüleri:** eski görselleri sil, `magaza/ios/ekran-goruntuleri/` içindeki 8 görseli sırayla yükle (aşağıda "Ekran görüntüleri").
+
+**Bu sürümdeki yenilikler (What's New) – Türkçe:**
+```
+Bu sürümde:
+• Yeni "Mahallende neler var?" bölümü: Keşfet'te semtinize yakın işletmeler; mesafe, yürüme süresi ve bugünkü ilk boş saatle birlikte.
+• "Bugün boş saat", "Şu an açık" ve "Yeni" süzgeçleri; "Tümünü gör" aramayı mesafeye göre sıralı açar.
+• "Konumumu kullan" en yakın semtinizi bulur; tam konumunuz saklanmaz.
+• Bizi Instagram'da takip edin: @rangorandevu (Profil sayfasında).
+• Klavye açıkken pencereler, şehir seçimi ve sohbet ekranda kalır; Kaydet ve Gönder düğmeleri görünür.
+• Hata düzeltmeleri ve iyileştirmeler.
+```
+**İngilizce (mağaza sayfasında İngilizce de varsa):**
+```
+In this version:
+• New "What’s in your neighbourhood?" section on Discover: businesses near your area, with distance, walking time and today’s first free time.
+• "Free today", "Open now" and "New" filters; "See all" opens search sorted by distance.
+• "Use my location" finds your nearest area; your exact location is never stored.
+• Follow us on Instagram: @rangorandevu (on your Profile page).
+• With the keyboard open, sheets, the city picker and chat stay on screen, with Save and Send visible.
+• Bug fixes and improvements.
+```
+Metinlerde Android ve Google Play geçmez (Apple başka platform adını kabul etmez). Mesafeler 5 km'ye kadar çıkabildiği için "yürüme mesafesi" denmiyor, satırda görünen yürüme süresi söyleniyor.
+
+**İnceleme notlarına (Notes) ekle** (eski metnin başına; eski "New in this version" bloğunu bununla değiştir):
+```
+New in this version:
+- "What's in your neighbourhood?" ("Mahallende neler var?") on the Discover (Keşfet) tab: businesses near the chosen area, with distance, walking time, today's first free time and filters.
+- Instagram: Profile tab -> "Follow us on Instagram" ("Instagram'da takip edin"), opens @rangorandevu.
+
+All businesses are in İzmir for now. To see the new section: on first launch the app asks for your city. Type "Göztepe" in the search field and choose "Göztepe" (İzmir province). You can change it later from the location link at the top of Discover. Then scroll down on Discover to "What's in your neighbourhood?".
+"Use my location" only works inside Türkiye, so please pick Göztepe from the list instead.
+To find the demo salon, search for "Rango Demo" in the "Ara" (Search) tab (test salons are hidden from the lists).
+```
+**Neden:** inceleyici Türkiye dışında. "Konumumu kullan" Türkiye dışında şehir bulamaz; yalnızca şehir seçerse bölüm işletme yerine konum kartı gösterir. Göztepe'de 5 km içinde 5 işletme var.
+
+---
+
 ## Yeni sürüm: aranan hizmetin fiyatı, ilk boş saat, tarih/saat araması, paket önerisi (14 Aralık 2026)
 
 Yeni yerel eklenti yok; değişiklikler uygulamanın içindeki sitede. Yine de mağazadaki kullanıcıların görmesi için **yeni derleme** gerekir.

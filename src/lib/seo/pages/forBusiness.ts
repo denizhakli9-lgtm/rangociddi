@@ -35,8 +35,8 @@ export function forBusinessPage(lang: SeoLang): PageModel {
       title: pick(lang, 'Salonunuz için online randevu programı', 'Online booking for your salon'),
       lead: pick(
         lang,
-        'Rango; kuaför, berber ve güzellik işletmeleri için bir online randevu programıdır: müşterileriniz hizmeti, uzmanı ve saati kendileri seçer; siz takviminizi, hizmetlerinizi, ekibinizi ve kazancınızı tek panelden yönetirsiniz. Türkiye’nin 81 ilindeki işletmeler Rango’ya katılabilir.',
-        'Rango is an online booking system for hair, barber and beauty businesses: customers pick the service, the specialist and the time themselves, and you manage your calendar, services, team and earnings from one panel. Businesses in all 81 provinces of Türkiye can join Rango.',
+        'Rango; kuaför, berber ve güzellik işletmeleri, kendi adına çalışan uzmanlar ve özel ders veren eğitmenler için bir online randevu programıdır: müşterileriniz ya da öğrencileriniz hizmeti, uzmanı ve saati kendileri seçer; siz takviminizi, hizmetlerinizi, varsa ekibinizi ve kazancınızı tek panelden yönetirsiniz. Türkiye’nin 81 ilinden başvurabilirsiniz. Katılmak ücretsizdir; Rango komisyon modeliyle çalışır.',
+        'Rango is an online booking system for hair, barber and beauty businesses, independent professionals and private tutors: your customers or students pick the service, the specialist and the time themselves, and you manage your calendar, services, team if you have one, and earnings from one panel. You can apply from any of Türkiye’s 81 provinces. Joining is free; Rango works on commission.',
       ),
       actions: [signup, whatsapp],
     },
@@ -161,11 +161,13 @@ export function forBusinessPage(lang: SeoLang): PageModel {
       title: pick(lang, 'İşletme sahiplerinin sorduğu sorular', 'Questions business owners ask'),
       items: [
         {
-          q: pick(lang, 'Hangi işletmeler Rango’ya katılabilir?', 'Which businesses can join Rango?'),
+          q: pick(lang, 'Kimler Rango’ya katılabilir?', 'Who can join Rango?'),
+          // Only the sectors that are open in src/lib/sectors.ts (Güzellik ve Bakım, Eğitim ve Dersler): the others
+          // are "Yakında", so independent professionals are named within the beauty fields, not in general.
           a: pick(
             lang,
-            'Türkiye’nin 81 ilinden kuaförler, berberler, güzellik merkezleri, cilt bakımı, saç bakımı, masaj, spa, manikür, pedikür ve lazer epilasyon işletmeleri katılabilir. Onaylanan işletmeler kendi şehrini seçen müşterilere listelenir.',
-            'Hair salons, barbers, beauty salons, skin care, hair care, massage, spa, manicure, pedicure and laser hair removal businesses in any of Türkiye’s 81 provinces can join. Approved businesses are listed to customers who choose their city.',
+            'Türkiye’nin 81 ilinden kuaförler, berberler, güzellik merkezleri; cilt bakımı, saç bakımı, masaj, spa, manikür, pedikür ve lazer epilasyon işletmeleri; bu alanlarda kendi adına çalışan uzmanlar ve özel ders veren eğitmenler başvurabilir. Başvurular incelenir; onaylanan işletmeler ve eğitmenler kendi şehrini seçen müşterilere listelenir. Katılmak ücretsizdir; Rango komisyon modeliyle çalışır.',
+            'Hair salons, barbers and beauty salons; skin care, hair care, massage, spa, manicure, pedicure and laser hair removal businesses; independent professionals working in these fields; and private tutors can apply from any of Türkiye’s 81 provinces. Applications are reviewed, and approved businesses and tutors are listed to customers who choose their city. Joining is free; Rango works on commission.',
           ),
         },
         {

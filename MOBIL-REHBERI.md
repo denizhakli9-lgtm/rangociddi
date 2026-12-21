@@ -169,15 +169,13 @@ Bu sürüm (aranan hizmetin fiyatı, ilk boş saat, tarih/saat araması, paket �
 
 Bundan sonra her sürümü elle yüklemek istemezsen 3b'deki hizmet hesabını kur; her `main` derlemesi Play'e kendiliğinden gider.
 
-## 3e. Play mağaza görselleri (yeni tema, 20 Aralık 2026)
+## 3e. Play mağaza görselleri ("Mahallende neler var?" sürümü, 21 Aralık 2026)
 
-`magaza/android/` klasöründe yeni temanın mağaza görselleri var. Hepsi uygulamanın kendisinden, Android
-görünümünde ve canlı verilerle (İzmir, Alsancak) alındı; çizim ya da yapay zekâ görseli yok. Metinler App Store
-görselleriyle aynı, tek fark 02: App Store'da "Mahallende neler var?" ekranı ("Hem yakın hem müsait"), burada
-işletme kartları. Bu görseller "Mahallende neler var?" sürümünden önceki arayüzü gösteriyor (kartlarda saat
-düğmeleri yok, hizmet listesi eski düzende). O sürüm Play'e çıkınca görselleri de yenile: `yakala.cjs` artık
-Göztepe'den çekiyor ve kesilen yazıları kendisi bildiriyor; Android'in kaydırma payları ile büyüteçleri yeni
-arayüze göre yeniden ayarlanmalı (App Store görsellerinde yapıldığı gibi, `APP-STORE-REHBERI.md`).
+`magaza/android/` klasöründe mağaza görselleri var. Hepsi uygulamanın kendisinden (21 Aralık 2026'daki `main`),
+Android görünümünde ve canlı verilerle (İzmir, Göztepe) alındı; çizim ya da yapay zekâ görseli yok. Metinler ve
+ekranlar App Store görselleriyle aynı, 02 dahil ("Mahallende neler var?"). Göztepe seçildi, çünkü bölüm seçili
+semtin 5 km'sine kadar bakıyor: çekim günü Göztepe'nin çevresinde 5 işletme vardı, Alsancak'ın yalnızca 1. Bu
+görseller 3f'deki sürümle (1.183) birlikte yüklenmeli; eski sürümde "Mahallende neler var?" yok.
 
 - `ekran-goruntuleri/01…08.png`: Play'e yüklenecek görseller, **1080 × 1920** (9:16; Play'in öne çıkarma için
   istediği boyut). Her birinde kısa bir başlık ve açıklama, telefon çerçevesinde uygulama ekranı ve önemli yerin
@@ -186,11 +184,11 @@ arayüze göre yeniden ayarlanmalı (App Store görsellerinde yapıldığı gibi
   | # | Üst yazı | Başlık | Büyütülen yer |
   |---|---|---|---|
   | 01 | Keşfet | Hayat yoğun, randevu kolay | kategori düğmeleri |
-  | 02 | Yakınındaki işletmeler | İlk boş saati kartta gör | kartın "İlk müsait" satırı |
+  | 02 | Çevrende | Hem yakın hem müsait | "Mahallende neler var?" listesinin ilk satırı |
   | 03 | Ara | Aradığın hizmeti hemen bul | "Saç kesimi" aramasında işletme kartı |
   | 04 | İşletme sayfası | Gitmeden önce her şeyi bil | ilk müsait saat ve "Randevu al" çubuğu |
-  | 05 | Hizmetler | Fiyatlar baştan belli | süre, fiyat ve kapora satırı |
-  | 06 | Randevu | Boş saati seç, randevun hazır | boş saatler |
+  | 05 | Hizmetler | Fiyatlar baştan belli | ilk hizmetin süresi, fiyatı ve kaporası |
+  | 06 | Randevu | Boş saati seç, randevun hazır | seçili saatin satırı |
   | 07 | Koyu tema | Gece de göz yormaz | (büyüteç yok) |
   | 08 | Hizmet verenler için | İşinde iyiysen, yerin Rango’da | işletme kaydının üç adımı |
 
@@ -213,15 +211,16 @@ arayüze göre yeniden ayarlanmalı (App Store görsellerinde yapıldığı gibi
   çubuk dahil).
 - `one-cikan-grafik.png`: öne çıkan grafik, **1024 × 500**: logo, "Semtindeki hizmetler", "Hayat yoğun, randevu
   kolay", randevu alınabilen beş kategori (Kuaför, Berber, Manikür, Masaj, Kişisel Gelişim) ve "ve daha
-  fazlası", yan yana iki telefon (solda saat seçimi, sağda işletmeler) ve büyütülmüş "İlk müsait" satırı.
+  fazlası", yan yana iki telefon (solda saat seçimi, sağda "Mahallende neler var?") ve büyütülmüş ilk mahalle
+  satırı (mesafe ve bugünkü boş saat).
 - Kısa açıklama önerisi (isteğe bağlı, sloganla uyumlu; Play'de en çok 80 karakter, bu 75): "Hayat yoğun, randevu
   kolay: kuaför, berber, manikür, masaj ve daha fazlası." Yeri: Ana mağaza girişi → Uygulama ayrıntıları → Kısa
   açıklama.
 
-Yüklemek (yeni sürüm gerekmez):
+Yüklemek (3f'deki sürüm yayına çıkınca ya da onunla birlikte; görseller yeni arayüzü gösteriyor):
 1. Play Console → Rango → **Büyüme → Mağaza girişi → Ana mağaza girişi** → **Grafikler**.
 2. Öne çıkan grafiği "Öne çıkan grafik" kutusuna, ekran görüntülerini sırayla (01'den 08'e) "Telefon ekran
-   görüntüleri" kutusuna sürükle (en az 2, en çok 8); eskilerini sil → **Kaydet**.
+   görüntüleri" kutusuna sürükle (en az 2, en çok 8); eskilerini (eski 02 "İlk boş saati kartta gör" dahil) sil → **Kaydet**.
 3. **Kaydet tek başına yetmez:** sol menüde **Yayınlama özeti** (Publishing overview) → "İncelemeye gönderilmeye
    hazır değişiklikler" altında mağaza girişi değişikliğini gör → **Değişiklikleri incelemeye gönder**. Gönderilmeyen
    değişiklik incelemeye girmez ve yayına çıkmaz. Onaydan sonra kendiliğinden yayına çıkar (Yönetilen yayınlama
@@ -231,8 +230,10 @@ Yüklemek (yeni sürüm gerekmez):
 üretilir: önce `yakala.cjs android` uygulamanın ham ekranlarını alır (yalnızca bazılarını yenilemek için
 `yakala.cjs android 03,05` gibi), sonra `birlestir-android.cjs` görselleri, sade ekranları ve öne çıkan grafiği
 yazar. Komutlar ve kurulum `magaza/uret/yakala.cjs` dosyasının başında. Ekranların kaydırma yerleri ve
-büyüteçlerin kesim yerleri 20 Aralık 2026 çekimine göre ayarlı (hiçbir yazı bir çubuğun ya da büyütecin
-kenarında ikiye bölünmesin diye); yeni çekimden sonra her görseli, öne çıkan grafik dahil, açıp kontrol et.
+büyüteçlerin kesim yerleri 21 Aralık 2026 çekimine göre ayarlı. İki betik kendini denetler: `yakala.cjs` bir
+çubuğun ya da başlığın kestiği yazıyı `KESİLEN`, `birlestir-android.cjs` büyütecin kestiği ya da kenarına
+yapışan yazıyı `UYARI` diye yazar (ikisi de hata koduyla biter; `DRY=1` ile yalnızca uyarılar). Yeni çekimden
+sonra uyarıları gider ve her görseli, öne çıkan grafik dahil, açıp kontrol et.
 
 ---
 
@@ -260,7 +261,7 @@ In this version:
 • Fixed the bottom menu sliding off screen on Discover.
 • Bug fixes and improvements.
 ```
-Play metinlerinde iPhone, iOS ve App Store geçmez. Bu sürüm çıkınca Play görsellerini de yenile (3e).
+Play metinlerinde iPhone, iOS ve App Store geçmez. Mağaza görsellerini de bu sürümle değiştir (3e: yeni arayüzden, 21 Aralık).
 
 ## 4. Simge ve açılış ekranı
 

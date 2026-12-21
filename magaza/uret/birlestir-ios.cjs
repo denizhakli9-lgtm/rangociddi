@@ -6,10 +6,9 @@
 //
 // Playwright gerekir; kurulum ve çalıştırma yakala.cjs'nin başında.
 //
-// Renkler ve metinler Google Play görselleriyle (magaza/android/ekran-goruntuleri) aynı, iki fark dışında:
-// 02-mahallende ("Mahallende neler var?") yalnızca burada, Play'in 02-isletmeler görseli burada yok (ikisi de yakındaki
-// işletmeleri ve ilk boş saati anlatıyor; App Store'da yeni bölüm öne alındı). 01'in sloganı ("Hayat yoğun, randevu
-// kolay") tek bir sektörün adını anmıyor; alt yazısı yalnızca bugün randevu alınabilen kategorileri sayıyor.
+// Renkler, metinler ve ekranlar Google Play görselleriyle (magaza/android/ekran-goruntuleri) aynı. 01'in sloganı
+// ("Hayat yoğun, randevu kolay") tek bir sektörün adını anmıyor; alt yazısı yalnızca bugün randevu alınabilen
+// kategorileri sayıyor.
 //
 // DİKKAT: büyüteçlerin `crop` (uygulama pt'si, boşluk dahil), `dy` (dikey kaydırma, poster px'i), `kMax` ve
 // `extraBottom` değerleri 21 Aralık 2026 çekimine (İzmir / Göztepe) göre elle ayarlandı. Betik her görselde şunları
@@ -33,7 +32,7 @@ const fontUrl = (file) => pathToFileURL(path.join(FONTS, file)).href;
 
 const SHOTS = [
   { name: '01-kesfet', accent: '#be1e5a', bg: '#fce9f0', eyebrow: 'Keşfet', title: 'Hayat yoğun,<br>randevu kolay', sub: 'Kuaförden masaja, manikürden kişisel&nbsp;gelişime: Boş saati gör, randevunu al.', crop: { x: 6, y: 437, w: 376, h: 94 }, dy: 8 },
-  // App Store only: the "Mahallende neler var?" list; the callout is its first row.
+  // The "Mahallende neler var?" list; the callout is its first row.
   { name: '02-mahallende', accent: '#2450d6', bg: '#e6edff', eyebrow: 'Çevrende', title: 'Hem yakın<br>hem müsait', sub: 'Hangi işletme kaç km ötede,<br>bugün saat kaçta boş: hepsi bir bakışta.', crop: { x: 22, y: 268, w: 396, h: 96 }, dy: -15.5 },
   { name: '03-arama', accent: '#0b7772', bg: '#dcf3ef', eyebrow: 'Ara', title: 'Aradığın hizmeti<br>hemen bul', sub: 'Fiyatları ve ilk müsait saatleri yan yana karşılaştır.', crop: { x: 18, y: 627, w: 404, h: 157 }, dy: -20, softShadow: true },
   { name: '04-isletme', accent: '#c2410c', bg: '#ffeadb', eyebrow: 'İşletme sayfası', title: 'Gitmeden önce<br>her şeyi bil', sub: 'Adres, yol tarifi, uzmanlar ve ilk müsait saat tek sayfada.', crop: { x: 9, y: 700, w: 274, h: 35 }, kMax: 1.35, dy: -19 },

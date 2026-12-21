@@ -1,9 +1,8 @@
 // Mağaza görselleri, 1. adım: uygulamanın ham ekranlarını alır (App Store için `ios`, Google Play için `android`).
-// 02-mahallende ("Mahallende neler var?") yalnızca App Store görsellerinde, 02-isletmeler yalnızca Play'de kullanılıyor.
 // Uygulamayı mobil uygulama gibi açar (CapacitorCustomPlatform), durum çubuğu ve alt çizgi hariç, 4x.
 // Konum: İzmir / Göztepe (listeden seçilmiş semt). "Mahallende neler var?" seçili semtin 2 km'sinde üçten az işletme
-// varsa 5 km'ye bakar; 21 Aralık 2026'da Göztepe'nin 5 km'sinde 5 işletme vardı, Alsancak'ın yalnızca 1. Play
-// görselleri (20 Aralık 2026) Alsancak ile alındı. Konumu değiştirirsen mesafeler ve sıralama da değişir.
+// varsa 5 km'ye bakar; 21 Aralık 2026'da Göztepe'nin 5 km'sinde 5 işletme vardı, Alsancak'ın yalnızca 1. İki mağazanın
+// görselleri de bu tarihte Göztepe ile alındı. Konumu değiştirirsen mesafeler ve sıralama da değişir.
 //   ios:     iPhone 17 Pro Max, 440 × 956 pt'den 62 pt durum çubuğu ve 34 pt ana ekran çizgisi düşülmüş (440 × 860)
 //   android: 360 × 640 dp telefon, 24 dp durum çubuğu ve 24 dp hareket çubuğu düşülmüş (360 × 592)
 // Ham ekranları ve öne çıkarılacak öğelerin kutularını (meta.json) RAW klasörüne yazar; sonra birlestir-<platform>.cjs.
@@ -103,7 +102,9 @@ const headerBottom = (page) => page.evaluate(() => {
 // Measures the screen as it will be shot, in app pt, [left, top, right, bottom]:
 //   lines: every visible line of text and painted control (button, chip, field, icon, picture up to 64 pt tall),
 //   boxes: painted boxes of any size (cards, rows, chips), whose edges must not show as a sliver inside a callout,
-//   cuts:  lines that an edge of the visible screen cuts through, printed as KESİLEN (a good shot prints none).
+//   cuts:  lines that an edge of the visible screen cuts through, printed as KESİLEN (a good shot prints none),
+//   free:  the page's own lines (not the header's or a bar's), with the edges, so a composer can tell which lines
+//          are hidden behind a bar and a scroll range that cuts nothing can be computed.
 // The edges are the header's bottom edge; the top edge of the bars along the bottom (tab bar, "Randevu al" /
 // "Devam et"), or the screen's bottom edge less `fade` pt where there is none (birlestir-ios.cjs fades the last 12 pt
 // into the home indicator band); and the screen's sides, except in rows that scroll sideways (a chip cut there shows
@@ -157,11 +158,12 @@ const inspect = (page) => page.evaluate((fade) => {
   bottom = Math.min(bottom, H - fade);
   const inBar = (n) => (header && header.contains(n)) || bars.some((b) => b.contains(n));
 
-  const lines = [], cuts = new Set();
+  const lines = [], free = [], cuts = new Set();
   const take = (r, what, node) => {
     if (r.width < 2 || r.height < 2 || r.bottom <= 0 || r.top >= H || r.right <= 0 || r.left >= W) return;
     lines.push(round(r));
     if (inBar(node)) return;
+    free.push(round(r));
     for (const [line, where] of [[top, 'üst'], [bottom, 'alt']]) {
       if (r.top < line - 0.5 && r.bottom > line + 0.5) cuts.add(`${where} ${Math.round(line)}: ${what} (${Math.round(r.top)}–${Math.round(r.bottom)})`);
     }
@@ -186,7 +188,7 @@ const inspect = (page) => page.evaluate((fade) => {
     if (r.width * r.height > 0.8 * W * H || r.width < 8 || r.height < 8 || r.bottom <= 0 || r.top >= H || !boxed(el) || hidden(el)) continue;
     boxes.push(round(r));
   }
-  return { top: Math.round(top), bottom: Math.round(bottom), cuts: [...cuts], lines, boxes };
+  return { top: Math.round(top), bottom: Math.round(bottom), cuts: [...cuts], lines, free, boxes };
 }, PLATFORM === 'ios' ? 12 : 0);
 
 // The booking wizard: any specialist, then the third free time.
@@ -210,19 +212,15 @@ const SHOTS = [
       const hb = await headerBottom(p);
       await scrollToText(p, 'Kuaför, berber', hb + 14);
     }, callout: (p) => boxOf(p, 'Bugün müsait olanlar', ['Kuaför']) },  // the category chips
-  { name: '02-isletmeler', only: 'android', theme: 'light', url: '/kesfet', prep: async (p) => {
-      const hb = await headerBottom(p);
-      await scrollToText(p, 'alabileceğiniz işletmeler', hb + 20);
-    }, prepAndroid: async (p) => {
-      // The whole first card must clear the tab bar: the heading goes under the header, "Tümünü gör" stays.
-      const hb = await headerBottom(p);
-      await scrollToText(p, 'alabileceğiniz işletmeler', hb - 60);
-    }, callout: (p) => boxOf(p, 'İlk müsait', ['₺']) },
   // "Mahallende neler var?" on the Keşfet page: the section's top just under the header; the callout is its first row.
-  { name: '02-mahallende', only: 'ios', theme: 'light', url: '/kesfet', prep: async (p) => {
+  { name: '02-mahallende', theme: 'light', url: '/kesfet', prep: async (p) => {
       const hb = await headerBottom(p);
       // The section's own top edge goes under the header; its last button ends 13 pt above the tab bar.
       await scrollToText(p, 'Mahallende neler var?', hb + 50);
+    }, prepAndroid: async (p) => {
+      // The "Göztepe · 5 km içinde" line under the header and the third row's text above the tab bar.
+      const hb = await headerBottom(p);
+      await scrollToText(p, 'Mahallende neler var?', hb + 42);
     }, callout: (p) => p.evaluate(() => {
       const sec = document.getElementById('hood-title')?.closest('section');
       const row = sec && sec.querySelector('a[href^="/i/"]');
@@ -240,12 +238,12 @@ const SHOTS = [
       await scrollDown(p, dy);
     },
     prepAndroid: async (p) => {
-      // The first card's name, first free time and price must be in view, with the result count above it:
-      // the sort box's top edge 16 dp under the header, and the next card starting under the tab bar.
+      // The first card down to its service and price above the tab bar, with the result count and sort box
+      // whole under the header (the only scroll range where neither edge cuts a line).
       const hb = await headerBottom(p);
       await p.evaluate((hb) => {
         const card = document.querySelector('main a[href^="/i/"]');
-        window.scrollTo(0, window.scrollY + card.getBoundingClientRect().top - hb - 78);
+        window.scrollTo(0, window.scrollY + card.getBoundingClientRect().top - hb - 66);
       }, hb);
       await p.waitForTimeout(800);
     },
@@ -264,16 +262,16 @@ const SHOTS = [
       const hb = await headerBottom(p);
       await scrollToText(p, 'Uzmanlar', hb + 37);
     }, prepAndroid: async (p) => {
-      // The tabs just under the header and four whole services above the bottom bar: no line of text is cut by
-      // the bar's top edge, and no empty card edge peeks out under the header.
+      // The tabs under the header and two whole services above the bottom bar; the third one's name goes
+      // wholly under the bar.
       const hb = await headerBottom(p);
-      await scrollToText(p, 'Uzmanlar', hb + 7);
+      await scrollToText(p, 'Uzmanlar', hb + 37);
     }, callout: (p) => boxOf(p, 'Saç Kesimi', ['Ekle', 'Kapora']) },
   { name: '06-saat-sec', theme: 'light', url: `/i/sosa-barber-club/randevu?hizmet=${SAC}`, prep: pickTime,
     prepAndroid: async (p) => {
-      // A little lower, so the evening times end above the tab bar instead of being cut through.
+      // Lower, so the first row of evening times ends above the "Devam et" bar instead of being cut through.
       await pickTime(p);
-      await scrollDown(p, 22);
+      await scrollDown(p, 49);
     }, callout: async (p) => p.evaluate(() => {
       const btn = [...document.querySelectorAll('main button')].find((b) => /^\s*\d\d:\d\d\s*$/.test(b.textContent) && (b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-checked') === 'true' || b.getAttribute('data-state') === 'on'));
       const any = btn || [...document.querySelectorAll('main button')].filter((b) => /^\s*\d\d:\d\d\s*$/.test(b.textContent))[2];
@@ -289,6 +287,14 @@ const SHOTS = [
         window.scrollTo(0, window.scrollY + card.getBoundingClientRect().top - hb - 16);
       }, hb);
       await p.waitForTimeout(800);
+    }, prepAndroid: async (p) => {
+      // As 03 on Android: the only scroll range where neither edge cuts a line.
+      const hb = await headerBottom(p);
+      await p.evaluate((hb) => {
+        const card = document.querySelector('main a[href^="/i/"]');
+        window.scrollTo(0, window.scrollY + card.getBoundingClientRect().top - hb - 66);
+      }, hb);
+      await p.waitForTimeout(800);
     }, callout: async () => null },
   // For service providers: the sign-up screen with "İşletme" chosen; the callout is its three steps. On iOS 30 pt lower,
   // so both lines of the hint under the phone field end above the composer's fade (the logo row stays whole at the top).
@@ -302,7 +308,7 @@ const SHOTS = [
   // With a name filter, the other shots' boxes stay in meta.json (their raw images are left as they are).
   const metaFile = `${OUT}/meta.json`;
   const meta = ONLY.length && fs.existsSync(metaFile) ? JSON.parse(fs.readFileSync(metaFile, 'utf8')) : {};
-  // `only`: a shot that one store's set uses (02-mahallende on the App Store, 02-isletmeler on Google Play).
+  // `only`: a shot that only one store's set uses (none at the moment).
   const shots = SHOTS.filter((s) => (!s.only || s.only === PLATFORM) && (!ONLY.length || ONLY.some((o) => s.name.startsWith(o))));
   if (!shots.length) throw new Error(`Bu adla ekran yok: ${ONLY.join(',')} (olanlar: ${SHOTS.map((s) => s.name).join(', ')})`);
   for (const s of shots) {
@@ -316,9 +322,9 @@ const SHOTS = [
       const kb = await page.evaluate(() => { const was = document.documentElement.classList.contains('kb-open'); document.activeElement && document.activeElement.blur(); document.documentElement.classList.remove('kb-open'); return was; });
       await page.waitForTimeout(600);
       const callout = await s.callout(page);
-      const { top, bottom, cuts, lines, boxes } = await inspect(page);
+      const { top, bottom, cuts, lines, free, boxes } = await inspect(page);
       await page.screenshot({ path: `${OUT}/${s.name}.png` });
-      meta[s.name] = { callout, theme: s.theme, lines, boxes };
+      meta[s.name] = { callout, theme: s.theme, lines, boxes, edges: [top, bottom], free };
       console.log(s.name, 'kb-open was', kb, JSON.stringify(callout), `kenarlar ${top}/${bottom}`);
       for (const c of cuts) console.log('  KESİLEN', c);
       if (cuts.length) process.exitCode = 1;

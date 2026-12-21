@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Footprints, LocateFixed, MapPin, MapPinHouse } from 'lucide-react';
 import type { DiscoveryItem } from '@/lib/useDiscovery';
 import { firstSlotStatus, slotLabel, upcomingSlots } from '@/lib/firstSlot';
-import { formatDistance } from '@/lib/geo';
+import { formatDistance } from '@/lib/format';
 import { businessCover } from '@/lib/placeholderImages';
 import { HOOD_STYLES as S } from '@/lib/seo/homeStyles';
 import { useDeviceArea } from '@/lib/useDeviceArea';

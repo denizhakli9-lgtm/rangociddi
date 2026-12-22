@@ -1,0 +1,33 @@
+{
+  "sure": 50.0,
+  "bpm": 100,
+  "muzik_giris": 4.9,
+  "bolumler": [
+    {"t": 4.9,  "ad": "mat"},
+    {"t": 10.9, "ad": "kesif"},
+    {"t": 18.2, "ad": "panel"},
+    {"t": 27.9, "ad": "reklam"},
+    {"t": 35.3, "ad": "kazanc"},
+    {"t": 45.6, "ad": "kapanis"}
+  ],
+  "muzik_dur": [{"t0": 29.6, "t1": 31.2}],
+  "kapanis": {"zil_ding": 45.95, "zil_dong": 46.37, "son_akor": 47.7},
+  "vo": [
+    {"id": "egitmen_01", "t": 0.80}, {"id": "fatura_01", "t": 1.75},
+    {"id": "anlatici_01", "t": 5.15}, {"id": "anlatici_02", "t": 10.95},
+    {"id": "anlatici_03", "t": 18.15}, {"id": "anlatici_04", "t": 27.75},
+    {"id": "anlatici_05", "t": 35.05}, {"id": "anlatici_06", "t": 45.3}
+  ],
+  "sfx": [
+    {"ad": "ambiyans_studyo", "t": 0.0, "sure": 5.6, "siddet": 0.5},
+    {"ad": "kapi_zili", "t": 0.05, "siddet": 0.9},
+    {"ad": "kagit", "t": 1.7, "sure": 0.5, "siddet": 0.5, "tohum": 1},
+    {"ad": "mat_indir", "t": 1.9, "siddet": 0.6},
+    {"ad": "mat_acil", "t": 4.85, "siddet": 0.9, "pan": -0.2},
+    {"ad": "kaydir", "t": 8.9, "siddet": 0.6},
+    {"ad": "bildirim", "t": 14.3, "siddet": 0.7},
+    {"ad": "yanlis_akor", "t": 29.7, "siddet": 0.9},
+    {"ad": "dogru_akor", "t": 30.7, "siddet": 0.8},
+    {"ad": "odeme", "t": 42.5, "siddet": 0.6}
+  ]
+}

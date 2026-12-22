@@ -1,0 +1,289 @@
+{
+  "proje": "Rango — Reels reklamı «Hiç ders kaçırmayan abonelik ücreti» seslendirmesi",
+  "motor": {
+    "ad": "Chatterbox Multilingual (Resemble AI)",
+    "paket": "chatterbox-tts==0.1.7",
+    "hf_repo": "ResembleAI/chatterbox",
+    "hf_revizyon": "5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18",
+    "agirliklar": [
+      "ve.pt",
+      "t3_mtl23ls_v2.safetensors",
+      "s3gen.pt",
+      "grapheme_mtl_merged_expanded_v1.json",
+      "conds.pt",
+      "Cangjie5_TC.json"
+    ],
+    "lisans": "MIT",
+    "dil": "tr"
+  },
+  "sesler": {
+    "anlatici": {
+      "tanim": "Anlatıcı: doğal, sıcak, gülümseyen kadın; kendinden emin reklam okuması",
+      "f0_hedef": [
+        175,
+        225
+      ],
+      "referans": {
+        "kaynak": "Bark (suno/bark, MIT) — sentetik",
+        "bark_preset": "v2/tr_speaker_4",
+        "metin": "Merhaba! Bugün size harika bir haberimiz var. Mahallenizdeki en sevilen işletmeleri artık tek bir yerden, kolayca ve hızlıca bulabilirsiniz.",
+        "aday": "anlatici__tr_speaker_4__t11.wav",
+        "tohum": 11,
+        "dosya": "referans/anlatici_tini.wav",
+        "prozodi_dosya": "referans/anlatici_prozodi.wav",
+        "hazirlama": {
+          "tempo": 1.25,
+          "durak": 0.12,
+          "durak_tini": 0.3
+        }
+      },
+      "cekimler": [
+        {
+          "etiket": "n8",
+          "exaggeration": 0.8,
+          "cfg_weight": 0.5,
+          "temperature": 0.8,
+          "repetition_penalty": 2.0,
+          "hizlar": [
+            1.0
+          ],
+          "tohumlar": [
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      ]
+    },
+    "egitmen": {
+      "tanim": "Eğitmen: biraz daha genç ve parlak kadın; sıcak, meraklı, umutlu",
+      "f0_hedef": [
+        205,
+        260
+      ],
+      "referans": {
+        "kaynak": "Bark (suno/bark, MIT) — sentetik",
+        "bark_preset": "v2/tr_speaker_5",
+        "metin": "Hoş geldiniz! Bugün ilk dersimize başlıyoruz, çok heyecanlıyım. Hazırsanız matlarımızı alalım ve birlikte güzel bir başlangıç yapalım, olur mu?",
+        "aday": "egitmen__tr_speaker_5__t11.wav",
+        "tohum": 11,
+        "dosya": "referans/egitmen_tini.wav",
+        "prozodi_dosya": null,
+        "hazirlama": {
+          "tempo": 1.0,
+          "durak": 0.15,
+          "durak_tini": 0.3
+        }
+      },
+      "cekimler": [
+        {
+          "etiket": "g6",
+          "exaggeration": 0.6,
+          "cfg_weight": 0.5,
+          "temperature": 0.8,
+          "repetition_penalty": 2.0,
+          "hizlar": [
+            1.0
+          ],
+          "tohumlar": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ]
+        }
+      ]
+    },
+    "fatura": {
+      "tanim": "Fatura: sakin, kendinden emin, ifadesiz erkek; kendi esprisine gülmez",
+      "f0_hedef": [
+        85,
+        125
+      ],
+      "referans": {
+        "kaynak": "Bark (suno/bark, MIT) — sentetik",
+        "bark_preset": "v2/tr_speaker_6",
+        "metin": "Her ayın ilk günü, saat tam dokuzda buradayım. Hiç gecikmem, hiç unutmam. Bu işte en önemli şey, düzenli ve dakik olmaktır.",
+        "aday": "fatura__tr_speaker_6__t11.wav",
+        "tohum": 11,
+        "dosya": "referans/fatura_tini.wav",
+        "prozodi_dosya": "referans/fatura_prozodi.wav",
+        "hazirlama": {
+          "tempo": 1.1,
+          "durak": 0.15,
+          "durak_tini": 0.3,
+          "f0_oran": 0.74,
+          "formant_oran": 0.95,
+          "f0_daralt": 0.7
+        }
+      },
+      "cekimler": [
+        {
+          "etiket": "f3",
+          "exaggeration": 0.3,
+          "cfg_weight": 0.5,
+          "temperature": 0.7,
+          "repetition_penalty": 2.0,
+          "hizlar": [
+            1.0
+          ],
+          "tohumlar": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        }
+      ]
+    }
+  },
+  "replikler": [
+    {
+      "id": "egitmen_01",
+      "ses": "egitmen",
+      "metin": "İlk dersiniz mi?",
+      "hedef_sure": {
+        "en_fazla": 1.05
+      },
+      "not": "umutlu soru, yükselen ezgi"
+    },
+    {
+      "id": "fatura_01",
+      "ses": "fatura",
+      "metin": "Aylık abonelik ücretinizim. Ben hiç ders kaçırmam.",
+      "hedef_sure": {
+        "en_fazla": 3.3
+      },
+      "not": "sakin; iki cümle arasında ~0,25 s es",
+      "es": {
+        "sonra": "ücretinizim",
+        "en_az": 0.22,
+        "en_fazla": 0.3
+      }
+    },
+    {
+      "id": "anlatici_01",
+      "ses": "anlatici",
+      "metin": "Bazı randevu programlarında takvimin bomboşken bile aylık ücret ödersin. Rango’da işletme hesabın ücretsiz.",
+      "hedef_sure": {
+        "en_fazla": 5.6
+      }
+    },
+    {
+      "id": "anlatici_02",
+      "ses": "anlatici",
+      "metin": "Yakınında pilates dersi, gitar dersi ya da tırnak bakımı arayan biri, seni henüz tanımasa bile Rango’da bulup randevu alabilir.",
+      "hedef_sure": {
+        "en_fazla": 7.0
+      }
+    },
+    {
+      "id": "anlatici_03",
+      "ses": "anlatici",
+      "metin": "Kendi randevuların da Rango’dan gelenler de aynı takvimde. Ekibini yönet, gelir giderini takip et, müşterilerine bildirim gönder. Hepsi işletme panelinde, aylık abonelik yok.",
+      "hedef_sure": {
+        "en_fazla": 9.4
+      }
+    },
+    {
+      "id": "anlatici_04",
+      "ses": "anlatici",
+      "metin": "Anlaştığımız işletmelerle reklam çekiyor, ücretsiz reklam desteği sunuyoruz. Sahte randevu riskini azaltmak için de önlem alıyoruz.",
+      "hedef_sure": {
+        "en_fazla": 7.1
+      }
+    },
+    {
+      "id": "anlatici_05",
+      "ses": "anlatici",
+      "metin": "Kendi eklediğin randevular komisyonsuz. Yalnızca sana kazandırdığımız müşteri Rango’dan randevu alıp ödeme yaptığında, müşteriden yüzde on hizmet bedeli alıyoruz.",
+      "hedef_sure": {
+        "en_az": 9.3,
+        "en_fazla": 9.9
+      },
+      "not": "komisyon cümlesi — en yavaş tempo, aceleye getirilmez; 9,0 s'den kısa çıkarsa doğal hızda bırakılır",
+      "duraklar": {
+        "cumle": 0.45,
+        "virgul": 0.3,
+        "diger": 0.15
+      },
+      "cekimler": [
+        {
+          "etiket": "n8",
+          "exaggeration": 0.8,
+          "cfg_weight": 0.5,
+          "temperature": 0.8,
+          "repetition_penalty": 2.0,
+          "hizlar": [
+            1.0
+          ],
+          "tohumlar": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ]
+        }
+      ]
+    },
+    {
+      "id": "anlatici_06",
+      "ses": "anlatici",
+      "metin": "Size randevu yoksa, bize de kazanç yok. İşletmeni Rango’ya ücretsiz ekle.",
+      "hedef_sure": {
+        "en_fazla": 4.2
+      },
+      "es": {
+        "sonra": "yoksa",
+        "en_az": 0.3,
+        "en_fazla": 0.4
+      },
+      "not": "«yoksa»dan sonra bilinçli 0,30–0,40 s es",
+      "cekimler": [
+        {
+          "etiket": "n8",
+          "exaggeration": 0.8,
+          "cfg_weight": 0.5,
+          "temperature": 0.8,
+          "repetition_penalty": 2.0,
+          "hizlar": [
+            1.0
+          ],
+          "tohumlar": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ]
+        }
+      ]
+    }
+  ],
+  "sikistirma_ust_siniri": 1.18,
+  "ustalastirma": {
+    "yuksek_gecirgen_hz": 70,
+    "hedef_lufs": -20.0,
+    "tepe_ust_siniri_dbfs": -3.0
+  },
+  "duraklar_varsayilan": {
+    "cumle": 0.26,
+    "virgul": 0.16,
+    "diger": 0.1
+  },
+  "puanlama": "kalite.py: puanla() — birebir döküm > hedefe en yakın doğal tempo > F0 yayılımı/ezgi > temizlik"
+}

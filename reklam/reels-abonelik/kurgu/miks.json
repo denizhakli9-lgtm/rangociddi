@@ -1,0 +1,399 @@
+{
+ "sure": 50,
+ "bpm": 100,
+ "muzik_giris": 5.417,
+ "bolumler": [
+  {
+   "t": 5.4167,
+   "ad": "mat"
+  },
+  {
+   "t": 11.35,
+   "ad": "kesif"
+  },
+  {
+   "t": 18.55,
+   "ad": "panel"
+  },
+  {
+   "t": 28.216666666666665,
+   "ad": "reklam"
+  },
+  {
+   "t": 35.583333333333336,
+   "ad": "kazanc"
+  },
+  {
+   "t": 45.28333333333333,
+   "ad": "kapanis"
+  }
+ ],
+ "muzik_dur": [
+  {
+   "t0": 28.847,
+   "t1": 29.887
+  }
+ ],
+ "kapanis": {
+  "zil_ding": 45.5,
+  "zil_dong": 45.916666666666664,
+  "son_akor": 47.3
+ },
+ "vo": [
+  {
+   "id": "egitmen_01",
+   "t": 0.5
+  },
+  {
+   "id": "fatura_01",
+   "t": 1.6333333333333333
+  },
+  {
+   "id": "anlatici_01",
+   "t": 5.633333333333334
+  },
+  {
+   "id": "anlatici_02",
+   "t": 11.516666666666667
+  },
+  {
+   "id": "anlatici_03",
+   "t": 18.716666666666665
+  },
+  {
+   "id": "anlatici_04",
+   "t": 28.383333333333333
+  },
+  {
+   "id": "anlatici_05",
+   "t": 35.75
+  },
+  {
+   "id": "anlatici_06",
+   "t": 45.416666666666664
+  }
+ ],
+ "sfx": [
+  {
+   "ad": "ambiyans_studyo",
+   "t": 0,
+   "sure": 5.916666666666667,
+   "siddet": 0.5
+  },
+  {
+   "ad": "kapi_zili",
+   "t": 0.04,
+   "siddet": 0.9
+  },
+  {
+   "ad": "kagit",
+   "t": 0.1,
+   "sure": 0.55,
+   "siddet": 0.4,
+   "tohum": 1
+  },
+  {
+   "ad": "adim",
+   "t": 0.15,
+   "siddet": 0.3,
+   "tohum": 1
+  },
+  {
+   "ad": "adim",
+   "t": 0.27,
+   "siddet": 0.3,
+   "tohum": 2
+  },
+  {
+   "ad": "adim",
+   "t": 0.4,
+   "siddet": 0.28,
+   "tohum": 3
+  },
+  {
+   "ad": "adim",
+   "t": 0.59,
+   "siddet": 0.26,
+   "tohum": 4
+  },
+  {
+   "ad": "kagit",
+   "t": 1.1733333333333333,
+   "sure": 0.4,
+   "siddet": 0.45,
+   "tohum": 2
+  },
+  {
+   "ad": "mat_indir",
+   "t": 1.5033333333333334,
+   "siddet": 0.65
+  },
+  {
+   "ad": "kagit",
+   "t": 5.033333333333333,
+   "sure": 0.22,
+   "siddet": 0.22,
+   "tohum": 3
+  },
+  {
+   "ad": "mat_acil",
+   "t": 5.396666666666667,
+   "sure": 1.75,
+   "siddet": 0.95,
+   "pan": 0
+  },
+  {
+   "ad": "vis",
+   "t": 5.883,
+   "siddet": 0.35
+  },
+  {
+   "ad": "parilti",
+   "t": 7.157,
+   "siddet": 0.4
+  },
+  {
+   "ad": "kagit",
+   "t": 8.073,
+   "sure": 0.3,
+   "siddet": 0.42,
+   "tohum": 4
+  },
+  {
+   "ad": "mat_indir",
+   "t": 8.273,
+   "siddet": 0.3,
+   "sure": 0.25
+  },
+  {
+   "ad": "dokun",
+   "t": 9.058,
+   "siddet": 0.35
+  },
+  {
+   "ad": "kaydir",
+   "t": 9.288,
+   "siddet": 0.7
+  },
+  {
+   "ad": "vis",
+   "t": 9.518,
+   "siddet": 0.22,
+   "sure": 0.35
+  },
+  {
+   "ad": "onay",
+   "t": 10.673,
+   "siddet": 0.5
+  },
+  {
+   "ad": "vis",
+   "t": 11.29,
+   "siddet": 0.3
+  },
+  {
+   "ad": "dokun",
+   "t": 11.557,
+   "siddet": 0.2,
+   "frekans": 880
+  },
+  {
+   "ad": "dokun",
+   "t": 11.727,
+   "siddet": 0.2,
+   "frekans": 940
+  },
+  {
+   "ad": "dokun",
+   "t": 11.897,
+   "siddet": 0.2,
+   "frekans": 880
+  },
+  {
+   "ad": "dokun",
+   "t": 12.067,
+   "siddet": 0.2,
+   "frekans": 940
+  },
+  {
+   "ad": "dokun",
+   "t": 14.137,
+   "siddet": 0.35
+  },
+  {
+   "ad": "dokun",
+   "t": 14.437,
+   "siddet": 0.38
+  },
+  {
+   "ad": "onay",
+   "t": 14.497,
+   "siddet": 0.45
+  },
+  {
+   "ad": "bildirim",
+   "t": 15.047,
+   "siddet": 0.7
+  },
+  {
+   "ad": "sandalye",
+   "t": 16.12,
+   "siddet": 0.5
+  },
+  {
+   "ad": "sise",
+   "t": 17.974,
+   "siddet": 0.32
+  },
+  {
+   "ad": "vis",
+   "t": 18.49,
+   "siddet": 0.3
+  },
+  {
+   "ad": "dokun",
+   "t": 18.65,
+   "siddet": 0.3
+  },
+  {
+   "ad": "bildirim",
+   "t": 19.697,
+   "siddet": 0.42
+  },
+  {
+   "ad": "dokun",
+   "t": 21.457,
+   "siddet": 0.36
+  },
+  {
+   "ad": "dokun",
+   "t": 21.837,
+   "siddet": 0.36
+  },
+  {
+   "ad": "onay",
+   "t": 22.017,
+   "siddet": 0.38
+  },
+  {
+   "ad": "kasa",
+   "t": 22.767,
+   "siddet": 0.45
+  },
+  {
+   "ad": "gonder",
+   "t": 25.407,
+   "siddet": 0.6
+  },
+  {
+   "ad": "onay",
+   "t": 27.657,
+   "siddet": 0.45
+  },
+  {
+   "ad": "vis",
+   "t": 28.157,
+   "siddet": 0.3
+  },
+  {
+   "ad": "kamera_bip",
+   "t": 28.377,
+   "siddet": 0.5
+  },
+  {
+   "ad": "yanlis_akor",
+   "t": 28.917,
+   "siddet": 0.8
+  },
+  {
+   "ad": "dogru_akor",
+   "t": 29.937,
+   "siddet": 0.7
+  },
+  {
+   "ad": "vis",
+   "t": 30.887,
+   "siddet": 0.25,
+   "sure": 0.4
+  },
+  {
+   "ad": "dokun",
+   "t": 32.517,
+   "siddet": 0.36
+  },
+  {
+   "ad": "onay",
+   "t": 33.528,
+   "siddet": 0.3
+  },
+  {
+   "ad": "kalkan",
+   "t": 34.523,
+   "siddet": 0.6
+  },
+  {
+   "ad": "bolme",
+   "t": 35.583,
+   "siddet": 0.5
+  },
+  {
+   "ad": "dokun",
+   "t": 36.75,
+   "siddet": 0.36,
+   "pan": -0.5
+  },
+  {
+   "ad": "onay",
+   "t": 36.89,
+   "siddet": 0.42,
+   "pan": -0.5
+  },
+  {
+   "ad": "dokun",
+   "t": 40.79,
+   "siddet": 0.36,
+   "pan": 0.5
+  },
+  {
+   "ad": "odeme",
+   "t": 42.07,
+   "siddet": 0.6,
+   "pan": 0.5
+  },
+  {
+   "ad": "parilti",
+   "t": 43.28,
+   "siddet": 0.35,
+   "pan": 0.4
+  },
+  {
+   "ad": "kapi",
+   "t": 45.263,
+   "siddet": 0.4
+  },
+  {
+   "ad": "adim",
+   "t": 45.483,
+   "siddet": 0.22,
+   "tohum": 5
+  },
+  {
+   "ad": "adim",
+   "t": 45.783,
+   "siddet": 0.22,
+   "tohum": 6
+  },
+  {
+   "ad": "adim",
+   "t": 46.083,
+   "siddet": 0.22,
+   "tohum": 7
+  },
+  {
+   "ad": "adim",
+   "t": 46.433,
+   "siddet": 0.22,
+   "tohum": 8
+  }
+ ]
+}

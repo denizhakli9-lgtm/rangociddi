@@ -1,0 +1,43 @@
+{
+ "aday": "egitmen__tr_speaker_5__t11.wav",
+ "tempo": 1.0,
+ "durak": 0.15,
+ "durak_tini": 0.3,
+ "f0_oran": 1.0,
+ "formant_oran": 1.0,
+ "f0_daralt": 1.0,
+ "tini": {
+  "dosya": "egitmen_tini.wav",
+  "sure": 7.56,
+  "f0_median": 252.5,
+  "f0_p10": 218.7,
+  "f0_p90": 287.5,
+  "f0_yayilim_yt": 4.74,
+  "sesli_oran": 0.855,
+  "tepe_dbfs": -3.0,
+  "rms_dbfs": -21.43,
+  "lufs": -21.61,
+  "konusma_rms_dbfs": -20.77,
+  "gurultu_tabani_dbfs": -70.85,
+  "snr_tahmini_db": 50.1,
+  "sessiz_cerceve_orani": 0.139,
+  "kirpma_ornek_sayisi": 0
+ },
+ "prozodi": {
+  "dosya": "egitmen_prozodi.wav",
+  "sure": 7.37,
+  "f0_median": 252.5,
+  "f0_p10": 218.7,
+  "f0_p90": 287.5,
+  "f0_yayilim_yt": 4.74,
+  "sesli_oran": 0.877,
+  "tepe_dbfs": -3.0,
+  "rms_dbfs": -21.32,
+  "lufs": -21.55,
+  "konusma_rms_dbfs": -20.76,
+  "gurultu_tabani_dbfs": -71.02,
+  "snr_tahmini_db": 50.3,
+  "sessiz_cerceve_orani": 0.118,
+  "kirpma_ornek_sayisi": 0
+ }
+}

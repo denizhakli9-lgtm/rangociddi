@@ -1,0 +1,13 @@
+node_modules/
+__pycache__/
+# render ara dosyaları ve teslim videoları (kaynaktan yeniden üretilir; teslim dosyaları depoya girmez)
+cikti/ara*/
+cikti/*.mp4
+cikti/*.png
+cikti/*.jpg
+# miks ve katmanları miks.py ile birebir yeniden üretilir
+ses/cikti/*.wav
+ses/cikti/miks-*.json
+ses/cikti/miks-*.png
+# seslendirmenin sığdırma öncesi hâlleri
+ses/cikti/vo/*_dogal.wav

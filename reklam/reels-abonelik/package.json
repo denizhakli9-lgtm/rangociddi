@@ -1,0 +1,19 @@
+{
+  "name": "rango-reels-abonelik",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Rango — 50 sn dikey Reels reklamı (3D sahne, ses ve kurgu kaynakları)",
+  "scripts": {
+    "zaman": "node kurgu/zaman.mjs",
+    "onizle": "node kurgu/onizle.mjs",
+    "denetle": "node kurgu/denetle.mjs",
+    "render": "node kurgu/render.mjs",
+    "kurgula": "node kurgu/kurgula.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/figtree": "^5.3.0",
+    "@fontsource-variable/newsreader": "^5.3.0",
+    "three": "0.170.0"
+  }
+}

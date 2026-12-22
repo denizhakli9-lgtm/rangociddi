@@ -1,0 +1,8 @@
+# Rango reklamı — müzik / efekt / miks araçları (Python ≥ 3.10). Sınanan sürümler:
+numpy==2.5.5
+scipy==1.18.1
+soundfile==0.14.0
+# isteğe bağlı: bağımsız LUFS karşılaştırması (yoksa atlanır) ve dogrula.py'nin spektrogram PNG'si
+pyloudnorm==0.2.0
+matplotlib==3.11.2
+# ayrıca isteğe bağlı: sistemde ffmpeg varsa ebur128 ile üçüncü bir yükseklik/gerçek tepe ölçümü yapılır

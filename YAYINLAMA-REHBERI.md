@@ -5,7 +5,7 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 ---
 
-## Hostinger güvenlik uyarıları: `plist` ve `flatted` (22 Aralık 2026) – ⏳ BİRLEŞTİRME BEKLİYOR
+## Hostinger güvenlik uyarıları: `plist` ve `flatted` (22 Aralık 2026) – ✅ MAIN'DE
 
 **Neden:** Hostinger → Güvenlik → Güvenlik Açıkları iki npm paketi bildirdi: `plist` 3.1.1 (yüksek, CVE-2026-124078 /
 GHSA-rwwr-mcmf-whxp: ikili plist çözümleyicisinde sınırsız özyineleme) ve `flatted` 3.5.1 (GHSA-w3xw-5r53-33f3; açık

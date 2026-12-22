@@ -24,12 +24,14 @@ python ses/muzik/miks.py --kurgu kurgu/miks.json  # müzik + efekt + seslendirme
 python ses/muzik/dogrula.py                       # miksin 30 maddelik denetimi
 node kurgu/onizle.mjs --aralik 0:49.9:2.5 --sutun 7 --kilavuz   # küçük boy film şeridi (cikti/onizleme.jpg)
 node kurgu/denetle.mjs                            # her kare çizim sırasından bağımsız mı?
-node kurgu/render.mjs                             # 4K kareler (cikti/ara/, parça parça; yarıda kalırsa sürdürür)
+node kurgu/render.mjs --isci 4                    # 4K kareler (cikti/ara/, parça parça; yarıda kalırsa sürdürür)
 node kurgu/kurgula.mjs                            # parçalar + miks → mp4'ler, ardından otomatik doğrulama
 ```
 
-4K render GPU'suz bir makinede (yazılımsal WebGL, 4 çekirdek) yaklaşık 2,5 saat sürer; `--w 1080` ya da `--w 720`
-ile hızlı deneme alınır. `render.mjs` kaynak değişince yalnızca eskiyen parçaları yeniden çizer.
+4K render GPU'suz bir makinede (yazılımsal WebGL) çekirdek başına bir işçiyle çalışır: 4 çekirdekte
+`node kurgu/render.mjs --isci 4` yaklaşık 2 saat sürer ve işçi başına ~3 GB bellek ister. `--w 1080` ya da `--w 720`
+ile hızlı deneme alınır. `render.mjs` kaynak değişince yalnızca eskiyen parçaları yeniden çizer; yarıda kesilirse
+aynı komut kaldığı yerden sürdürür.
 
 ## Nasıl çalışır
 

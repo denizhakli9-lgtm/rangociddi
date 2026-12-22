@@ -13,9 +13,11 @@ const arg = (ad, yedek) => { const i = process.argv.indexOf('--' + ad); return i
 const N = arg('ornek', 9), PARCA = arg('parca', 100), ESIK = arg('esik', 3);
 const K = JSON.parse(fs.readFileSync(path.join(KOK, 'kurgu/kurgu.json'), 'utf8'));
 const FPS = K.fps, TOPLAM = Math.round(K.sure * FPS), BOY = { w: 360, h: 640, golge: 1024 };
+// Sayfada: kareleri çizer, her birini RGBA baytları olarak (base64) döndürür.
 const AL = `(kareler) => { const el = document.querySelector('canvas'), c = document.createElement('canvas'); c.width = el.width; c.height = el.height;
   const g = c.getContext('2d', { willReadFrequently: true }), sonuc = [];
-  for (const k of kareler) { window.kare(k / ${FPS}); g.drawImage(el, 0, 0); sonuc.push(Array.from(g.getImageData(0, 0, c.width, c.height).data.filter((_, i) => i % 4 !== 3))); }
+  const b64 = (u8) => { if (u8.toBase64) return u8.toBase64(); let s = ''; for (let i = 0; i < u8.length; i += 32766) s += btoa(String.fromCharCode.apply(null, u8.subarray(i, i + 32766))); return s; };
+  for (const k of kareler) { window.kare(k / ${FPS}); g.drawImage(el, 0, 0); sonuc.push(b64(new Uint8Array(g.getImageData(0, 0, c.width, c.height).data.buffer))); }
   return sonuc; }`;
 const fark = (a, b) => { let n = 0, enb = 0; for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); if (d) { n++; if (d > enb) enb = d; } } return [n, enb]; };
 const yaz = (ad, [n, enb]) => { const kotu = enb > ESIK; console.log(`  ${kotu ? '✗' : '✓'} ${ad}${n ? ` — ${n} değer farklı, en büyük ${enb}` : ''}`); return kotu ? 1 : 0; };
@@ -24,7 +26,7 @@ const { sunucu, port } = await sunucuAc(); const tarayici = await tarayiciAc();
 let kusur = 0;
 try {
   const film = await sahneAc(tarayici, port, BOY);
-  const cek = (sayfa, kareler) => sayfa.evaluate(`(${AL})(${JSON.stringify(kareler)})`);
+  const cek = async (sayfa, kareler) => (await sayfa.evaluate(`(${AL})(${JSON.stringify(kareler)})`)).map((v) => Buffer.from(v, 'base64'));
   console.log('1) Sızıntı: bölüm tek başına ↔ bütün film (ileri, sonra geri sırayla)');
   const tek = {}, ornek = {};
   for (const [ad, [a, b]] of Object.entries(K.kes)) {

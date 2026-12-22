@@ -8,6 +8,7 @@
 //   node kurgu/kurgula.mjs                 4K ara dosyalardan iki teslim dosyası
 //   node kurgu/kurgula.mjs --w 720         deneme renderinden (cikti/ara-720) tek küçük dosya
 //   --ses dosya.wav   --sessiz   --crf 16   --yalniz-dogrula
+//   --kismi           render sürerken deneme: baştan itibaren hazır olan parçalarla kısa bir dosya (cikti/kismi-*.mp4)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -18,16 +19,20 @@ const arg = (ad, yedek) => { const es = process.argv.find((a) => a.startsWith(`-
 
 const W = +arg('w', 2160), H = Math.round(W * 16 / 9), TAM = W === 2160;
 const kurgu = JSON.parse(fs.readFileSync(path.join(KOK, 'kurgu/kurgu.json'), 'utf8'));
-const FPS = kurgu.fps, SURE = kurgu.sure, TOPLAM = Math.round(SURE * FPS);
+const FPS = kurgu.fps, KISMI = !!arg('kismi');
+let SURE = kurgu.sure, TOPLAM = Math.round(SURE * FPS);
 const ARA = path.resolve(arg('ara', path.join(KOK, 'cikti', TAM ? 'ara' : `ara-${W}`)));
 const CIKTI = path.resolve(arg('cikti', path.join(KOK, 'cikti')));
 const SES = arg('sessiz') ? null : path.resolve(arg('ses', path.join(KOK, 'ses/cikti/miks.wav')));
-const ana = path.join(CIKTI, TAM ? 'rango-reels-4k.mp4' : `rango-reels-${W}.mp4`);
-const kucuk = TAM ? path.join(CIKTI, 'rango-reels-1080.mp4') : null;
+const on = KISMI ? 'kismi' : 'rango-reels';
+const ana = path.join(CIKTI, TAM ? `${on}-4k.mp4` : `${on}-${W}.mp4`);
+const kucuk = TAM ? path.join(CIKTI, `${on}-1080.mp4`) : null;
 
 // —— parçalar ——
-const parcalar = fs.existsSync(ARA) ? fs.readdirSync(ARA).filter((d) => /^p_\d+\.json$/.test(d)).sort().map((d) => ({ ...JSON.parse(fs.readFileSync(path.join(ARA, d), 'utf8')), dosya: path.join(ARA, d.replace('.json', '.h264')) })) : [];
+let parcalar = fs.existsSync(ARA) ? fs.readdirSync(ARA).filter((d) => /^p_\d+\.json$/.test(d)).sort().map((d) => ({ ...JSON.parse(fs.readFileSync(path.join(ARA, d), 'utf8')), dosya: path.join(ARA, d.replace('.json', '.h264')) })) : [];
 function parcalariDenetle() {
+  if (KISMI) { let k = 0; const hazir = []; for (const p of parcalar) { if (p.k0 !== k || !fs.existsSync(p.dosya)) break; hazir.push(p); k = p.k1; }
+    if (!hazir.length) throw new Error('Henüz hazır parça yok.'); parcalar = hazir; TOPLAM = k; SURE = k / FPS; }
   let k = 0; const imzalar = new Set();
   for (const p of parcalar) { if (p.k0 !== k) throw new Error(`Parçalar kesintili: ${k}. kare eksik (${path.basename(p.dosya)} ${p.k0}'dan başlıyor).`);
     if (!fs.existsSync(p.dosya)) throw new Error(`Parça dosyası yok: ${p.dosya}`); if (p.w !== W) throw new Error(`Parça genişliği ${p.w}, beklenen ${W}`); k = p.k1; imzalar.add(p.imza); }
@@ -78,18 +83,18 @@ function dogrula(dosya, w, h) {
   if (s) { denet('ses', s.codec_name === 'aac' && +s.sample_rate === 48000, `${s.codec_name} ${s.sample_rate} Hz ${s.channels} kanal ${(+s.duration).toFixed(3)} sn`);
     const e = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', dosya, '-vn', '-af', 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
     const ozet = e.slice(e.lastIndexOf('Summary:')), I = +(/I:\s+(-?[\d.]+) LUFS/.exec(ozet) || [])[1], TP = +(/Peak:\s+(-?[\d.]+) dBFS/.exec(ozet) || [])[1];
-    denet('ses yüksekliği', I > -15.5 && I < -12.5 && TP <= -0.9, `${I} LUFS, gerçek tepe ${TP} dBTP`);
+    denet('ses yüksekliği', KISMI || (I > -15.5 && I < -12.5 && TP <= -0.9), `${I} LUFS, gerçek tepe ${TP} dBTP`);
   } else sonuc.push('– ses: yok');
   // son kare en az iki saniye durağan mı? (kart oturduktan sonraki bölümde donma algılanmalı)
   const t0 = kurgu.an.kartSabit + 0.05, d = SURE - t0 - 0.1;
   const f = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-ss', String(t0), '-i', dosya, '-an', '-vf', `scale=540:-2,freezedetect=n=0.0015:d=${d.toFixed(2)}`, '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
-  denet('son kare durağan', /freeze_start: 0(\.0\d*)?\b/.test(f), `${(SURE - kurgu.an.kartSabit).toFixed(2)} sn (kart ${kurgu.an.kartSabit.toFixed(2)} sn'de oturuyor)`);
+  if (!KISMI) denet('son kare durağan', /freeze_start: 0(\.0\d*)?\b/.test(f), `${(SURE - kurgu.an.kartSabit).toFixed(2)} sn (kart ${kurgu.an.kartSabit.toFixed(2)} sn'de oturuyor)`);
   sonuc.push(`  dosya boyu: ${(j.format.size / 1048576).toFixed(1)} MB`);
   console.log(`\n${path.basename(dosya)}\n  ` + sonuc.join('\n  '));
   return hata;
 }
 
-if (!arg('yalniz-dogrula')) await kodla();
+if (!arg('yalniz-dogrula')) await kodla(); else if (KISMI) parcalariDenetle();
 let hatalar = dogrula(ana, W, H);
 if (kucuk) hatalar = hatalar.concat(dogrula(kucuk, 1080, 1920));
 await calistir('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', ana, '-frames:v', '1', '-update', '1', path.join(CIKTI, 'ilk-kare.png')]);

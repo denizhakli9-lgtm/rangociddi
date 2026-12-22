@@ -9,8 +9,9 @@
 // 10e a card with a matched service (fed through the home list, which passes item.match): the exact price of that
 //     service, the availability next to the place; a first free time for another service is not shown; the
 //     database's today_open=false gives "İlk müsait: Yarın …", never "Bugün dolu"
-// 10f English spot check; iPhone 13 screenshot of the home page; a card with today's times that starts beyond the
-//     screen edge does not widen the phone page, and the tab bar stays in view
+// 10f English spot check (distances with a decimal point: "2.1 km"; Turkish "2,1 km"); iPhone 13 screenshot of the
+//     home page; a card with today's times that starts beyond the screen edge does not widen the phone page, and the
+//     tab bar stays in view
 // 10g search: the card prices the service that was searched for ("Saç Kesimi ₺550"), not the business minimum
 //     (needs Search.tsx to pass `match` to BusinessCard)
 // The browser clock is fixed at 12:00 İstanbul today, so "today", "tomorrow" and the open hours are stable.
@@ -121,7 +122,7 @@ async function home(browser) {
 
   const nails = await cardText(page, 'lila-nail-studio');
   log('nails card:', JSON.stringify(nails));
-  assert.match(nails, /Konak · 2\.1 km · İlk müsait: Bugün 18:30/, 'free today: the first time sits next to the place');
+  assert.match(nails, /Konak · 2,1 km · İlk müsait: Bugün 18:30/, 'free today: the first time sits next to the place');
   assert.match(nails, /Bugün 18:30 19:30 20:00/, "today's free times as chips");
   assert.match(nails, /Protez Tırnak ₺600$/, 'the footer prices the service the times are for, exactly');
   assert.ok(!nails.includes('’den'), 'no "from" price when a service is priced');
@@ -228,13 +229,13 @@ async function matched(browser) {
   await card(page, 'lila-nail-studio').waitFor({ timeout: 20000 });
   const nails = await cardText(page, 'lila-nail-studio');
   log('matched nails card:', JSON.stringify(nails));
-  assert.match(nails, /Konak · 2\.1 km · Şu an açık Kalıcı Oje ₺400$/, 'a first free time for another service is not shown next to the searched price; the hours text stays');
+  assert.match(nails, /Konak · 2,1 km · Şu an açık Kalıcı Oje ₺400$/, 'a first free time for another service is not shown next to the searched price; the hours text stays');
   assert.ok(!/18:30/.test(nails), "the other service's times are not shown");
   const hair = await cardText(page, 'usta-makas-kuafor');
   log('matched hair card:', JSON.stringify(hair));
-  assert.match(hair, /Karşıyaka · 4\.5 km · İlk müsait: Yarın 10:00 Saç Kesimi ₺550$/, 'today_open false: "İlk müsait", never "Bugün dolu"; the availability moves up next to the place');
+  assert.match(hair, /Karşıyaka · 4,5 km · İlk müsait: Yarın 10:00 Saç Kesimi ₺550$/, 'today_open false: "İlk müsait", never "Bugün dolu"; the availability moves up next to the place');
   assert.ok(!hair.includes('’den'), 'no "from" price');
-  assert.match(await cardText(page, 'defne-cilt-bakim'), /Bornova · 6\.2 km 7 gün içinde boş saat yok ₺800’den$/, 'a card without a match is unchanged');
+  assert.match(await cardText(page, 'defne-cilt-bakim'), /Bornova · 6,2 km 7 gün içinde boş saat yok ₺800’den$/, 'a card without a match is unchanged');
   await closeCookieNote(page);
   await page.locator('main section').filter({ hasText: 'randevu alabileceğiniz işletmeler' }).first().scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${OUT}/s10_card_match.png`, fullPage: false });
@@ -277,8 +278,9 @@ async function english(browser) {
   await page.goto(`${BASE}/`);
   await card(page, 'lila-nail-studio').waitFor({ timeout: 20000 });
   assert.match(await cardText(page, 'lila-nail-studio'), /First available: Today 18:30/, 'English availability line');
+  assert.match(await cardText(page, 'lila-nail-studio'), /Konak · 2\.1 km · /, 'English distance: decimal point (Turkish: 2,1 km)');
   await page.getByRole('link', { name: 'Available today' }).waitFor();
-  log('PASS 10f English: "First available: Today 18:30", "Available today"');
+  log('PASS 10f English: "First available: Today 18:30", "2.1 km", "Available today"');
   await context.close();
 
   const phone = await open(browser, homeState().state, iphone);

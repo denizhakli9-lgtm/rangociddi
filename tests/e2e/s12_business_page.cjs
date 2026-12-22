@@ -13,6 +13,7 @@
 // 12i header photos: stock (Pexels) photos are not shown (labelled sector cover, no request to Pexels); work
 //     photos stay in the "Çalışmalar" tab (the header matches the static page); an own gallery photo has no tag
 // 12j English spot check
+// 12k distance from the visitor: "Size 3,8 km uzaklıkta" (decimal comma), English "3.8 km away"
 // The browser clock is fixed at 12:00 İstanbul today (hours 09–21), so "today", "tomorrow" and "open" are stable.
 const { chromium, devices } = require('playwright');
 const assert = require('node:assert/strict');
@@ -442,6 +443,23 @@ async function english(browser) {
   await context.close();
 }
 
+async function distance(browser) {
+  // The visitor chose Konak, İzmir; the owner's pin is 0.0342° further north: 3.80 km.
+  const visitor = { label: 'Konak', city: 'İzmir', lat: 38.4189, lng: 27.1287, precise: true };
+  for (const [locale, expected] of [['tr-TR', 'Size 3,8 km uzaklıkta'], ['en-US', '3.8 km away']]) {
+    const { state, b } = build({ firstSlot: firstToday, business: { latitude: 38.4531, longitude: 27.1287 } });
+    const { context, page, errors } = await open(browser, state, { ...desktop, locale });
+    await page.addInitScript((loc) => localStorage.setItem('veyra.location', JSON.stringify(loc)), visitor);
+    await page.goto(`${BASE}/i/${b.slug}`);
+    const line = page.locator('p', { hasText: locale === 'tr-TR' ? /uzaklıkta$/ : / away$/ });
+    await line.waitFor({ timeout: 20000 });
+    assert.equal(flat(await line.innerText()), expected, `${locale}: distance with the decimal mark of the language`);
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+  log('12k distance: "Size 3,8 km uzaklıkta", "3.8 km away" PASS');
+}
+
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch();
@@ -455,6 +473,7 @@ async function english(browser) {
     await slotPickerLookAhead(browser);
     await headerPhotos(browser);
     await english(browser);
+    await distance(browser);
     log('ALL PASS');
   } finally {
     await browser.close();

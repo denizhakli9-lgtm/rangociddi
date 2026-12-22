@@ -100,7 +100,7 @@ async function chosenDistrict(browser) {
   assert.match(second, /Şu an açık 800 m Yürüyerek 10 dk/, `a business full today but open says so: ${second}`);
   const third = flat(await rows(page).nth(2).innerText());
   assert.match(third, /^YENİ Lila Nail Studio/, 'the business that joined this month carries "Yeni"');
-  assert.match(third, /Bugün 15:00 boş 1\.4 km/, `third row: ${third}`);
+  assert.match(third, /Bugün 15:00 boş 1,4 km/, `third row: ${third}`);
   assert.equal(await hood(page).getByRole('link', { name: /Tümünü gör/ }).getAttribute('href'), '/ara?sirala=mesafe', 'see all: nearest first');
   log('PASS 15a chosen district: three rows within 2 km, distances, walking minutes, today, open, new');
 

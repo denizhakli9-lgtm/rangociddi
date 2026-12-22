@@ -42,6 +42,32 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 ---
 
+## Hostinger güvenlik uyarıları: `plist` ve `flatted` (22 Aralık 2026) – ✅ MAIN'DE
+
+**Neden:** Hostinger → Güvenlik → Güvenlik Açıkları iki npm paketi bildirdi: `plist` 3.1.1 (yüksek, CVE-2026-124078 /
+GHSA-rwwr-mcmf-whxp: ikili plist çözümleyicisinde sınırsız özyineleme) ve `flatted` 3.5.1 (GHSA-w3xw-5r53-33f3; açık
+paketin Go sürümünde, JavaScript sürümünü etkilemiyor). İkisi de yalnızca geliştirme araçlarında: `plist`
+Capacitor'ın komut satırı aracında (`npx cap sync`, `Info.plist` okuma/yazma), `flatted` ESLint'in önbelleğinde.
+Sitenin dosyalarına (`dist/`) ve uygulamaların içine girmiyorlar; gerçek risk yoktu, uyarı paket dosyasından geliyordu.
+
+**Ne değişti (yalnızca `package.json` ve `package-lock.json`):**
+- `flatted` 3.6.1 (izin verilen aralıkta küçük güncelleme).
+- `plist` 5.2.2: `package.json` → `overrides` ile zorlandı. Capacitor (9.2 dahil) hâlâ `plist` 3 istiyor; Capacitor
+  `plist`'i kendisi güncelleyince bu satır silinebilir. `plist` 5 yalnızca ES modülü olduğu için Capacitor'ın aracı
+  onu Node'un `require(esm)` desteğiyle yükler: **Node 20.19 ya da 22.12 ve üstü gerekir** (`engines` zaten
+  `>=20.19.0`; rehberdeki Node.js 22 LTS yeterli). Mac'te `node -v` ile bakılabilir.
+
+**Denendi:** `npm audit` 0 açık; `npm run typecheck`, `npx eslint .` (0 hata), `npm run build` temiz; `npx cap sync ios`
+`plist` 5 ile sorunsuz; Capacitor'ın `plist` kullanan üç yolu (`spm.js`, `cordova.js`, `simple-plist`) yükleniyor ve
+`plist.parse`/`plist.build` çalışıyor. Android derlemesi GitHub Actions'ta (Node 22) doğrulanır.
+
+**Mac'te sonraki derlemede:** `git pull && npm ci`. `npx cap sync` "ERR_REQUIRE_ESM" verirse Node eski demektir:
+nodejs.org'dan güncel Node.js 22 LTS'i kur.
+
+**Geri alma:** `package.json`'daki `"plist": "^5.0.1"` satırını sil, `npm install`.
+
+---
+
 ## Mobil arayüz düzeltmeleri (Android ve iOS), "Mahallende neler var?" ve Instagram (20 Aralık 2026) – ⏳ YAYIN BEKLİYOR
 
 **Neden:** Android bir telefonda uygulama içi görüntüde hatalar fark edildi. Uygulamanın arayüzü telefon ve tabletlerde baştan sona denetlendi: önce Android'de (69 bulgu, 66'sı gerçek), sonra iPhone ve iPad'de (36 bulgu, hiçbiri yüksek önemde değil). Aynı sürümde iki istek de eklendi: uygulamaya Instagram hesabı ve siteyle uygulamada "Mahallende neler var?" bölümü.

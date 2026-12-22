@@ -175,6 +175,18 @@ async function phone(browser) {
   assert.equal(m.iw, 390, `the page is as wide as the screen (was ~1150 with the escaping label): ${m.iw}`);
   assert.equal(m.sw, 390, 'nothing scrolls sideways');
   assert.ok(m.rows.every((r) => r <= 390 - 16), `rows fit inside the page padding: ${m.rows}`);
+  // Whatever a page puts beyond the screen edge, the layout clips it: the tab bar keeps the screen's width.
+  const stray = await page.evaluate(async () => {
+    const el = document.createElement('span');
+    el.style.cssText = 'position:absolute;left:1400px;width:60px;height:10px';
+    document.querySelector('main').append(el);
+    await new Promise((r) => setTimeout(r, 300));
+    const tabs = [...document.querySelectorAll('[data-tabbar] a')].map((a) => Math.round(a.getBoundingClientRect().right));
+    const out = { iw: window.innerWidth, sw: document.documentElement.scrollWidth, tabs };
+    el.remove();
+    return out;
+  });
+  assert.ok(stray.iw === 390 && stray.sw === 390 && stray.tabs.length === 5 && stray.tabs.every((r) => r <= 390), `a stray element does not push the tab bar off screen (${JSON.stringify(stray)})`);
   await hood(page).scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${OUT}/s15_iphone.png` });
   log('PASS 15e phone: page exactly screen-wide, rows fit');

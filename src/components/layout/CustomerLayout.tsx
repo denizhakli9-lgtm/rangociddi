@@ -95,7 +95,9 @@ export function CustomerLayout() {
 
   return (
     // overflow-x-clip: page-wide bands (`.bleed`) are sized with 100vw, which includes the scrollbar.
-    <div className="flex min-h-screen flex-col overflow-x-clip bg-ink">
+    // relative: the clip then also covers absolutely positioned descendants. One of those past the screen
+    // edge widens the page, and on Android the fixed tab bar with it (only "Keşfet" stayed in view).
+    <div className="relative flex min-h-screen flex-col overflow-x-clip bg-ink">
       <header className="sticky top-0 z-40 border-b border-line bg-ink/95 pt-[env(safe-area-inset-top)] backdrop-blur-md">
         <div className={`mx-auto flex h-16 max-w-6xl items-center px-4 sm:px-6 lg:gap-7 ${compactGuest ? 'gap-3 sm:gap-4' : 'gap-4'}`}>
           {/* The 34px logo with a 44px tall touch target (the ::before), nothing drawn around it. */}

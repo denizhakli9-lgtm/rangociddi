@@ -5,7 +5,7 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 ---
 
-## Telefon bildirimleri ve müşterilere duyuru (22 Aralık 2026) – ⏳ YAYIN BEKLİYOR
+## Telefon bildirimleri ve müşterilere duyuru (22 Aralık 2026) – ⏳ SUNUCU TARAFI CANLIDA, SİTE VE UYGULAMALAR BEKLİYOR
 
 **Neden:** Bildirimler yalnızca uygulamanın içinde, zil simgesinde görünüyordu; uygulama kapalıyken kimsenin haberi olmuyordu. Yönetici duyurusu da yalnızca işletmelere gönderilebiliyordu.
 
@@ -17,8 +17,8 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 ### Yayın sırası
 
-1. **Veritabanı:** `supabase/migrations/20261222090000_push_notifications.sql`. Yalnızca ekleme yapar, eski sürümler etkilenmez.
-2. **Edge Function:** `push-send` (`verify_jwt` kapalı; çağrıyı veritabanının gizli anahtarı doğrular).
+1. ✅ **Veritabanı (22 Aralık 2026'da kuruldu):** `supabase/migrations/20261222090000_push_notifications.sql`. Yalnızca ekleme yapar, eski sürümler etkilenmez.
+2. ✅ **Edge Function (22 Aralık 2026'da kuruldu):** `push-send` (`verify_jwt` kapalı; çağrıyı veritabanının gizli anahtarı doğrular).
 3. **Site:** `main`'e birleştirme. Müşteri duyurusu bununla açılır. 1. adımdan önce yapılırsa müşteriye gönderim hata verir.
 4. **Anahtarlar:** Firebase ve Apple ayarları, `MOBIL-REHBERI.md` 3g.
 5. **Uygulamalar:** Yeni Android ve iOS sürümü. `GOOGLE_SERVICES_JSON` sırrı derlemeden önce eklenmiş olmalı.

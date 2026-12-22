@@ -51,6 +51,10 @@ const config: CapacitorConfig = {
       overlaysWebView: true,
       style: 'LIGHT',
     },
+    // Uygulama açıkken gelen telefon bildirimi de ekranda görünür (src/lib/push.ts).
+    PushNotifications: {
+      presentationOptions: ['banner', 'list', 'sound'],
+    },
     // "Google ile devam et" / "Apple ile devam et" (@capgo/capacitor-social-login, src/lib/socialAuth.ts).
     // Yalnızca kullanılan sağlayıcılar pakete girer; Facebook ve X (Twitter) SDK'ları eklenmez
     // (`npx cap sync` bu ayara göre eklentinin Package.swift ve Gradle bağımlılıklarını düzenler).

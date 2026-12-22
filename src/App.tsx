@@ -6,6 +6,7 @@ import { PageLoader } from '@/components/ui/Feedback';
 import { ScrollToTop } from '@/components/ScrollToTop';
 import { CookieNotice } from '@/components/legal/CookieNotice';
 import { NewSocialAccountNotice } from '@/components/NewSocialAccountNotice';
+import { PushSync } from '@/components/PushSync';
 import { maintenanceActive } from '@/lib/maintenance';
 import { isNative, openedFromApp } from '@/lib/platform';
 import { lazyPage } from '@/lib/lazyPage';
@@ -143,6 +144,7 @@ export default function App() {
       {!isNative && !openedFromApp && <CookieNotice />}
       {/* Once, after a Google / Apple sign-in opened a new customer account (a business owner may have meant their business account). */}
       <NewSocialAccountNotice />
+      <PushSync />
     </BrowserRouter>
   );
 }

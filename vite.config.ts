@@ -226,6 +226,9 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(supabase.url),
       'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify(supabase.key),
       'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify(supabase.key),
+      // Android telefon bildirimleri (src/lib/push.ts) yalnızca Firebase dosyasıyla derlenince açılır; dosyasız bir
+      // uygulamada Firebase'e başvurmak uygulamayı kapatır. Dosyayı scripts/android-prepare.mjs projeye kopyalar.
+      'import.meta.env.VITE_PUSH_ANDROID': JSON.stringify(existsSync('google-services.json') ? '1' : ''),
     },
     plugins: [react(), headHints(supabase.url), supabaseCsp(supabase.url), seoPrerender(supabase)],
     build: {

@@ -5,6 +5,43 @@ Aşağıdaki adımları **sırayla** uygulayın.
 
 ---
 
+## Telefon bildirimleri ve müşterilere duyuru (22 Aralık 2026) – ⏳ YAYIN BEKLİYOR
+
+**Neden:** Bildirimler yalnızca uygulamanın içinde, zil simgesinde görünüyordu; uygulama kapalıyken kimsenin haberi olmuyordu. Yönetici duyurusu da yalnızca işletmelere gönderilebiliyordu.
+
+**Ne değişti:**
+
+- **Telefona bildirim (Android ve iOS uygulaması):** `notifications` tablosuna yazılan her bildirim, alıcının giriş yaptığı telefonlara da gider. Dokununca ilgili sayfa açılır ve bildirim okundu olur. Girişten sonra bir kez izin sorulur; izin kapalıysa Bildirimler sayfası nasıl açılacağını söyler. Çıkış yapınca telefonun kaydı silinir. Kod: `src/lib/push.ts`, `supabase/functions/push-send`.
+- **Müşterilere duyuru:** Yönetim → Bildirim gönder → **Müşteriler**: tüm müşteriler ya da seçilenler. "Son gönderilenler"deki **Metni kullan** aynı metni diğer gruba da göndermeyi kolaylaştırır.
+- **Aydınlatma metni:** Telefonun bildirim adresi ve Apple/Google aktarımı eklendi (`privacy` sürümü 2026-12-22). Yayından önce okuyun.
+
+### Yayın sırası
+
+1. **Veritabanı:** `supabase/migrations/20261222090000_push_notifications.sql`. Yalnızca ekleme yapar, eski sürümler etkilenmez.
+2. **Edge Function:** `push-send` (`verify_jwt` kapalı; çağrıyı veritabanının gizli anahtarı doğrular).
+3. **Site:** `main`'e birleştirme. Müşteri duyurusu bununla açılır. 1. adımdan önce yapılırsa müşteriye gönderim hata verir.
+4. **Anahtarlar:** Firebase ve Apple ayarları, `MOBIL-REHBERI.md` 3g.
+5. **Uygulamalar:** Yeni Android ve iOS sürümü. `GOOGLE_SERVICES_JSON` sırrı derlemeden önce eklenmiş olmalı.
+
+### Yayından sonra test edin
+
+- Yeni sürümde giriş yapın, izin verin, uygulamayı kapatın. Yönetimden "Seçtiklerim" ile yalnızca kendi hesabınıza duyuru gönderin: birkaç saniyede telefona gelmeli, dokununca seçtiğiniz sayfa açılmalı.
+- Çıkış yapıp yeniden gönderin: telefona gelmemeli.
+
+### Bilinen sınırlar
+
+- Web sitesini tarayıcıdan kullananlara telefon bildirimi gitmez; uygulama gerekir.
+- **Reklam içerikli duyuru:** Kampanya/indirim bildirimi için müşterinin önceden onayı gerekir (İYS, KVKK, App Store 4.5.4). Böyle bir onay kutusu henüz yok; ekranda uyarı var.
+- **Randevu hatırlatması** bugün yalnızca müşteri Bildirimler sayfasını açınca oluşuyor (`generate_my_reminders`), bu yüzden telefona kendiliğinden gitmez.
+- Telefona giden metin Türkçedir; uygulama içindeki İngilizce çeviri telefonda uygulanmaz.
+- Telefona bir saat içinde gönderilemeyen bildirim yalnızca uygulamada kalır.
+
+### Testler
+
+`supabase/tests/run.sh` (kuyruk, yetkiler, müşteri duyurusu), `supabase/tests/push_send_test.ts` (taklit Apple/Google) ve `tests/e2e/s16_push.cjs`. Veritabanı testleri, aynı çalışan kimliği iki kez kullanıldığı için yarıda duruyordu; düzeltildi. Gerçek telefonda deneme anahtarlar girilince yapılabilir.
+
+---
+
 ## Mobil arayüz düzeltmeleri (Android ve iOS), "Mahallende neler var?" ve Instagram (20 Aralık 2026) – ⏳ YAYIN BEKLİYOR
 
 **Neden:** Android bir telefonda uygulama içi görüntüde hatalar fark edildi. Uygulamanın arayüzü telefon ve tabletlerde baştan sona denetlendi: önce Android'de (69 bulgu, 66'sı gerçek), sonra iPhone ve iPad'de (36 bulgu, hiçbiri yüksek önemde değil). Aynı sürümde iki istek de eklendi: uygulamaya Instagram hesabı ve siteyle uygulamada "Mahallende neler var?" bölümü.

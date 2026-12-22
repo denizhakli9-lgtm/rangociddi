@@ -5,6 +5,7 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { isTextField } from '@/lib/keyboard';
 import { isNative } from '@/lib/platform';
+import { initPush } from '@/lib/push';
 import { pageColor } from '@/lib/theme';
 
 const SITE_HOSTS = ['rango.com.tr', 'www.rango.com.tr'];
@@ -186,6 +187,9 @@ export function initNative() {
       /* not a URL we handle */
     }
   });
+
+  // A tapped phone notification opens the page it is about.
+  initPush(goTo);
 
   // Hide the launch screen once the first frame is drawn.
   requestAnimationFrame(() => void SplashScreen.hide({ fadeOutDuration: 200 }));

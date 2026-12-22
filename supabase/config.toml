@@ -30,3 +30,8 @@ verify_jwt = true
 
 [functions.apple-revoke]
 verify_jwt = true
+
+# Phone notifications: called by the database (private.push_kick) without a user token; the X-Push-Secret header is
+# checked by push_claim. Secrets: APPLE_TEAM_ID, APNS_KEY_ID, APNS_PRIVATE_KEY, FCM_SERVICE_ACCOUNT.
+[functions.push-send]
+verify_jwt = false

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
+import { pushActive } from '@/lib/push';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 
@@ -41,8 +42,9 @@ export function useUnreadCount(): number {
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` }, (payload) => {
         setTick((n) => n + 1);
         const row = payload.new as { type?: string; title?: string };
-        // Announcements from Rango are not tied to something the person just did, so point them out.
-        if (row.type === 'announcement' && row.title) toast(row.title, 'info');
+        // Announcements from Rango are not tied to something the person just did, so point them out,
+        // unless the phone already shows them as an alert.
+        if (!pushActive() && row.type === 'announcement' && row.title) toast(row.title, 'info');
       })
       .subscribe();
     return () => {

@@ -263,6 +263,42 @@ In this version:
 ```
 Play metinlerinde iPhone, iOS ve App Store geçmez. Mağaza görsellerini de bu sürümle değiştir (3e: yeni arayüzden, 21 Aralık).
 
+## 3g. Telefon bildirimleri (push) kurulumu (22 Aralık 2026)
+
+Uygulamadaki her bildirim (yeni randevu, onay, iptal, mesaj, yöneticinin duyurusu) telefona da gider: iPhone'a Apple (APNs), Android'e Google (Firebase) üzerinden. Bunun için bir kerelik üç ayar gerekir. Ayarlar yapılmadan da site ve uygulama eskisi gibi çalışır, yalnızca telefona bildirim gitmez.
+
+**A) Android – Firebase**
+
+1. [console.firebase.google.com](https://console.firebase.google.com) → **Proje ekle**. Google ile giriş için kullandığın Google Cloud projesini seçebilirsin. Google Analytics'i **kapalı** bırak (uygulama analitik kullanmıyor; mağaza beyanları buna göre).
+2. Projede **Android uygulaması ekle** → paket adı `tr.com.rango.app` → **google-services.json** dosyasını indir. Sonraki adımları ("SDK ekle" vb.) geç, kod hazır.
+3. GitHub'da depo → **Settings → Secrets and variables → Actions → New repository secret** → ad `GOOGLE_SERVICES_JSON`, değer dosyanın içeriğinin tamamı. (Bilgisayarında derliyorsan dosyayı proje klasörüne koy; git'e girmez.)
+4. Firebase → ⚙ **Proje ayarları → Hizmet hesapları → Yeni özel anahtar oluştur**. İnen JSON **gizlidir**: yalnızca aşağıdaki C adımına gir, sonra sil.
+
+**B) iPhone – Apple**
+
+1. [developer.apple.com](https://developer.apple.com/account/resources/authkeys/list) → **Keys → +** → ad `Rango Push`, **Apple Push Notifications service (APNs)** kutusunu işaretle (ortam: Sandbox & Production) → Continue → Register → **.p8** dosyasını indir (bir kez indirilebilir) ve **Key ID**'yi not et.
+2. Uygulama kimliğindeki **Push Notifications** yetkisini Xcode ilk arşivde kendisi açar (`App.entitlements` hazır).
+
+**C) Supabase – gizli anahtarlar**
+
+Supabase → proje → **Edge Functions → Secrets**:
+
+| Ad | Değer |
+|---|---|
+| `FCM_SERVICE_ACCOUNT` | A4'teki JSON dosyasının içeriğinin tamamı |
+| `APNS_KEY_ID` | B1'deki Key ID (10 karakter) |
+| `APNS_PRIVATE_KEY` | `.p8` dosyasının içeriğinin tamamı |
+
+`APPLE_TEAM_ID` Apple ile giriş için zaten tanımlı olmalı; yoksa onu da ekle.
+
+**Sonra:** yeni Android ve iOS sürümünü çıkar. Bildirim yalnızca bu sürümü kuran ve izin veren kişiye gider; eski sürümde çalışmaz.
+
+**Mağaza beyanları:** App Store Connect → App Privacy'ye **Identifiers → Device ID** ekle (`APP-STORE-REHBERI.md`'deki tablo). Play Console → Veri güvenliği'nde **Cihaz veya diğer kimlikler**: toplanıyor, uygulama işlevselliği için.
+
+**Bildirim gelmiyorsa:** Supabase → Edge Functions → `push-send` → Logs. `no service configured`: C adımı eksik. `APNs answered 403`: Key ID, .p8 ya da Team ID yanlış. `android sign-in failed`: `FCM_SERVICE_ACCOUNT` yanlış. Hiç kayıt yoksa o hesabın kayıtlı telefonu yoktur (yeni sürümü açıp izin vermeli).
+
+---
+
 ## 4. Simge ve açılış ekranı
 
 Android'de bu adım `scripts/android-prepare.mjs` ile kendiliğinden yapılır. `assets/` klasöründe sitedeki logodan üretilmiş 1024×1024 `icon.png`, 2732×2732 `splash.png` (açık zemin `#f8f7f3`) ve `splash-dark.png` (koyu tema) var. Değiştirmek için bu dosyaları aynı boyutta yenileriyle değiştir.

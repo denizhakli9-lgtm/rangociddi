@@ -23,7 +23,7 @@ for _ in $(seq 1 60); do curl -s -o /dev/null "http://localhost:$PORT/" && break
 # Playwright genel (global) kuruluysa da bulunsun.
 export NODE_PATH="${NODE_PATH:-}:$(npm root -g)"
 rc=0
-for s in s1_campaign_booking s1b_variants s2_search_bulk s3_chat s4_social s5_skin s6_works s7_scroll s8_cart s9_education s10_cards_home s11_search s12_business_page s13_home_sectors s14_owner s15_neighborhood; do
+for s in s1_campaign_booking s1b_variants s2_search_bulk s3_chat s4_social s5_skin s6_works s7_scroll s8_cart s9_education s10_cards_home s11_search s12_business_page s13_home_sectors s14_owner s15_neighborhood s16_push; do
   echo "== $s"
   timeout 180 node "$DIR/$s.cjs" 2>&1 | grep -v "^\s*'\|^\s*at \|Warning: React" || true
   [ "${PIPESTATUS[0]}" = 0 ] || rc=1

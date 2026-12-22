@@ -643,7 +643,7 @@ INSERT INTO working_hours (business_id, weekday, open_time, close_time)
 SELECT b, d, '09:00', '18:00' FROM unnest(ARRAY['00000000-0000-0000-0000-0000000000b3', '00000000-0000-0000-0000-0000000000b4',
   '00000000-0000-0000-0000-0000000000b5', '00000000-0000-0000-0000-0000000000b7']::uuid[]) b, generate_series(1,7) d;
 INSERT INTO employees (id, business_id, full_name) VALUES
- ('00000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-0000000000b3', 'Usta 3'),
+ ('00000000-0000-0000-0000-00000000e303', '00000000-0000-0000-0000-0000000000b3', 'Usta 3'),
  ('00000000-0000-0000-0000-0000000000e4', '00000000-0000-0000-0000-0000000000b4', 'Usta 4'),
  ('00000000-0000-0000-0000-0000000000e5', '00000000-0000-0000-0000-0000000000b5', 'Usta 5'),
  ('00000000-0000-0000-0000-0000000000e7', '00000000-0000-0000-0000-0000000000b7', 'Usta 7');
@@ -657,8 +657,8 @@ INSERT INTO services (id, business_id, name, price, duration_minutes, sort_order
  ('00000000-0000-0000-0000-00000000d701', '00000000-0000-0000-0000-0000000000b7', 'Saç Kesimi', 200, 30, 0);
 INSERT INTO employee_services (employee_id, service_id)
 SELECT v.e::uuid, v.s::uuid FROM (VALUES
- ('00000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-00000000d301'), ('00000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-00000000d302'),
- ('00000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-00000000d303'), ('00000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-00000000d304'),
+ ('00000000-0000-0000-0000-00000000e303', '00000000-0000-0000-0000-00000000d301'), ('00000000-0000-0000-0000-00000000e303', '00000000-0000-0000-0000-00000000d302'),
+ ('00000000-0000-0000-0000-00000000e303', '00000000-0000-0000-0000-00000000d303'), ('00000000-0000-0000-0000-00000000e303', '00000000-0000-0000-0000-00000000d304'),
  ('00000000-0000-0000-0000-0000000000e4', '00000000-0000-0000-0000-00000000d401'), ('00000000-0000-0000-0000-0000000000e5', '00000000-0000-0000-0000-00000000d501'),
  ('00000000-0000-0000-0000-0000000000e7', '00000000-0000-0000-0000-00000000d701')) v(e, s);
 SELECT ((now() AT TIME ZONE 'Europe/Istanbul')::date + 3) AS d3 \gset
@@ -833,5 +833,86 @@ SELECT t.ok((SELECT cardinality(package_items) FROM services WHERE id = '0000000
 DELETE FROM services WHERE id = '00000000-0000-0000-0000-00000000d302';
 UPDATE services SET price = 650 WHERE id = '00000000-0000-0000-0000-00000000d303';
 SELECT t.ok((SELECT price = 650 AND cardinality(package_items) = 2 FROM services WHERE id = '00000000-0000-0000-0000-00000000d303'), 'içindeki hizmet silinen paket yine kaydedilebilir');
+
+
+\echo '=== Telefon bildirimleri (push) ve müşterilere duyuru'
+-- pg_net taslağı: istekleri tabloya yazar.
+CREATE SCHEMA net;
+CREATE TABLE net.calls (url text, headers jsonb);
+CREATE FUNCTION net.http_post(url text, body jsonb DEFAULT '{}', params jsonb DEFAULT '{}', headers jsonb DEFAULT '{}', timeout_milliseconds integer DEFAULT 5000)
+RETURNS bigint LANGUAGE sql AS $$ INSERT INTO net.calls VALUES ($1, $4) RETURNING 1::bigint $$;
+CREATE TABLE t.tok AS SELECT repeat('a1', 32) AS ios, 'cihaz-fcm-token_123456:ABC' AS android, (SELECT secret FROM private.push_config) AS secret;
+GRANT SELECT ON t.tok TO anon, authenticated, service_role;
+
+SELECT t.login('00000000-0000-0000-0000-0000000000a1'); SET ROLE authenticated;
+SELECT public.register_push_device((SELECT ios FROM t.tok), 'ios');
+SELECT public.register_push_device((SELECT ios FROM t.tok), 'ios');
+SELECT t.ok((SELECT count(*) = 1 FROM (SELECT id, platform FROM push_devices) d), 'sahip telefonunu kaydeder, ikinci kayıt çoğaltmaz');
+SELECT t.err($$SELECT token FROM push_devices$$, 'permission denied', 'cihaz anahtarı okunamaz');
+SELECT t.err($$SELECT public.register_push_device('../../x', 'ios')$$, 'VEYRA_INVALID_INPUT', 'geçersiz cihaz anahtarı reddedilir');
+SELECT t.err($$SELECT public.push_claim('x', ARRAY['ios'], 10)$$, 'permission denied', 'kullanıcı gönderim kuyruğunu okuyamaz');
+SELECT t.err($$SELECT public.admin_notify_customers(NULL, 'Merhaba', '', '/kesfet')$$, 'VEYRA_FORBIDDEN', 'yönetici olmayan müşterilere duyuru gönderemez');
+RESET ROLE; SELECT t.login('00000000-0000-0000-0000-0000000000c1'); SET ROLE authenticated;
+SELECT public.register_push_device((SELECT android FROM t.tok), 'android');
+SELECT t.ok((SELECT count(*) = 1 FROM (SELECT id FROM push_devices) d), 'müşteri yalnızca kendi telefonunu görür');
+RESET ROLE; SELECT t.login(NULL); SET ROLE anon;
+SELECT t.err($$SELECT public.register_push_device('cihaz-fcm-token_123456:XYZ', 'android')$$, 'permission denied', 'girişsiz telefon kaydedilemez');
+RESET ROLE;
+
+SELECT t.login('00000000-0000-0000-0000-0000000000ad'); SET ROLE authenticated;
+SELECT t.ok(public.admin_notify_businesses('all', '{}', 'Sahiplere duyuru', 'Metin', '/isletme') >= 2, 'işletmelere duyuru gider');
+SELECT t.ok(public.admin_notify_customers(NULL, 'Müşterilere duyuru', 'Metin', '/kesfet')
+  = (SELECT count(*) FROM profiles WHERE role = 'customer' AND deleted_at IS NULL AND NOT is_suspended), 'duyuru tüm müşterilere gider');
+SELECT t.ok(public.admin_notify_customers(ARRAY['00000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-0000000000a1']::uuid[], 'Seçili duyuru', '', NULL) = 1, 'seçili duyuruda müşteri olmayan hesap atlanır');
+SELECT t.err($$SELECT public.admin_notify_customers('{}', 'Boş seçim', '', '/kesfet')$$, 'VEYRA_INVALID_INPUT', 'boş seçim herkese gitmez');
+SELECT t.err($$SELECT public.admin_notify_customers(NULL, 'Dış bağlantı', '', '//evil.tld')$$, 'VEYRA_INVALID_INPUT', 'müşteri duyurusunda dış bağlantı olmaz');
+SELECT t.ok((SELECT array_agg(audience ORDER BY audience) FROM admin_broadcasts) @> ARRAY['customers', 'customers_selected'], 'müşteri duyuruları geçmişe yazılır');
+RESET ROLE; SELECT t.login(NULL);
+SELECT t.ok((SELECT count(*) = 2 FROM private.push_queue), 'yalnızca telefonu kayıtlı kullanıcılar için kuyruğa girer');
+SELECT t.ok((SELECT count(*) = 2 AND bool_and(headers ->> 'X-Push-Secret' = (SELECT secret FROM t.tok)) FROM net.calls), 'duyuru başına tek çağrı yapılır');
+
+SET ROLE service_role;
+SELECT t.err($$SELECT * FROM public.push_claim('yanlis', ARRAY['ios', 'android'], 10)$$, 'VEYRA_FORBIDDEN', 'yanlış gizli anahtarla kuyruk okunamaz');
+SELECT t.ok((SELECT count(*) = 0 FROM public.push_claim((SELECT secret FROM t.tok), '{}', 10)), 'servis ayarlı değilse satır alınmaz');
+SELECT t.ok((SELECT count(*) = 1 AND min(title) = 'Sahiplere duyuru' AND min(link) = '/isletme' FROM public.push_claim((SELECT secret FROM t.tok), ARRAY['ios'], 10)), 'iOS satırı alınır');
+SELECT t.ok((SELECT count(*) = 0 FROM public.push_claim((SELECT secret FROM t.tok), ARRAY['ios'], 10)), 'alınan satır ikinci kez verilmez');
+RESET ROLE;
+UPDATE private.push_queue SET claimed_at = now() - interval '3 minutes' WHERE claimed_at IS NOT NULL;
+SET ROLE service_role;
+CREATE TEMP TABLE claimed AS SELECT * FROM public.push_claim((SELECT secret FROM t.tok), ARRAY['ios', 'android'], 10);
+SELECT t.ok((SELECT count(*) = 2 FROM claimed), 'yarım kalan gönderim yeniden denenir');
+SELECT public.push_finish((SELECT secret FROM t.tok), (SELECT array_agg(queue_id) FROM claimed), '{}');
+RESET ROLE;
+SELECT t.ok((SELECT count(*) = 0 FROM private.push_queue), 'gönderilen satır kuyruktan silinir');
+
+-- Aynı telefonda başka hesap: eski hesabın bekleyen bildirimi yeni hesaba gitmez.
+SELECT public.notify('00000000-0000-0000-0000-0000000000c1', 'support', 'Eski hesaba', '', '/destek');
+SELECT t.login('00000000-0000-0000-0000-0000000000c2'); SET ROLE authenticated;
+SELECT public.register_push_device((SELECT android FROM t.tok), 'android');
+RESET ROLE;
+SELECT t.ok((SELECT count(*) = 0 FROM private.push_queue) AND (SELECT user_id = '00000000-0000-0000-0000-0000000000c2' FROM push_devices WHERE platform = 'android'),
+  'telefon yeni hesaba geçer, eski hesabın bildirimi düşer');
+
+-- Süresi geçen satır silinir, bekleyen satır yeniden denenir.
+SELECT public.notify('00000000-0000-0000-0000-0000000000c2', 'support', 'Eski', '', '/destek');
+UPDATE private.push_queue SET created_at = now() - interval '2 hours';
+SELECT public.notify('00000000-0000-0000-0000-0000000000c2', 'support', 'Yeni', '', '/destek');
+UPDATE private.push_queue SET created_at = now() - interval '1 minute' WHERE created_at > now() - interval '1 hour';
+TRUNCATE net.calls;
+SELECT private.push_retry();
+SELECT t.ok((SELECT count(*) = 1 FROM private.push_queue) AND (SELECT count(*) = 1 FROM net.calls), 'bir saatlik satır düşer, bekleyen yeniden denenir');
+
+-- Çağrı hata verse de bildirim yazılır.
+ALTER FUNCTION net.http_post(text, jsonb, jsonb, jsonb, integer) RENAME TO http_post_kapali;
+SELECT public.notify('00000000-0000-0000-0000-0000000000c2', 'support', 'Yine de yazılır', '', '/destek');
+SELECT t.ok(EXISTS (SELECT 1 FROM notifications WHERE title = 'Yine de yazılır'), 'push hatası bildirimi engellemez');
+ALTER FUNCTION net.http_post_kapali(text, jsonb, jsonb, jsonb, integer) RENAME TO http_post;
+
+SELECT t.login(NULL); SET ROLE anon;
+SELECT public.unregister_push_device((SELECT ios FROM t.tok));
+RESET ROLE;
+SELECT t.ok((SELECT count(*) = 0 FROM push_devices WHERE platform = 'ios'), 'çıkıştan sonra telefon kaydı silinir');
+UPDATE profiles SET deleted_at = now() WHERE id = '00000000-0000-0000-0000-0000000000c2';
+SELECT t.ok((SELECT count(*) = 0 FROM push_devices), 'hesap silinince telefon kaydı silinir');
 
 \echo 'TÜM TESTLER GEÇTİ'

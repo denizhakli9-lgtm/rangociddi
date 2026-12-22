@@ -21,6 +21,8 @@
  *    (App/App.entitlements, CODE_SIGN_ENTITLEMENTS) and Google Sign-In's URL scheme, the reversed
  *    VITE_GOOGLE_IOS_CLIENT_ID (read like Vite does: environment, then .env files). Without that
  *    variable the scheme stays a placeholder and the app shows no Google button.
+ * 7. Phone notifications (src/lib/push.ts): the push entitlement and the two AppDelegate.swift methods that pass
+ *    Apple's device token to @capacitor/push-notifications.
  */
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, copyFileSync, readdirSync, unlinkSync } from 'node:fs';
@@ -173,6 +175,31 @@ if (existsSync(sceneDelegatePath)) {
   console.warn('[ios] SceneDelegate.swift yok: geri kaydırma hareketi eklenmedi.');
 }
 
+// ---------------------------------------------------------------- Phone notifications
+// Without these two methods Apple's device token never reaches the plugin. A fresh Capacitor template lacks them.
+const appDelegatePath = 'ios/App/App/AppDelegate.swift';
+const appDelegate = existsSync(appDelegatePath) ? readFileSync(appDelegatePath, 'utf8') : '';
+if (!appDelegate.includes('capacitorDidRegisterForRemoteNotifications')) {
+  const marker = '    func applicationWillResignActive(';
+  if (!appDelegate.includes(marker)) {
+    console.warn('[ios] AppDelegate.swift beklenen biçimde değil: telefon bildirimleri çalışmaz.');
+  } else {
+    const hooks = [
+      "    // Phone notifications: hands Apple's answer to @capacitor/push-notifications (src/lib/push.ts).",
+      '    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {',
+      '        NotificationCenter.default.post(name: .capacitorDidRegisterForRemoteNotifications, object: deviceToken)',
+      '    }',
+      '',
+      '    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {',
+      '        NotificationCenter.default.post(name: .capacitorDidFailToRegisterForRemoteNotifications, object: error)',
+      '    }',
+      '',
+      '',
+    ].join('\n');
+    writeFileSync(appDelegatePath, appDelegate.replace(marker, hooks + marker));
+  }
+}
+
 // ---------------------------------------------------------------- Privacy manifest
 const pbxPath = 'ios/App/App.xcodeproj/project.pbxproj';
 let pbx = readFileSync(pbxPath, 'utf8');
@@ -206,22 +233,28 @@ if (!pbx.includes('PrivacyInfo.xcprivacy')) {
   insertAfter(resources[0], `\t\t\t\t${BUILD_FILE} /* PrivacyInfo.xcprivacy in Resources */,`);
 }
 
-// ---------------------------------------------------------------- Sign in with Apple entitlement
-// Automatic signing turns the capability on for the App ID from this file at the next build / archive.
+// ---------------------------------------------------------------- Entitlements: Sign in with Apple, push
+// Automatic signing turns the capabilities on for the App ID from this file at the next build / archive, and
+// switches aps-environment to production for App Store and TestFlight builds.
 const entitlementsPath = 'ios/App/App/App.entitlements';
-const APPLE_SIGN_IN = '\t<key>com.apple.developer.applesignin</key>\n\t<array>\n\t\t<string>Default</string>\n\t</array>\n';
+const ENTITLEMENTS = {
+  'com.apple.developer.applesignin': '\t<key>com.apple.developer.applesignin</key>\n\t<array>\n\t\t<string>Default</string>\n\t</array>\n',
+  'aps-environment': '\t<key>aps-environment</key>\n\t<string>development</string>\n',
+};
 if (!existsSync(entitlementsPath)) {
   writeFileSync(
     entitlementsPath,
-    `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n${APPLE_SIGN_IN}</dict>\n</plist>\n`,
+    `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n${Object.values(ENTITLEMENTS).join('')}</dict>\n</plist>\n`,
   );
 } else {
-  const entitlements = readFileSync(entitlementsPath, 'utf8');
-  if (!entitlements.includes('com.apple.developer.applesignin')) {
+  let entitlements = readFileSync(entitlementsPath, 'utf8');
+  for (const [key, xml] of Object.entries(ENTITLEMENTS)) {
+    if (entitlements.includes(`<key>${key}</key>`)) continue;
     const end = entitlements.lastIndexOf('</dict>');
     if (end < 0) fail(`${entitlementsPath} beklenen biçimde değil.`);
-    writeFileSync(entitlementsPath, `${entitlements.slice(0, end)}${APPLE_SIGN_IN}${entitlements.slice(end)}`);
+    entitlements = `${entitlements.slice(0, end)}${xml}${entitlements.slice(end)}`;
   }
+  writeFileSync(entitlementsPath, entitlements);
 }
 // Listed in the App group so Xcode shows it (not a resource: it is only read by code signing).
 const ENTITLEMENTS_REF = 'A1B2C3D40000000000000003';

@@ -10,6 +10,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ui/Feedback';
+import { PushPrompt } from '@/components/PushPrompt';
 import type { AppNotification } from '@/lib/types';
 import { notificationBody, notificationTitle } from '@/i18n/notifications';
 import { tx } from '@/i18n/locale';
@@ -85,6 +86,8 @@ export default function Notifications() {
         </div>
         {unread > 0 && <Button size="sm" variant="ghost" icon={<CheckCheck className="h-4 w-4" />} onClick={markAll}>{tx('Tümünü okundu yap', 'Mark all as read')}</Button>}
       </div>
+
+      <PushPrompt />
 
       {loading ? (
         <SkeletonList count={4} className="h-20" />

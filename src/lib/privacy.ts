@@ -43,7 +43,7 @@ async function collectBusinesses(uid: string): Promise<Section> {
  */
 export async function exportMyData(profile: Profile): Promise<Blob> {
   const uid = profile.id;
-  const [{ data: auth }, appointments, payments, refunds, saleConsents, reviews, favorites, notifications, threads, businesses] = await Promise.all([
+  const [{ data: auth }, appointments, payments, refunds, saleConsents, reviews, favorites, notifications, pushDevices, threads, businesses] = await Promise.all([
     supabase.auth.getUser(),
     collect(supabase.from('appointments').select('*').eq('customer_id', uid).order('starts_at', { ascending: false })),
     collect(supabase.from('payments').select('id,appointment_id,amount,currency,status,provider,card_brand,card_last4,paid_at,refunded_amount,refunded_at,created_at').eq('customer_id', uid)),
@@ -53,6 +53,8 @@ export async function exportMyData(profile: Profile): Promise<Blob> {
     collect(supabase.from('reviews').select('*').eq('customer_id', uid)),
     collect(supabase.from('favorites').select('business_id,created_at').eq('customer_id', uid)),
     collect(supabase.from('notifications').select('*').eq('user_id', uid).order('created_at', { ascending: false })),
+    // The phones that receive notifications (the token itself is not readable).
+    collect(supabase.from('push_devices').select('platform,created_at,last_seen_at').eq('user_id', uid)),
     collect(supabase.from('support_threads').select('*').eq('user_id', uid)),
     profile.role === 'business' ? collectBusinesses(uid) : Promise.resolve<Section>({ rows: [] }),
   ]);
@@ -105,6 +107,7 @@ export async function exportMyData(profile: Profile): Promise<Blob> {
     reviews,
     favorites,
     notifications,
+    push_devices: pushDevices,
     support_threads: threads,
     support_messages: supportMessages,
     businesses,

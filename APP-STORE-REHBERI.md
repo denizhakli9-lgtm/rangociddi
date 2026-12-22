@@ -401,13 +401,14 @@ Uygulamanın içindeki gizlilik bildirimi (`scripts/ios/PrivacyInfo.xcprivacy`) 
 | Financial Info → Other Financial Info (kazanç, komisyon) | Evet | Evet | App Functionality |
 | Purchases → Purchase History (randevu/ödemeler) | Evet | Evet | App Functionality |
 | Identifiers → User ID | Evet | Evet | App Functionality |
+| Identifiers → Device ID (telefonun bildirim adresi; bildirimli sürümle birlikte) | Evet | Evet | App Functionality |
 | User Content → Photos or Videos (işletme fotoğrafları) | Evet | Evet | App Functionality |
 | User Content → Emails or Text Messages (randevu sohbeti) | Evet | Evet | App Functionality |
 | User Content → Customer Support (destek; onayla OpenAI'ye) | Evet | Evet | App Functionality |
 | User Content → Other User Content (yorumlar, notlar, favoriler) | Evet | Evet | App Functionality |
 | Other Data → Other Data Types (isteğe bağlı cinsiyet) | Evet | Evet | App Functionality |
 
-Diğer her şey (sağlık, kişiler, arama geçmişi, tarama geçmişi, cihaz kimliği, reklam verisi, çökme/analitik…) → **toplanmıyor**.
+Diğer her şey (sağlık, kişiler, arama geçmişi, tarama geçmişi, reklam verisi, çökme/analitik…) → **toplanmıyor**.
 Kart numarası PayTR'nin sayfasında girilir; Rango toplamaz.
 
 ---

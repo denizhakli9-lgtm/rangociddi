@@ -16,10 +16,13 @@
  * 6. Writes MainActivity.java, which locks phones to portrait while tablets, foldables and Chromebooks
  *    rotate freely (like the iOS app), and caps the WebView's text zoom at 130% of normal
  *    (MOBIL-REHBERI.md, "Ekran yönü" and "Yazı boyutu").
+ * 7. Phone notifications (src/lib/push.ts): copies google-services.json (Firebase) from the project folder into the
+ *    Android project, and adds the status bar icon and the notification channel. Without the file the app is built
+ *    without phone notifications. The file must already be there when `npm run build` runs (vite.config.ts).
  * Every step can run again on an existing android/ folder and gives the same result.
  */
 import { execSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { loadEnv } from 'vite';
 
@@ -52,6 +55,37 @@ manifest = manifest.replace(/<activity\b[^>]*>/g, (tag) => {
   return tag.replace(/\s*android:screenOrientation="[^"]*"/, '');
 });
 if (!hasActivity) throw new Error(`[android] ${manifestPath} içinde MainActivity bulunamadı.`);
+
+// Phone notifications. Android draws the status bar icon as a white silhouette, so the full-colour app icon
+// would show as a white square: the "R" of the logo (src/components/ui/Brand.tsx) is drawn on its own.
+mkdirSync('android/app/src/main/res/drawable', { recursive: true });
+writeFileSync(
+  'android/app/src/main/res/drawable/ic_stat_rango.xml',
+  `<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/android-prepare.mjs. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="40" android:viewportHeight="40">
+    <group android:translateX="-12.5" android:translateY="-12">
+        <path android:pathData="M22,47V17h11.5a8.5,8.5 0,0 1,0 17H22m11,0l10,13" android:strokeColor="#FFFFFFFF" android:strokeWidth="4.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>
+`,
+);
+for (const [name, value] of [
+  ['com.google.firebase.messaging.default_notification_icon', 'android:resource="@drawable/ic_stat_rango"'],
+  ['com.google.firebase.messaging.default_notification_channel_id', 'android:value="rango"'],
+]) {
+  if (!manifest.includes(name)) manifest = manifest.replace('</application>', `    <meta-data android:name="${name}" ${value} />\n    </application>`);
+}
+const servicesTarget = 'android/app/google-services.json';
+if (existsSync('google-services.json')) {
+  const services = readFileSync('google-services.json', 'utf8');
+  const packages = (JSON.parse(services).client ?? []).map((c) => c.client_info?.android_client_info?.package_name);
+  if (!packages.includes('tr.com.rango.app')) throw new Error('[android] google-services.json tr.com.rango.app uygulamasına ait değil (MOBIL-REHBERI.md 3g).');
+  writeFileSync(servicesTarget, services);
+} else {
+  rmSync(servicesTarget, { force: true });
+  console.warn('[android] google-services.json yok: uygulama telefon bildirimleri olmadan derlenir (MOBIL-REHBERI.md 3g).');
+}
 writeFileSync(manifestPath, manifest);
 
 // Orientation: portrait only on phones (shortest side under 600dp), as on iPhone (ios/App/App/Info.plist).

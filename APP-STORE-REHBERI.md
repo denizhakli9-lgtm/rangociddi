@@ -30,6 +30,8 @@ VITE_GOOGLE_IOS_CLIENT_ID=<Google iOS istemci kimliği> IOS_VERSION=1.2.0 IOS_BU
   - İşletme panelinde "Hizmet ekle" → "Açıklama" alanına dokun: pencere başlığı ve Kaydet ekranda kalmalı.
 - App Store Connect → iOS App'in yanındaki **+** → `1.2.0` → derlemeyi seç.
 - **Ekran görüntüleri:** eski görselleri sil, `magaza/ios/ekran-goruntuleri/` içindeki 8 görseli sırayla yükle (aşağıda "Ekran görüntüleri").
+- **Başlık ve arama sonuçları (isteğe bağlı):** `magaza/ios/baslik-ve-arama/` içindeki iki görsel (aşağıda "Başlık ve arama sonuçları görselleri").
+- **Simge:** App Store'daki simge derlemeden gelir, ayrıca yüklenmez. `assets/icon.png` (Google Play'deki gibi beyaz R ve beş renkli nokta) `npm run ios` ile derlemeye girer; TestFlight'ta derlemenin yanındaki simgeden kontrol et.
 
 **Bu sürümdeki yenilikler (What's New) – Türkçe:**
 ```
@@ -385,6 +387,30 @@ Daha küçük iPhone ekranları için Apple 6,9" görsellerini kendisi küçült
 Derleme aynı kalır, inceleme sırası baştan başlar (genelde 1 gün içinde sonuçlanır). Onaylanmış bir sürümün görselleri değiştirilemez; o zaman bir sonraki sürümle yüklenir.
 
 **Yeniden üretmek:** `magaza/uret/` içindeki betikler görselleri yeniden üretir: önce `yakala.cjs ios` uygulamadan ham ekranları alır, sonra `birlestir-ios.cjs` çerçeve ve başlıkları ekler (kurulum ve komutlar `yakala.cjs`'nin başında). Kaydırma payları ve büyüteçlerin kırpma değerleri 21 Aralık çekimine göre elle ayarlandı. İki betik de kusurları kendisi yazar: `yakala.cjs` başlığın ya da alttaki çubukların kestiği yazıları `KESİLEN`, `birlestir-ios.cjs` büyüteç kenarının kestiği ya da kenara yapışan yazıları `UYARI` diye. Yeni çekimden sonra bunları gider, her görseli açıp büyüteçlerin doğru öğeyi gösterdiğini de kontrol et (ayrıntı `birlestir-ios.cjs`'nin başında).
+
+### Başlık ve arama sonuçları görselleri
+
+iOS 27 ile (Ekim 2026) ürün sayfasına iki isteğe bağlı görsel geldi: sayfanın en üstündeki geniş **başlık** ve aramada ekran görüntülerinin yerine çıkan **arama sonucu** görseli. Yüklenmezse aramada ekran görüntüleri görünür.
+`magaza/ios/baslik-ve-arama/` klasöründe hazır (21 Aralık 2026), hepsi PNG, saydamlık yok:
+
+| Dosya | Yer | Boyut | Ne gösteriyor |
+|---|---|---|---|
+| `baslik.png` (Türkçe), `baslik-en.png` (İngilizce) | Başlık | 3840 × 1646 | Koyu zeminde seçili "14:00" saati, "Boş saati gör, randevunu al." ("See an open slot, book it."), altında simgedeki beş renkli nokta |
+| `arama-sonuclari.png`, `arama-sonuclari-en.png` | Arama Sonuçları | 3840 × 2560 | "Çevrende / Hem yakın hem müsait" ("Around you / Close by, open today.") ve "Mahallende neler var?" ekranı (02 numaralı ekran görüntüsüyle aynı aile) |
+
+**Apple'ın kuralları** ([Creative assets specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/creative-assets-specifications/), [Asset best practices](https://developer.apple.com/app-store/asset-best-practices/)):
+- Başlık 21:9, 3840 × 1646, PNG. Önemli her şey ortadaki 1646 × 661 piksellik "güvenli alanda" olmalı (x 1097, y 493); cihazlar görselin farklı yerlerini kırpar. Başlık kutusu 5244 × 2950'lik "evrensel" görseli de kabul eder.
+- Arama sonucu 3:2, en az 1920 × 1280, en çok 3840 × 2560, PNG ya da JPEG. Güvenli alan ortadaki 2168 × 1030 (x 836, y 765).
+- Saydamlık olamaz. Fiyat, indirim, internet adresi, telif işareti, başka platformların logoları, doğrulanamayan ödül iddiaları olamaz; 4+ yaş sınırına uymalı. Yazı varsa kısa olmalı ve uygulamanın her dili için ayrı yüklenmeli.
+- App Review inceler. Uygulama yayındaysa onaylanmış görseller yeni sürüm göndermeden de değiştirilebilir (Asset Library → tek başına gönderim).
+
+**Yükleme:** sürüm sayfasında **Ürün Sayfası Bilgileri** → **Başlık ve Arama Sonuçları** sekmesi:
+1. Sağ üstteki dil seçicide **Türkçe** seçiliyken **Başlık** kutusuna `baslik.png`, **Arama Sonuçları** kutusuna `arama-sonuclari.png` sürükle.
+2. **Önizleme** düğmesiyle iPhone ve iPad'de, dikey ve yatayda nasıl göründüğüne bak.
+3. Dil seçicide **English** seç, `-en` dosyalarını aynı kutulara yükle. (İngilizce arama görselinde telefon ekranı Türkçe; yalnızca başlık yazısı İngilizce.)
+4. **Kaydet**. Görseller sürümle birlikte incelemeye gider.
+
+**Yeniden üretmek:** `node magaza/uret/birlestir-baslik.cjs`, `yakala.cjs ios`'un ham ekranlarından dört görseli de üretir (ayrıntı ve denetimler betiğin başında). Yeni çekimden sonra arama görselindeki büyütecin ve listenin yerini kontrol et.
 
 ### App Privacy (Uygulama Gizliliği) cevapları
 

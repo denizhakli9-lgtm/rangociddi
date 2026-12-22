@@ -57,7 +57,8 @@
     },
     "@capacitor/cli": {
       "tar": "^8.0.2"
-    }
+    },
+    "plist": "^5.0.1"
   },
   "engines": {
     "node": ">=20.19.0"

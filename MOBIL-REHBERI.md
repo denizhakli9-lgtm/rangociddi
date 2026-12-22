@@ -289,7 +289,7 @@ Supabase → proje → **Edge Functions → Secrets**:
 | `APNS_KEY_ID` | B1'deki Key ID (10 karakter) |
 | `APNS_PRIVATE_KEY` | `.p8` dosyasının içeriğinin tamamı |
 
-`APPLE_TEAM_ID` Apple ile giriş için zaten tanımlı olmalı; yoksa onu da ekle.
+`APPLE_TEAM_ID` (`RB4H4UYU2R`) Apple ile giriş için zaten tanımlı olmalı; yoksa onu da ekle.
 
 **Sonra:** yeni Android ve iOS sürümünü çıkar. Bildirim yalnızca bu sürümü kuran ve izin veren kişiye gider; eski sürümde çalışmaz.
 

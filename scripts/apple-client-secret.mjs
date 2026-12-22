@@ -4,7 +4,7 @@
  * Apple bu anahtarın en fazla 6 ay geçerli olmasına izin verir; süre dolmadan yeniden üretip Supabase'e yapıştırın.
  *
  * Kullanım (Mac/Linux, .p8 dosyası yalnızca kendi bilgisayarınızda kalır; depoya EKLEMEYİN):
- *   node scripts/apple-client-secret.mjs --team VYVFYV3996 --key ABC123DEFG --client tr.com.rango.web --p8 ~/AuthKey_ABC123DEFG.p8
+ *   node scripts/apple-client-secret.mjs --team RB4H4UYU2R --key ABC123DEFG --client tr.com.rango.web --p8 ~/AuthKey_ABC123DEFG.p8
  *
  * --client: Apple Developer'da oluşturduğunuz Services ID (web girişi için). Çıktı yalnızca ekrana yazılır.
  */

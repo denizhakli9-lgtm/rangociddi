@@ -521,7 +521,7 @@ Bu ayarlar tamamlanmadan site ve uygulama düğmeleri **göstermez**. Uygulama h
 1. **Sign In / Providers → Apple** → Enable:
    - **Client IDs:** `tr.com.rango.web,tr.com.rango.app`. Virgülle ayrılır; ikincisi iOS uygulamasının yerel girişi içindir.
    - **Secret Key (for OAuth):** kendi bilgisayarınızda üretin:
-     `node scripts/apple-client-secret.mjs --team VYVFYV3996 --key <KEY_ID> --client tr.com.rango.web --p8 <AuthKey_….p8 yolu>`
+     `node scripts/apple-client-secret.mjs --team RB4H4UYU2R --key <KEY_ID> --client tr.com.rango.web --p8 <AuthKey_….p8 yolu>`
      Çıkan uzun metni yapıştırın.
    - ⚠️ **Bu anahtar en fazla 6 ay geçerlidir.** Takviminize 5 ay sonrası için hatırlatma koyun ve aynı komutla yenileyin. Süresi dolarsa **web** üzerinden Apple ile giriş durur; iOS uygulamasındaki yerel giriş etkilenmez.
 2. **Sign In / Providers → Google** → Enable:
@@ -551,7 +551,7 @@ Bu ayarlar tamamlanmadan site ve uygulama düğmeleri **göstermez**. Uygulama h
      - Authorized redirect URIs: `https://<PROJE>.supabase.co/auth/v1/callback`.
      - Client ID ve Client secret'ı Supabase'e (B-2) girin. Client ID'yi ayrıca GitHub → depo → Settings → Secrets and variables → Actions → **Variables** → `VITE_GOOGLE_WEB_CLIENT_ID` olarak ekleyin (Android derlemesi için; gizli değildir).
    - **iOS:**
-     - Bundle ID `tr.com.rango.app`, Team ID `VYVFYV3996`.
+     - Bundle ID `tr.com.rango.app`, Team ID `RB4H4UYU2R`.
      - Çıkan Client ID'yi iOS derlerken `VITE_GOOGLE_IOS_CLIENT_ID` olarak verin (Mac'te `.env.production.local` dosyasına ya da komut satırına).
    - **Android:**
      - Paket adı `tr.com.rango.app`.
@@ -559,7 +559,7 @@ Bu ayarlar tamamlanmadan site ve uygulama düğmeleri **göstermez**. Uygulama h
      - Yükleme anahtarının SHA-1 değeri için ikinci bir Android istemcisi oluşturun.
 
 **D) Supabase Edge Function gizli değerleri** (Edge Functions → Secrets):
-- `APPLE_TEAM_ID` = `VYVFYV3996`
+- `APPLE_TEAM_ID` = `RB4H4UYU2R`
 - `APPLE_KEY_ID` = A-3'teki Key ID
 - `APPLE_PRIVATE_KEY` = `.p8` dosyasının tüm içeriği (`-----BEGIN PRIVATE KEY-----` satırları dahil)
 - `APPLE_CLIENT_IDS` = `tr.com.rango.app,tr.com.rango.web`
